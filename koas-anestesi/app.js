@@ -4,14 +4,33 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.6.2";
+const APP_VERSION = "1.7.0";
 
+// Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
-  { id: "JR", nama: "Journal Reading", koreksi: true },
-  { id: "CR", nama: "Case Review", koreksi: true },
-  { id: "Penyuluhan-PPT", nama: "PPT Penyuluhan", koreksi: false },
-  { id: "Penyuluhan-Makalah", nama: "Makalah Penyuluhan", koreksi: true },
+  { id: "JR", nama: "Journal Reading — Makalah", kat: "JR", koreksi: true },
+  { id: "JR-Slide", nama: "Journal Reading — Slide", kat: "JR", koreksi: false },
+  { id: "CR", nama: "Case Review — Makalah", kat: "CR", koreksi: true },
+  { id: "CR-Slide", nama: "Case Review — Slide", kat: "CR", koreksi: false },
+  { id: "Penyuluhan-Makalah", nama: "Penyuluhan — Makalah", kat: "Penyuluhan", koreksi: true },
+  { id: "Penyuluhan-PPT", nama: "Penyuluhan — Slide", kat: "Penyuluhan", koreksi: false },
 ];
+const KATEGORI = [
+  { id: "JR", nama: "Journal Reading", bagi: "Journal Reading" },
+  { id: "CR", nama: "Case Review", bagi: "Case Review" },
+  { id: "Penyuluhan", nama: "Penyuluhan", bagi: "Penyuluhan" },
+];
+// Kelompok penyuluhan: koas dalam satu baris pembagian Penyuluhan berbagi file & nilai
+let GRUP = {};
+const splitNims = s => String(s ?? "").split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+function setGrup(pembagian) {
+  GRUP = {};
+  (pembagian || []).filter(x => x.jenis === "Penyuluhan").forEach(x => {
+    const list = splitNims(x.nim).map(normNim);
+    list.forEach(n => { GRUP[n] = [...new Set([...(GRUP[n] || []), ...list])]; });
+  });
+}
+function satuKelompok(a, b) { return (GRUP[normNim(a)] || []).includes(normNim(b)); }
 const JENIS_BAGI = ["Materi", "Journal Reading", "Case Review", "Penyuluhan"];
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,11 +47,16 @@ let CACHE = {};
 async function api(action, payload = {}) {
   const body = Object.assign({ action }, payload);
   if (S) { if (S.token) body.token = S.token; if (S.role === "koas") { body.nim ??= S.nim; body.gelombangId ??= S.gelombangId; } }
-  if (!API_URL) return MOCK.call(body);
-  const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
-  const j = await res.json();
-  if (!j.ok) throw new Error(j.error);
-  return j.data;
+  let data;
+  if (!API_URL) data = await MOCK.call(body);
+  else {
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error);
+    data = j.data;
+  }
+  if (data && Array.isArray(data.pembagian)) setGrup(data.pembagian);
+  return data;
 }
 
 // ---------------- MOCK (mode demo) ----------------
@@ -76,10 +100,11 @@ const MOCK = (() => {
     changePassword: b => { const d = db(); d.pw = d.pw || {}; d.pw[b.token.split("-").pop()] = b.newPass; save(d); return true; },
     syncMateri: () => { throw new Error("Mode demo: sinkron Drive aktif setelah backend dipasang"); },
     setDpk: b => { const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId); k.dpk = b.dpk; save(d); return true; },
-    dashboardKoas: b => { const d = db(); return { pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), materi: d.Materi }; },
+    dashboardKoas: b => { const d = db(); setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); return { pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))), materi: d.Materi }; },
     upload: b => {
       const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId);
-      const versi = d.Tugas.filter(x => x.nim === b.nim && x.jenis === b.jenis && x.gelombangId === b.gelombangId).length + 1;
+      setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId));
+      const versi = d.Tugas.filter(x => x.jenis === b.jenis && x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (b.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))).length + 1;
       const t = { id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, jenis: b.jenis, fileName: `${b.nim}_${k.nama}_${b.jenis}_v${versi}.pdf`, versi, status: "Terupload", koreksi: "", nilai: "", waktu: new Date().toISOString() };
       files.set(t.id, b.base64); d.Tugas.push(t);
       d.Notif.push({ id: uid(), waktu: t.waktu, gelombangId: b.gelombangId, pesan: `${k.nama} (${b.nim}) upload ${namaJenis(b.jenis)} v${versi} — siap presentasi.`, dibaca: false });
@@ -132,10 +157,11 @@ function isStaff() { return S && (S.role === "admin" || S.role === "dpk"); }
 function isDpk() { return S && S.role === "dpk"; }
 function normNim(s) { return String(s ?? "").trim().toUpperCase().replace(/^0+(?=.)/, ""); }
 function sameNim(a, b) { return normNim(a) === normNim(b); }
-function latest(tugas, nim, jenis) { return tugas.filter(t => sameNim(t.nim, nim) && t.jenis === jenis).sort((a, b) => b.versi - a.versi)[0]; }
+function latest(tugas, nim, jenis) { return tugas.filter(t => t.jenis === jenis && (sameNim(t.nim, nim) || (jenis.startsWith("Penyuluhan") && satuKelompok(nim, t.nim)))).sort((a, b) => b.versi - a.versi)[0]; }
+function siapPresentasi(tugas, nim, kat) { return JENIS.filter(j => j.kat === kat).every(j => latest(tugas, nim, j.id)); }
 function statusBadge(t, jenis) {
   if (!t) return `<span class="bdg gray">Belum upload</span>`;
-  const map = { Terupload: jenis && !JENIS.find(j => j.id === jenis)?.koreksi ? ["green", "Siap presentasi"] : ["amber", "Menunggu koreksi"], Revisi: ["red", "Revisi"], ACC: ["green", "ACC"] };
+  const map = { Terupload: jenis && !JENIS.find(j => j.id === jenis)?.koreksi ? ["green", "Terupload"] : ["amber", "Menunggu koreksi"], Revisi: ["red", "Revisi"], ACC: ["green", "ACC"] };
   const [c, l] = map[t.status] || ["gray", t.status];
   return `<span class="bdg ${c}">${l}</span>`;
 }
@@ -516,7 +542,7 @@ ROUTES.ringkasan = async () => {
   shell("Ringkasan Stase", `<div id="rk">Memuat…</div>`);
   const [d, lb] = await run(() => Promise.all([api("dashboardKoas"), api("leaderboard")]));
   const st = fcState(), hafal = DOSIS.filter((_, i) => st[i] && st[i].box >= 4).length;
-  const tugasSaya = d.pembagian.filter(x => sameNim(x.nim, S.nim));
+  const tugasSaya = d.pembagian.filter(x => splitNims(x.nim).some(n => sameNim(n, S.nim)));
   $("#rk").innerHTML = `<p class="small muted">${esc(S.gelombang.nama)} · minggu ${mingguKe(S.gelombang)} dari 5</p>` + htmlRingkasan(S, d.tugas, d.kuis, lb.total,
     `<div class="card"><b>Flashcard dosis</b><div class="prog"><div style="width:${hafal / DOSIS.length * 100}%"></div></div><p class="small" style="margin:6px 0 0">${hafal}/${DOSIS.length} kartu sudah hafal</p></div>
     <div class="card"><b>Pembagian untuk saya</b>${tugasSaya.length ? tugasSaya.map(x => `<div class="mrow"><span>${esc(x.jenis)}: ${esc(x.topik)}</span><span class="small muted">${esc(x.pembimbing || "")}</span></div>`).join("") : `<p class="small muted">Belum ada.</p>`}</div>`);
@@ -628,15 +654,25 @@ async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n
 
 // ---------------- TUGAS (KOAS) ----------------
 ROUTES.tugas = async () => {
-  shell("Upload Tugas", `<p class="lead">Format <b>PDF</b> saja, maks 10 MB. Setelah upload, tanda ✓ muncul dan kamu bisa maju presentasi.</p><div id="tl">Memuat…</div>`);
+  shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Kalau keduanya sudah diupload, kamu siap maju presentasi.</p><div id="tl">Memuat…</div>`);
   const d = await run(() => api("dashboardKoas"));
-  $("#tl").innerHTML = JENIS.map(j => {
-    const t = latest(d.tugas, S.nim, j.id), hist = d.tugas.filter(x => x.jenis === j.id).sort((a, b) => b.versi - a.versi);
-    return `<div class="card task"><div class="th"><div><b>${t ? "✅ " : ""}${j.nama}</b>${t ? `<span class="small muted">v${t.versi} · ${jam(t.waktu)}</span>` : ""}</div>${statusBadge(t, j.id)}</div>
-    ${t && t.nilai !== "" && t.nilai !== undefined ? `<div class="nilai">Nilai: <b>${esc(t.nilai)}</b></div>` : ""}
-    ${t && t.koreksi ? `<div class="kor"><b>Koreksi dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang di bawah.</p>` : ""}</div>` : ""}
-    <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF"}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
-    ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
+  let nama = {}; try { (await api("listKoasPublik", { gelombangId: S.gelombangId })).forEach(k => nama[normNim(k.nim)] = k.nama); } catch {}
+  $("#tl").innerHTML = KATEGORI.map(kat => {
+    const siap = siapPresentasi(d.tugas, S.nim, kat.id);
+    const bagi = d.pembagian.filter(x => x.jenis === kat.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim)));
+    const anggota = kat.id === "Penyuluhan" ? (GRUP[normNim(S.nim)] || []).filter(n => !sameNim(n, S.nim)) : [];
+    const slot = JENIS.filter(j => j.kat === kat.id).map(j => {
+      const t = latest(d.tugas, S.nim, j.id), hist = d.tugas.filter(x => x.jenis === j.id).sort((a, b) => b.versi - a.versi);
+      return `<div class="slot"><div class="th"><div><b>${t ? "✅ " : "⬜ "}${j.koreksi ? "Makalah" : "Slide presentasi"}</b>${t ? `<span class="small muted">v${t.versi} · ${jam(t.waktu)}${!sameNim(t.nim, S.nim) ? " · oleh " + esc(t.nama) : ""}</span>` : ""}</div>${statusBadge(t, j.id)}</div>
+      ${t && t.nilai !== "" && t.nilai !== undefined ? `<div class="nilai">Nilai: <b>${esc(t.nilai)}</b></div>` : ""}
+      ${t && t.koreksi ? `<div class="kor"><b>Koreksi dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang.</p>` : ""}</div>` : ""}
+      <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF " + (j.koreksi ? "makalah" : "slide")}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
+      ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}${!sameNim(h.nim, S.nim) ? " · " + esc(h.nama) : ""}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
+    }).join("");
+    return `<div class="card task"><div class="th"><div><b style="font-size:17px">${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}</div>
+      <span class="bdg ${siap ? "green" : "gray"}">${siap ? "Siap presentasi ✓" : "Belum lengkap"}</span></div>
+      ${anggota.length ? `<div class="kel">👥 Kelompok: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload — berlaku untuk semua anggota.</span></div>` : ""}
+      ${slot}</div>`;
   }).join("");
 };
 function fmtKoreksi(s) { const items = String(s).split(/\n+/).map(x => x.replace(/^\s*[-•\d.)]+\s*/, "").trim()).filter(Boolean); return `<ol>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`; }
@@ -666,8 +702,8 @@ function drawBagi() {
     const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j);
     const isi = items.map(({ x, i }) => j === "Materi"
       ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">DPK pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`
-      : `<div class="row bagi ${!isStaff() && sameNim(x.nim, S.nim) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
-        <span class="small">👤 ${esc(x.nim ? (!isStaff() && sameNim(x.nim, S.nim) ? "Kamu" : koasNama(x.nim)) : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
+      : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
+        <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
         <button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`).join("");
     return `<div class="sec">${j}</div>${isi || `<p class="small muted">Belum diisi.</p>`}`;
   }).join("");
@@ -675,7 +711,8 @@ function drawBagi() {
   const form = `<div class="card"><b>Tambah pembagian</b><p class="small muted">Pembagian dari DPK untuk gelombang ini. Koas juga bisa membantu mengisi.</p>
     <label>Jenis</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => `<option>${j}</option>`).join("")}</select>
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
-    <label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
+    <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
+    <div id="bbanyak"><label>Anggota kelompok (centang semua yang ikut)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
     <label id="bpl">DPK</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = form + groups;
@@ -684,6 +721,8 @@ function drawBagi() {
 function modeBagi() {
   const materi = $("#bj").value === "Materi";
   $("#bjudul").style.display = materi ? "none" : "block";
+  const pny = $("#bj").value === "Penyuluhan";
+  $("#bsatu").style.display = pny ? "none" : "block"; $("#bbanyak").style.display = pny ? "block" : "none";
   $("#bpl").textContent = materi ? "DPK pengisi materi" : "DPK pembimbing";
 }
 function addBagi() {
@@ -692,9 +731,10 @@ function addBagi() {
     if (BAGI.some(x => x.jenis === "Materi" && x.pembimbing === pembimbing)) return toast("DPK ini sudah ada di daftar Materi", true);
     BAGI.push({ jenis, topik: "", nim: "", pembimbing });
   } else {
-    const topik = $("#bt").value.trim(), nim = $("#bn").value;
+    const topik = $("#bt").value.trim();
+    const nim = jenis === "Penyuluhan" ? [...document.querySelectorAll("#bbanyak input:checked")].map(c => c.value).join(",") : $("#bn").value;
     if (!topik) return toast("Judul wajib diisi", true);
-    if (!nim) return toast("Pilih koas yang membawakan", true);
+    if (!nim) return toast(jenis === "Penyuluhan" ? "Centang minimal satu koas" : "Pilih koas yang membawakan", true);
     BAGI.push({ jenis, topik, nim, pembimbing });
   }
   drawBagi(); toast("Ditambahkan — tekan Simpan semua");
@@ -738,17 +778,17 @@ ROUTES.nilai = async () => {
   const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
   const val = (nim, jid) => { const t = d.tugas.filter(x => sameNim(x.nim, nim) && x.jenis === jid && x.nilai !== "" && x.nilai !== undefined).sort((a, b) => b.versi - a.versi)[0]; return t ? Number(t.nilai) : null; };
   const rows = d.koas.map(k => {
-    const n = JENIS.map(j => val(k.nim, j.id)), ada = n.filter(x => x !== null);
+    const n = KATEGORI.map(kat => { const v = JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return t && t.nilai !== "" && t.nilai !== undefined ? Number(t.nilai) : null; }).filter(x => x !== null); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length * 10) / 10 : null; }), ada = n.filter(x => x !== null);
     const kz = (d.kuis || []).filter(x => sameNim(x.nim, k.nim));
     return { k, n, rata: ada.length ? (ada.reduce((a, b) => a + b, 0) / ada.length).toFixed(1) : "-", kuis: kz.length ? (kz.reduce((a, b) => a + Number(b.skor), 0) / kz.length).toFixed(0) + ` (${kz.length}h)` : "–" };
   });
-  $("#rn").innerHTML = rows.length ? `<div class="tw"><table class="rek"><tr><th>Koas</th><th>JR</th><th>CR</th><th>PPT</th><th>Mklh</th><th>Rata²</th><th>Kuis</th></tr>
+  $("#rn").innerHTML = rows.length ? `<div class="tw"><table class="rek"><tr><th>Koas</th><th>JR</th><th>CR</th><th>Peny.</th><th>Rata²</th><th>Kuis</th></tr>
   ${rows.map(r => `<tr><td><b>${esc(r.k.nama)}</b><br><span class="small muted">${esc(r.k.nim)}</span></td>${r.n.map(x => `<td>${x ?? "–"}</td>`).join("")}<td><b>${r.rata}</b></td><td>${r.kuis}</td></tr>`).join("")}</table></div>
-  <button class="btn ghost" onclick="exportCsv()">⬇ Unduh rekap (CSV/Excel)</button><p class="small muted">Kuis = rata-rata skor kuis harian (jumlah hari mengikuti).</p>` : `<p class="muted">Belum ada data.</p>`;
+  <button class="btn ghost" onclick="exportCsv()">⬇ Unduh rekap (CSV/Excel)</button><p class="small muted">Nilai tiap tugas = rata-rata nilai makalah & slide yang sudah dinilai. Kuis = rata-rata skor kuis harian (jumlah hari mengikuti).</p>` : `<p class="muted">Belum ada data.</p>`;
   CACHE.rekap = rows;
 };
 function exportCsv() {
-  const lines = [["Nama", "NIM", "DPK", "JR", "CR", "PPT Penyuluhan", "Makalah Penyuluhan", "Rata-rata", "Kuis harian"]].concat(CACHE.rekap.map(r => [r.k.nama, r.k.nim, r.k.dpk, ...r.n.map(x => x ?? ""), r.rata, r.kuis]));
+  const lines = [["Nama", "NIM", "DPK", "Journal Reading", "Case Review", "Penyuluhan", "Rata-rata", "Kuis harian"]].concat(CACHE.rekap.map(r => [r.k.nama, r.k.nim, r.k.dpk, ...r.n.map(x => x ?? ""), r.rata, r.kuis]));
   const csv = lines.map(l => l.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   if (NATIVE) { NATIVE.saveFile("Rekap Nilai Koas.csv", btoa(unescape(encodeURIComponent("\ufeff" + csv))), "text/csv", false); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "Rekap Nilai Koas.csv"; a.click();
