@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.11.1";
+const APP_VERSION = "1.12.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -16,9 +16,9 @@ const JENIS = [
   { id: "Penyuluhan-PPT", nama: "Penyuluhan — Slide", kat: "Penyuluhan", koreksi: false },
 ];
 const KATEGORI = [
-  { id: "JR", nama: "Journal Reading", bagi: "Journal Reading" },
-  { id: "CR", nama: "Case Review", bagi: "Case Review" },
-  { id: "Penyuluhan", nama: "Penyuluhan", bagi: "Penyuluhan" },
+  { id: "JR", nama: "Journal Reading", bagi: "Journal Reading", warna: "#3b82f6", ic: "📰" },
+  { id: "CR", nama: "Case Review", bagi: "Case Review", warna: "#8b5cf6", ic: "🩺" },
+  { id: "Penyuluhan", nama: "Penyuluhan", bagi: "Penyuluhan", warna: "#10b981", ic: "📣" },
 ];
 // Kelompok penyuluhan: koas dalam satu baris pembagian Penyuluhan berbagi file & nilai
 let GRUP = {};
@@ -56,8 +56,29 @@ async function api(action, payload = {}) {
     data = j.data;
   }
   if (data && Array.isArray(data.pembagian)) setGrup(data.pembagian);
+  if (BACA.includes(action)) dcSet(action, payload, data); else if (!TANPA_EFEK.includes(action)) dcClear();
   return data;
 }
+// ---------- CACHE DATA DI HP (tampil instan, lalu diperbarui di belakang) ----------
+const BACA = ["dashboardKoas", "dashboardStaff", "leaderboard", "allGelombang"];
+const TANPA_EFEK = ["listGelombang", "listKoasPublik", "getFile", "statusPassword", "loginKoas", "loginStaff", "buatPassword"];
+const dcKey = (a, p = {}) => "dc_" + a + "_" + (p.gelombangId || (S && (S.role === "koas" ? S.gelombangId : S.gid)) || "") + "_" + (S ? (S.nim || S.role) : "");
+function dcSet(a, p, d) { try { localStorage.setItem(dcKey(a, p), JSON.stringify(d)); } catch {} }
+function dcGet(a, p) { try { return JSON.parse(localStorage.getItem(dcKey(a, p))); } catch { return null; } }
+function dcClear() { try { Object.keys(localStorage).filter(k => k.startsWith("dc_")).forEach(k => localStorage.removeItem(k)); } catch {} }
+let RID = 0; // id render; data lama dari halaman sebelumnya diabaikan
+// live(): gambar dari cache dulu (bila ada), lalu ambil data terbaru dan gambar ulang bila berubah
+async function live(action, params, draw) {
+  const rid = RID, c = dcGet(action, params);
+  if (c) { if (Array.isArray(c.pembagian)) setGrup(c.pembagian); try { draw(c, true); } catch (e) { console.error(e); } }
+  try {
+    const d = c ? await api(action, params) : await run(() => api(action, params));
+    if (rid !== RID) return d;
+    if (!c || JSON.stringify(c) !== JSON.stringify(d)) draw(d, false);
+    return d;
+  } catch (e) { if (c) toast("Offline — menampilkan data terakhir", true); return c; }
+}
+const SK = (n = 3) => `<div class="skel">${Array.from({ length: n }, () => `<div class="sk"><i></i><i></i><i></i></div>`).join("")}</div>`;
 
 // ---------------- MOCK (mode demo) ----------------
 const MOCK = (() => {
@@ -66,7 +87,7 @@ const MOCK = (() => {
   const db = () => store.get("demodb", null) || seed();
   function seed() {
     const d = { Gelombang: [{ id: "G20261201", nama: "Gelombang 1 Des 2026 – 4 Jan 2027", mulai: "2026-12-01", selesai: "2027-01-04", aktif: true }],
-      Koas: [], Pembagian: [], Tugas: [], Notif: [], Kuis: [], Pengumuman: [],
+      Koas: [], Pembagian: [], Tugas: [], Notif: [], Kuis: [], Pengumuman: [], Presentasi: [],
       Materi: [{ id: uid(), judul: "Contoh: Dasar-dasar Anestesi (link Drive)", kategori: "Materi", url: "https://drive.google.com", gelombangId: "semua" }] };
     store.set("demodb", d); return d;
   }
@@ -100,7 +121,7 @@ const MOCK = (() => {
     changePassword: b => { const d = db(); d.pw = d.pw || {}; d.pw[b.token.split("-").pop()] = b.newPass; save(d); return true; },
     syncMateri: () => { throw new Error("Mode demo: sinkron Drive aktif setelah backend dipasang"); },
     setDpk: b => { const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId); k.dpk = b.dpk; save(d); return true; },
-    dashboardKoas: b => { const d = db(); setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); return { pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))), materi: d.Materi }; },
+    dashboardKoas: b => { const d = db(); setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); return { server: 7, lb: A.leaderboard(b), presentasi: (d.Presentasi || []).filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim)))), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))), materi: d.Materi }; },
     upload: b => {
       const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId);
       setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId));
@@ -119,7 +140,7 @@ const MOCK = (() => {
       d.Gelombang.push(g); save(d); return g;
     },
     closeGelombang: b => { staff(b); const d = db(); d.Gelombang.find(x => x.id === b.gelombangId).aktif = false; save(d); return true; },
-    dashboardStaff: b => { staff(b); const d = db(), g = b.gelombangId; return { pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === g).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.gelombangId === g), koas: d.Koas.filter(x => x.gelombangId === g), tugas: d.Tugas.filter(x => x.gelombangId === g), pembagian: d.Pembagian.filter(x => x.gelombangId === g), materi: d.Materi, notif: d.Notif.filter(x => x.gelombangId === g).slice(-50).reverse() }; },
+    dashboardStaff: b => { staff(b); const d = db(), g = b.gelombangId; return { server: 7, lb: A.leaderboard(b), presentasi: (d.Presentasi || []).filter(x => x.gelombangId === g), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === g).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.gelombangId === g), koas: d.Koas.filter(x => x.gelombangId === g), tugas: d.Tugas.filter(x => x.gelombangId === g), pembagian: d.Pembagian.filter(x => x.gelombangId === g), materi: d.Materi, notif: d.Notif.filter(x => x.gelombangId === g).slice(-50).reverse() }; },
     savePembagian: b => { const d = db(); d.Pembagian = d.Pembagian.filter(x => x.gelombangId !== b.gelombangId).concat(b.rows.map(r => Object.assign({ id: uid(), gelombangId: b.gelombangId }, r))); save(d); return true; },
     setTugas: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); const t = d.Tugas.find(x => x.id === b.id); ["status", "koreksi", "nilai"].forEach(k => { if (b[k] !== undefined) t[k] = b[k]; }); save(d); return true; },
     addMateri: b => { staff(b); const d = db(); const m = { id: uid(), judul: b.judul, kategori: b.kategori, url: b.url, gelombangId: "semua" }; d.Materi.push(m); save(d); return m; },
@@ -139,6 +160,9 @@ const MOCK = (() => {
       const tot = {}; all.forEach(x => { const t = tot[x.nim] = tot[x.nim] || { nim: x.nim, nama: x.nama, skor: 0, hari: 0, detik: 0 }; t.skor += x.skor; t.hari++; t.detik += x.detik; });
       return { tanggal: tgl, harian, total: Object.values(tot).sort((p, q) => q.skor - p.skor || p.detik - q.detik), sudah: harian.some(x => x.nim === b.nim) };
     },
+    ajukanPresentasi: b => { const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))); if (d.Presentasi.some(mil)) return true; const k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, kat: b.kat, status: "Diajukan", waktu: new Date().toISOString(), oleh: "" }); d.Notif.push({ id: uid(), waktu: new Date().toISOString(), gelombangId: b.gelombangId, pesan: `${k.nama} mengajukan presentasi ${b.kat}`, dibaca: false }); save(d); return true; },
+    batalAjukan: b => { const d = db(); d.Presentasi = (d.Presentasi || []).filter(x => !(x.gelombangId === b.gelombangId && x.kat === b.kat && x.status === "Diajukan" && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))))); save(d); return true; },
+    setPresentasi: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))); if (b.status === "Batal") d.Presentasi = d.Presentasi.filter(x => !mil(x)); else { const a = d.Presentasi.filter(mil); if (a.length) a.forEach(x => Object.assign(x, { status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama })); else d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).nama, kat: b.kat, status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama }); } save(d); return true; },
     readNotif: b => { const d = db(); d.Notif.forEach(n => { if (n.gelombangId === b.gelombangId) n.dibaca = true; }); save(d); return true; },
   };
   return { call: async b => { await new Promise(r => setTimeout(r, 150)); if (!A[b.action]) throw new Error("Aksi tidak dikenal"); return JSON.parse(JSON.stringify(A[b.action](b))); } };
@@ -159,13 +183,17 @@ function normNim(s) { return String(s ?? "").trim().toUpperCase().replace(/^0+(?
 function sameNim(a, b) { return normNim(a) === normNim(b); }
 function latest(tugas, nim, jenis) { return tugas.filter(t => t.jenis === jenis && (sameNim(t.nim, nim) || (jenis.startsWith("Penyuluhan") && satuKelompok(nim, t.nim)))).sort((a, b) => b.versi - a.versi)[0]; }
 // Syarat ujian lisan akhir: tiap tugas yang dibagikan ke koas → makalah ACC + slide terupload
-function syaratUjian(tugas, pembagian, nim) {
+// pres = daftar presentasi (undefined bila server lama → syarat presentasi diabaikan)
+function presOf(pres, nim, kat) { return (pres || []).filter(p => p.kat === kat && (sameNim(p.nim, nim) || (kat === "Penyuluhan" && satuKelompok(nim, p.nim)))).sort((a, b) => (b.status === "Selesai") - (a.status === "Selesai"))[0]; }
+function syaratUjian(tugas, pembagian, nim, pres) {
   const ikut = KATEGORI.filter(k => (pembagian || []).some(x => x.jenis === k.bagi && splitNims(x.nim).some(n => sameNim(n, nim))));
   const wajib = ikut.length ? ikut : KATEGORI;
   const list = wajib.map(k => {
     const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi);
-    const tm = latest(tugas, nim, mk.id), ts = latest(tugas, nim, sl.id);
-    return { k, ok: !!(tm && tm.status === "ACC" && ts), ket: !tm ? "makalah belum upload" : tm.status !== "ACC" ? (tm.status === "Revisi" ? "makalah revisi" : "makalah menunggu ACC") : !ts ? "slide belum upload" : "selesai" };
+    const tm = latest(tugas, nim, mk.id), ts = latest(tugas, nim, sl.id), pr = pres ? presOf(pres, nim, k.id) : null;
+    const presOk = !pres || (pr && pr.status === "Selesai");
+    return { k, pr, ok: !!(tm && tm.status === "ACC" && ts && presOk),
+      ket: !tm ? "makalah belum upload" : tm.status === "Revisi" ? "makalah revisi" : !ts ? "slide belum upload" : tm.status !== "ACC" ? "makalah menunggu ACC" : !presOk ? (pr ? "presentasi diajukan" : "belum presentasi") : "selesai" };
   });
   return { list, done: list.filter(x => x.ok).length, total: list.length, siap: list.every(x => x.ok) };
 }
@@ -192,6 +220,62 @@ async function bukaFile(id, unduh) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+
+// ---------------- TAMPILAN: avatar, konfeti, ilustrasi, streak, lencana ----------------
+const AV_W = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#059669", "#0891b2", "#4f46e5", "#b45309", "#0d9488", "#9333ea"];
+function inisial(n) { const w = String(n || "?").replace(/^(dr|drg|hj|h|i)\.?\s+/ig, "").replace(/,.*$/, "").trim().split(/\s+/); return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase(); }
+function avatar(n, sz = 38) { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="av" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px;background:${AV_W[h % AV_W.length]}">${esc(inisial(n))}</span>`; }
+function konfeti(n = 110) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"); cv.className = "konfeti"; document.body.appendChild(cv);
+  const W = cv.width = innerWidth, H = cv.height = innerHeight, x = cv.getContext("2d");
+  const col = ["#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#8b5cf6", "#22d3ee"];
+  const P = Array.from({ length: n }, () => ({ x: W / 2 + (Math.random() - .5) * 60, y: H * .35, vx: (Math.random() - .5) * 13, vy: -Math.random() * 13 - 4, r: Math.random() * 6 + 4, c: col[Math.floor(Math.random() * col.length)], a: Math.random() * 6, s: (Math.random() - .5) * .3 }));
+  let t = 0; (function f() { x.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.s; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); }); if (++t < 150) requestAnimationFrame(f); else cv.remove(); })();
+}
+// Ilustrasi animasi (SVG, tanpa internet)
+const ILLU = {
+  ekg: `<svg class="ekg" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 22 H60 l8 -2 6 2 H96 l5 -16 6 30 5 -18 4 4 H160 l8 -3 7 3 H220 l5 -16 6 30 5 -18 4 4 H300"/></svg>`,
+  monitor: `<svg viewBox="0 0 120 90" class="illu"><rect x="10" y="8" width="100" height="62" rx="8" class="i-bd"/><rect x="17" y="15" width="86" height="48" rx="4" class="i-scr"/><path class="i-ekg" d="M20 42 H40 l4 -2 3 2 H55 l3 -14 4 24 3 -14 3 4 H82 l4 -2 3 2 H100"/><text x="88" y="27" class="i-hr">72</text><rect x="52" y="70" width="16" height="8" class="i-bd"/><rect x="36" y="78" width="48" height="5" rx="2" class="i-bd"/><circle cx="24" cy="22" r="2.5" class="i-dot"/></svg>`,
+  lampu: `<svg viewBox="0 0 120 90" class="illu"><line x1="60" y1="0" x2="60" y2="18" class="i-ln"/><ellipse cx="60" cy="28" rx="34" ry="12" class="i-bd"/><ellipse cx="60" cy="31" rx="26" ry="7" class="i-lamp"/><path d="M34 34 L14 88 H106 L86 34Z" class="i-beam"/><rect x="28" y="74" width="64" height="8" rx="4" class="i-bd"/></svg>`,
+  kosong: `<svg viewBox="0 0 120 90" class="illu"><rect x="30" y="14" width="60" height="70" rx="6" class="i-bd"/><rect x="42" y="8" width="36" height="12" rx="4" class="i-scr"/><line x1="42" y1="38" x2="78" y2="38" class="i-ln"/><line x1="42" y1="50" x2="72" y2="50" class="i-ln"/><line x1="42" y1="62" x2="66" y2="62" class="i-ln"/><circle cx="88" cy="70" r="13" class="i-dot2"/><path d="M82 70 l4 4 8 -8" class="i-ok"/></svg>`
+};
+function kosong(judul, sub, ill = "kosong") { return `<div class="card center empty">${ILLU[ill]}<p><b>${judul}</b></p>${sub ? `<p class="small muted">${sub}</p>` : ""}</div>`; }
+function streakKuis(kuis) {
+  const set = new Set((kuis || []).map(k => String(k.tanggal).slice(0, 10)));
+  const d = new Date(); let n = 0; const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  if (!set.has(f(d))) d.setDate(d.getDate() - 1);
+  while (set.has(f(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function lencana(k, tugas, kuis, pres, pembagian) {
+  const kz = (kuis || []).filter(x => sameNim(x.nim, k.nim)), st = streakKuis(kz);
+  const sy = syaratUjian(tugas, pembagian, k.nim, pres), acc = JENIS.filter(j => j.koreksi && latest(tugas, k.nim, j.id)?.status === "ACC").length;
+  const fc = S && S.role === "koas" && sameNim(S.nim, k.nim) ? (st0 => DOSIS.filter((_, i) => st0[i] && st0[i].box >= 4).length)(fcState()) : 0;
+  return [
+    ["🎯", "Kuis pertama", kz.length >= 1], ["🔥", "3 hari beruntun", st >= 3], ["⚡", "7 hari beruntun", st >= 7],
+    ["💯", "Skor sempurna", kz.some(x => Number(x.skor) >= 100)], ["📝", "Makalah ACC", acc >= 1],
+    ["🎤", "Presentasi pertama", (pres || []).some(p => p.status === "Selesai" && (sameNim(p.nim, k.nim) || (p.kat === "Penyuluhan" && satuKelompok(k.nim, p.nim))))],
+    ["🃏", "Hafal 50% dosis", fc >= DOSIS.length / 2], ["🎓", "Siap ujian", sy.siap]
+  ].map(([ic, t, ok]) => ({ ic, t, ok }));
+}
+function htmlLencana(l, kecil) { return `<div class="lenc ${kecil ? "kecil" : ""}">${l.map(x => `<span class="${x.ok ? "on" : ""}" title="${esc(x.t)}"><i>${x.ic}</i>${kecil ? "" : `<small>${esc(x.t)}</small>`}</span>`).join("")}</div>`; }
+function timeline(g) {
+  const m = mingguKe(g), mulai = new Date(g.mulai + "T00:00:00"), belum = Date.now() < mulai.getTime();
+  return `<div class="tl">${[1, 2, 3, 4, 5].map(i => `<div class="${!belum && i < m ? "done" : ""} ${!belum && i === m ? "now" : ""}"><i>${!belum && i < m ? "✓" : i}</i><small>${i === 5 ? "Ujian" : "Mg " + i}</small></div>`).join("")}</div>${belum ? `<p class="small muted center" style="margin:4px 0 0">Stase dimulai ${tgl(mulai)}</p>` : ""}`;
+}
+// Pull-to-refresh
+(function () {
+  let y0 = null, dy = 0, el;
+  addEventListener("touchstart", e => { if (scrollY <= 0 && !$("#modal.open") && S) { y0 = e.touches[0].clientY; dy = 0; } else y0 = null; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy <= 0) return;
+    el = el || Object.assign(document.body.appendChild(document.createElement("div")), { className: "ptr", textContent: "↻" });
+    el.style.transform = `translate(-50%, ${Math.min(dy, 110) * .6}px) rotate(${dy * 3}deg)`; el.style.opacity = Math.min(1, dy / 80);
+  }, { passive: true });
+  addEventListener("touchend", () => { if (el) { if (dy > 80) { el.classList.add("spin"); dcClear(); render(); setTimeout(() => { el && el.remove(); el = null; }, 700); } else { el.remove(); el = null; } } y0 = null; });
+})();
+
 // ---------------- ROUTER ----------------
 const ROUTES = {};
 // Navigasi: hanya nama halaman yang masuk ke alamat (#nama); parameter disimpan di memori.
@@ -210,7 +294,7 @@ function tabs() {
   if (!S) return [];
   return S.role === "koas"
     ? [["home", "🏠", "Beranda"], ["ref", "📖", "Referensi"], ["tugas", "📤", "Tugas"], ["akun", "👤", "Akun"]]
-    : [["home", "🏠", "Beranda"], ["monitor", isDpk() ? "📝" : "📋", isDpk() ? "Koreksi" : "Status"], ["ref", "📖", "Referensi"], ["akun", "👤", "Akun"]];
+    : [["home", "🏠", "Beranda"], ["monitor", isDpk() ? "📝" : "📋", isDpk() ? "Bimbingan" : "Status"], ["ref", "📖", "Referensi"], ["akun", "👤", "Akun"]];
 }
 function shell(title, body, back = true) {
   const cur = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
@@ -226,7 +310,7 @@ function shell(title, body, back = true) {
 function goTab(r) { if (r === "home") { if (history.length > 1 && location.hash !== "#home" && location.hash) goReplace("home"); else goReplace("home"); } else go(r); }
 function render() {
   const name = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
-  closeModal();
+  closeModal(); RID++;
   if (!S && name !== "login") return goReplace("login");
   if (S && name === "login") return goReplace("home");          // sudah login: jangan tampilkan halaman Masuk lagi
   if (S && S.mustChange && name !== "gantipw") return goReplace("gantipw");
@@ -237,7 +321,7 @@ async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; st
 // ---------------- LOGIN ----------------
 ROUTES.login = async (tab) => {
   if (!["koas", "dpk", "admin"].includes(tab)) tab = "koas";
-  shell("Masuk", `<div class="hero"><div class="hero-logo" role="img" aria-label="Logo Koas Anestesi"></div><h1>Koas Anestesi</h1><p>RSUD H. Moh. Ruslan · SMF Anestesiologi</p>${!API_URL ? `<div class="demo">MODE DEMO — data tersimpan di HP ini saja</div>` : ""}</div>
+  shell("Masuk", `<div class="hero"><div class="hero-art">${ILLU.lampu}${ILLU.monitor}</div><div class="hero-logo" role="img" aria-label="Logo Koas Anestesi"></div><h1>Koas Anestesi</h1><p>RSUD H. Moh. Ruslan · SMF Anestesiologi</p>${!API_URL ? `<div class="demo">MODE DEMO — data tersimpan di HP ini saja</div>` : ""}</div>
   <div class="tabs">${[["koas", "Koas"], ["dpk", "DPK"], ["admin", "Admin"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="goReplace('login/${k}')">${l}</button>`).join("")}</div>
   <div class="card" id="lf">Memuat…</div>`, false);
   if (tab === "koas") {
@@ -364,6 +448,30 @@ function ring(pct, ic, label, sub, route, warna) {
   const r = 26, k = 2 * Math.PI * r, off = k * (1 - Math.max(0, Math.min(1, pct)));
   return `<button class="ringi" onclick="go('${route}')"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" class="rbg"/><circle cx="32" cy="32" r="${r}" class="rfg" style="stroke:${warna};stroke-dasharray:${k};stroke-dashoffset:${off}"/></svg><span class="rico">${pct >= 1 ? "✓" : ic}</span><b>${label}</b><small>${sub}</small></button>`;
 }
+// Kartu "Langkah berikutmu": satu tindakan paling penting untuk koas
+function nextCard(dk, lb) {
+  const el = $("#next"); if (!el) return;
+  const L = [], sy = syaratUjian(dk.tugas, dk.pembagian, S.nim, dk.server ? dk.presentasi : undefined);
+  if (!S.dpk) L.push(["🎓", "Pilih DPK kamu", "DPK adalah penguji ujian lisan akhir", "dpk"]);
+  sy.list.forEach(({ k, pr }) => {
+    const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi);
+    const tm = latest(dk.tugas, S.nim, mk.id), ts = latest(dk.tugas, S.nim, sl.id);
+    if (tm && tm.status === "Revisi") L.push(["✏️", `Revisi makalah ${k.nama}`, (String(tm.koreksi || "").split(/\n+/).filter(Boolean).length || "Ada") + " poin koreksi dari pembimbing", "tugas", 0]);
+    else if (!tm) L.push([k.ic, `Upload makalah ${k.nama}`, "Format PDF, maks 10 MB", "tugas", 2]);
+    else if (!ts) L.push([k.ic, `Upload slide ${k.nama}`, "Format PDF, maks 10 MB", "tugas", 2]);
+    else if (dk.server && !pr) L.push(["🎤", `Ajukan presentasi ${k.nama}`, "Makalah & slide sudah lengkap", "tugas", 1]);
+  });
+  L.sort((a, b) => (a[4] ?? -1) - (b[4] ?? -1));
+  if (lb && !lb.sudah) L.push(["🏆", "Kerjakan kuis hari ini", "10 soal · 20 detik per soal", "kuis"]);
+  if (!L.length) {
+    el.innerHTML = sy.siap ? `<div class="next ok"><span class="ic">🎓</span><div><b>Semua syarat ujian selesai!</b><span>Hubungi DPK ${S.dpk ? esc(S.dpk.replace(/,.*$/, "")) : ""} untuk ujian lisan.</span></div></div>`
+      : `<div class="next ok"><span class="ic">⏳</span><div><b>Menunggu pembimbing</b><span>${esc(sy.list.filter(x => !x.ok).map(x => x.k.nama + ": " + x.ket).join(" · ") || "Semua beres untuk hari ini 👍")}</span></div></div>`;
+    if (sy.siap && !store.get("konf_siap_" + S.nim)) { store.set("konf_siap_" + S.nim, 1); setTimeout(konfeti, 400); }
+    return;
+  }
+  const [ic, t, s, r] = L[0];
+  el.innerHTML = `<button class="next" onclick="go('${r}')"><span class="ic">${ic}</span><div><small>Langkah berikutmu</small><b>${esc(t)}</b><span>${esc(s)}</span></div><span class="go">›</span></button>${L.length > 1 ? `<p class="small muted" style="margin:-4px 4px 10px">+${L.length - 1} hal lain: ${esc(L.slice(1, 3).map(x => x[1]).join(" · "))}${L.length > 3 ? "…" : ""}</p>` : ""}`;
+}
 function hariIniCard(lb, dk) {
   const el = $("#today"); if (!el) return;
   const kuis = lb && lb.sudah ? 1 : 0;
@@ -376,55 +484,121 @@ ROUTES.home = async () => {
   if (S.role === "koas") {
     const g = S.gelombang;
     shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div>
-      <div class="dpkl" onclick="go('dpk')">${S.dpk ? "🎓 DPK / penguji: " + esc(S.dpk.replace(/,.*$/, "")) : "⚠️ Pilih DPK (penguji ujian akhir) ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
-    <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div><p class="small muted">Memuat…</p></div>
+      <div class="dpkl" onclick="go('dpk')">${S.dpk ? "🎓 DPK / penguji: " + esc(S.dpk.replace(/,.*$/, "")) : "⚠️ Pilih DPK (penguji ujian akhir) ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div>${ILLU.ekg}</div>
+    <div class="card tlc">${timeline(g)}</div>
+    <div id="next">${SK(1)}</div>
+    <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div>${SK(1)}</div>
     <div id="kbcard"></div>
     <div id="pgcard"></div>
-    <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
+    <div id="lbcard" class="lbcard">${SK(2)}</div>
+    <div id="lenc"></div>
     <div class="sec">Menu cepat</div>
     <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("flash", "🃏", "Flashcard")}${tile("pembagian", "🗂️", "Pembagian")}${tile("ringkasan", "🧾", "Ringkasan")}</div>`, false);
-    const [lb, dk] = await Promise.all([lbCard(S.gelombangId), api("dashboardKoas").catch(() => null)]);
-    hariIniCard(lb, dk);
-    if (dk) { kabarCard(dk); pgCard(dk.pengumuman); }
-    pengingatHarian(lb, dk);
+    let sekali = false;
+    await live("dashboardKoas", {}, async (dk, dariCache) => {
+      const lb = dk.lb || await api("leaderboard").catch(() => null);
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb);
+      const st = streakKuis(dk.kuis);
+      const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLencana(lencana(S, dk.tugas, dk.kuis, dk.presentasi, dk.pembagian), true)}<button class="lnk" onclick="go('ringkasan')">Lihat semua ›</button></div>`;
+      if (!dariCache) { kabarCard(dk); }
+      pgCard(dk.pengumuman);
+      if (!dariCache && !sekali) { sekali = true; pengingatHarian(lb, dk); }
+    });
   } else {
-    let gl = [];
-    try { gl = await api("allGelombang"); } catch (e) { toast(e.message, true); }
-    const aktif = gl.filter(g => isTrue(g.aktif));
-    if (!S.gid || !gl.some(g => g.id === S.gid)) { S.gid = aktif[0]?.id || gl[0]?.id || ""; store.set("sesi", S); }
-    syncNative();
-    const cur = gl.find(g => g.id === S.gid);
-    const dpk = isDpk();
-    shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama.replace(/,.*$/, "") : "Admin / Sekretariat")}</div><div class="sub">${dpk ? esc((S.nama.match(/,\s*(.*)$/) || [, ""])[1] || "Dokter Pembimbing Klinik") + (S.nama.includes(",") ? "<br><small style=\"opacity:.8\">Dokter Pembimbing Klinik</small>" : "") : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}</div>
-    <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
-    <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>upload hari ini</div></div>
-    <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
-    <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
-    <div class="grid">${dpk
-      ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
-      : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard", "🏆", "Leaderboard")}</div>`, false);
-    refreshNotif();
-    if (S.gid) {
-      lbCard(S.gid);
-      api("dashboardStaff", { gelombangId: S.gid }).then(d => {
-        const el = $("#sstat"); if (!el) return;
+    let gl = dcGet("allGelombang", { gelombangId: "_" }) || [];
+    const gambar = () => {
+      const aktif = gl.filter(g => isTrue(g.aktif));
+      if (!S.gid || !gl.some(g => g.id === S.gid)) { S.gid = aktif[0]?.id || gl[0]?.id || ""; store.set("sesi", S); }
+      syncNative();
+      const cur = gl.find(g => g.id === S.gid), dpk = isDpk();
+      shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama.replace(/,.*$/, "") : "Admin / Sekretariat")}</div><div class="sub">${dpk ? esc((S.nama.match(/,\s*(.*)$/) || [, ""])[1] || "Dokter Pembimbing Klinik") + (S.nama.includes(",") ? "<br><small style=\"opacity:.8\">Dokter Pembimbing Klinik</small>" : "") : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}${ILLU.ekg}</div>
+      <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
+      <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>siap ujian</div></div>
+      <div id="aksi">${S.gid ? SK(1) : ""}</div>
+      <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
+      <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
+      <div class="grid">${dpk
+        ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard", "🏆", "Leaderboard")}</div>`, false);
+      refreshNotif();
+      if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
+        CACHE.dash = d;
+        const pres = d.server ? d.presentasi : undefined;
         const perlu = d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis)?.koreksi && latest(d.tugas, t.nim, t.jenis) === t).length;
-        const hi = d.tugas.filter(t => String(t.waktu).slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
-        el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('notif')"><b>${hi}</b>upload hari ini</div>`;
-      }).catch(() => {});
-    }
+        const siap = d.koas.filter(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).siap).length;
+        const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
+        const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
+        lbCard(S.gid, d.lb);
+      });
+    };
+    if (gl.length) gambar();
+    try { const baru = await api("allGelombang"); dcSet("allGelombang", { gelombangId: "_" }, baru); const beda = JSON.stringify(baru) !== JSON.stringify(gl); gl = baru; if (beda || !$("#sstat")) gambar(); } catch (e) { if (!gl.length) { gambar(); toast(e.message, true); } }
   }
 };
+// DPK: kotak "Perlu tindakan"
+function perluTindakan(d) {
+  const saya = S.nama, pres = d.server ? d.presentasi : [];
+  const bimb = (nim, kat) => pembimbingTugas(d.pembagian, nim, kat).includes(saya);
+  const koreksi = [], ajuan = [];
+  d.koas.forEach(k => KATEGORI.forEach(kat => {
+    if (!bimb(k.nim, kat.id)) return;
+    const mk = JENIS.find(j => j.kat === kat.id && j.koreksi), t = latest(d.tugas, k.nim, mk.id);
+    if (t && t.status === "Terupload" && !koreksi.some(x => x.t.id === t.id)) koreksi.push({ k, kat, t });
+    const p = presOf(pres, k.nim, kat.id);
+    if (p && p.status === "Diajukan" && !ajuan.some(x => x.p.id === p.id)) ajuan.push({ k, kat, p });
+  }));
+  const siap = d.koas.filter(k => k.dpk === saya && syaratUjian(d.tugas, d.pembagian, k.nim, d.server ? d.presentasi : undefined).siap);
+  const item = (ic, t, s, on) => `<button class="row" onclick="${on}"><span class="ic">${ic}</span><div><b>${t}</b><span class="small muted">${s}</span></div><span class="go">›</span></button>`;
+  const L = [
+    ...koreksi.map(x => item("✏️", `Koreksi makalah ${x.kat.nama}`, esc(x.k.nama) + " · v" + x.t.versi, `go('monitor/tugasku')`)),
+    ...ajuan.map(x => item("🎤", `Pengajuan presentasi ${x.kat.nama}`, esc(x.p.nama || x.k.nama) + " · " + jam(x.p.waktu), `go('monitor/tugasku')`)),
+    ...siap.map(k => item("🎓", "Siap ujian lisan", esc(k.nama), `go('monitor/saya')`))
+  ];
+  return `<div class="card aksi"><div class="lbh"><b>⚡ Perlu tindakan</b>${L.length ? `<span class="bdg amber">${L.length}</span>` : ""}</div>${L.length ? L.slice(0, 6).join("") + (L.length > 6 ? `<p class="small muted">+${L.length - 6} lainnya di Tugas Bimbingan Saya</p>` : "") : `<p class="small muted" style="margin:6px 0 0">Tidak ada yang menunggu Anda saat ini 👍</p>`}</div>`;
+}
+// Admin: ceklis gelombang + pengingat WA
+function ceklisAdmin(d, g) {
+  const n = d.koas.length, pres = d.server ? d.presentasi : undefined;
+  const dpk = d.koas.filter(k => k.dpk).length, bagi = d.koas.filter(k => d.pembagian.some(x => splitNims(x.nim).some(m => sameNim(m, k.nim)))).length;
+  const materi = d.pembagian.filter(x => x.jenis === "Materi").length, siap = d.koas.filter(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).siap).length;
+  const ck = (ok, t, s, r) => `<button class="row" onclick="go('${r}')"><span class="ic">${ok ? "✅" : "⬜"}</span><div><b>${t}</b><span class="small muted">${s}</span></div><span class="go">›</span></button>`;
+  return `<div class="card aksi"><div class="lbh"><b>📋 Ceklis gelombang</b>${g ? `<span class="small muted">${esc(g.nama.replace("Gelombang ", ""))}</span>` : ""}</div>
+  ${ck(n > 0, "Koas terdaftar", n + " koas sudah masuk aplikasi", "monitor")}
+  ${ck(n && dpk === n, "Koas memilih DPK", dpk + "/" + n + " koas", "nilai")}
+  ${ck(n && bagi === n && materi > 0, "Pembagian tugas", bagi + "/" + n + " koas · " + materi + " dokter materi", "pembagian")}
+  ${ck(n && siap === n, "Siap ujian lisan", siap + "/" + n + " koas", "nilai")}
+  <button class="btn ghost" onclick="pengingatWA()">💬 Buat pesan pengingat untuk grup WA</button></div>`;
+}
+function pengingatWA() {
+  const d = CACHE.dash; if (!d) return;
+  const pres = d.server ? d.presentasi : undefined, nm = k => "• " + k.nama;
+  const blmDpk = d.koas.filter(k => !k.dpk), lb = d.lb || { harian: [] };
+  const blmKuis = d.koas.filter(k => !lb.harian.some(x => sameNim(x.nim, k.nim)));
+  const revisi = [], blmUp = [];
+  d.koas.forEach(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).list.forEach(x => {
+    if (x.ket === "makalah revisi") revisi.push(`• ${k.nama} — ${x.k.nama}`);
+    if (/belum upload/.test(x.ket)) blmUp.push(`• ${k.nama} — ${x.k.nama} (${x.ket.replace(" belum upload", "")})`);
+  }));
+  const bag = [];
+  if (blmDpk.length) bag.push("🎓 *Belum memilih DPK:*\n" + blmDpk.map(nm).join("\n"));
+  if (revisi.length) bag.push("✏️ *Makalah perlu revisi:*\n" + revisi.join("\n"));
+  if (blmUp.length) bag.push("📤 *Belum upload:*\n" + blmUp.join("\n"));
+  if (blmKuis.length) bag.push("🏆 *Belum kuis hari ini:*\n" + blmKuis.map(nm).join("\n"));
+  const teks = bag.length ? `Assalamu'alaikum adik-adik koas 🙏\nPengingat dari aplikasi *Koas Anestesi*:\n\n${bag.join("\n\n")}\n\nSilakan dicek di aplikasi ya. Terima kasih 🙏` : "Semua koas sudah lengkap untuk saat ini 👍";
+  modal(`<h3>💬 Pesan pengingat</h3><p class="small muted">Salin lalu tempel di grup WA koas.</p><textarea id="wat" rows="12">${esc(teks)}</textarea>
+  <div class="two"><button class="btn ghost" onclick="salinWA()">📋 Salin</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Buka WhatsApp</a></div><button class="btn ghost" onclick="closeModal()">Tutup</button>`);
+}
+async function salinWA() { const t = $("#wat"); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand("copy"); } toast("Teks disalin ✓"); }
 
 // ---------------- AKUN ----------------
 ROUTES.akun = () => {
   const t = store.get("tema", "auto"), koas = S.role === "koas";
   const perluIzin = NATIVE ? !NATIVE.notifEnabled() : ("Notification" in window && Notification.permission !== "granted");
-  shell("Akun", `<div class="card prof"><div class="pav">${esc(((koas || isDpk() ? S.nama : "Admin") || "A").replace(/^(dr|drg|hj|h)\.?\s+/ig, "").replace(/^(hj|h)\.?\s+/ig, "").trim()[0].toUpperCase())}</div><div><b>${esc(koas ? S.nama : (isDpk() ? S.nama : "Admin / Sekretariat"))}</b>
+  shell("Akun", `<div class="card prof">${avatar(koas || isDpk() ? S.nama : "Admin Sekretariat", 56)}<div><b>${esc(koas ? S.nama : (isDpk() ? S.nama : "Admin / Sekretariat"))}</b>
     <span class="small muted">${koas ? "Koas · NIM " + esc(S.nim) + "<br>" + esc(S.gelombang.nama) : isDpk() ? "Dokter Pembimbing Klinik" : "Admin / Sekretariat"}</span></div></div>
   ${koas ? `<button class="row" onclick="go('profil')"><span class="ic">👤</span><div><b>Profil Saya</b><span class="small muted">Perbaiki nama / NIM</span></div><span class="go">›</span></button>
   <button class="row" onclick="go('dpk')"><span class="ic">👨‍⚕️</span><div><b>DPK Saya</b><span class="small muted">${esc(S.dpk || "Belum dipilih")}</span></div><span class="go">›</span></button>
-  <button class="row" onclick="go('ringkasan')"><span class="ic">🧾</span><div><b>Ringkasan Stase</b><span class="small muted">Tugas, nilai, kuis, flashcard</span></div><span class="go">›</span></button>`
+  <button class="row" onclick="go('ringkasan')"><span class="ic">🧾</span><div><b>Ringkasan Stase</b><span class="small muted">Tugas, pencapaian, kuis, flashcard</span></div><span class="go">›</span></button>`
   : `<button class="row" onclick="go('gantipw')"><span class="ic">🔑</span><div><b>Ganti Password</b></div><span class="go">›</span></button>`}
   <button class="row" onclick="go('leaderboard')"><span class="ic">🏆</span><div><b>Leaderboard Kuis</b></div><span class="go">›</span></button>
   <div class="card"><b>Tampilan</b><div class="seg">${[["auto", "Otomatis"], ["light", "☀️ Terang"], ["dark", "🌙 Gelap"]].map(([v, l]) => `<button class="${t === v ? "on" : ""}" onclick="store.set('tema','${v}');applyTheme();render()">${l}</button>`).join("")}</div></div>
@@ -435,8 +609,11 @@ ROUTES.akun = () => {
 
 // ---------------- ANALISIS KUIS (DPK & admin) ----------------
 ROUTES.analisis = async () => {
-  shell("Analisis Kuis", `<div id="an">Memuat…</div>`);
-  const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
+  shell("Analisis Kuis", `<div id="an">${SK(3)}</div>`);
+  await live("dashboardStaff", { gelombangId: S.gid }, d => drawAnalisis(d));
+};
+function drawAnalisis(d) {
+  if (!$("#an")) return;
   const rows = (d.kuis || []).flatMap(k => { try { return JSON.parse(k.detail || "[]").map(x => ({ ...x, nim: k.nim })); } catch { return []; } });
   if (!rows.length) { $("#an").innerHTML = `<div class="card center"><div style="font-size:40px">📈</div><p>Belum ada data kuis yang bisa dianalisis untuk gelombang ini.</p><p class="small muted">Data muncul setelah koas mengerjakan kuis harian.</p></div>`; return; }
   const topik = {}; rows.forEach(r => { const t = topik[r.k] = topik[r.k] || { n: 0, b: 0 }; t.n++; t.b += r.b; });
@@ -536,12 +713,12 @@ function soalHariIni(gid, nim) {             // tiap koas punya urutan bank send
 }
 const medal = i => ["🥇", "🥈", "🥉"][i] || `#${i + 1}`;
 function fmtDetik(s) { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}d` : `${s}d`; }
-async function lbCard(gid) {
+async function lbCard(gid, lb) {
   const el = $("#lbcard"); if (!el) return;
-  let lb; try { lb = await api("leaderboard", { gelombangId: gid }); } catch (e) { el.innerHTML = ""; return; }
+  if (!lb) { try { lb = await api("leaderboard", { gelombangId: gid }); } catch (e) { el.innerHTML = ""; return; } }
   const me = S.role === "koas" ? lb.harian.findIndex(x => sameNim(x.nim, S.nim)) : -1;
   el.innerHTML = `<div class="lbh"><b>🏆 Juara Kuis Hari Ini</b><button class="lnk" onclick="go('leaderboard')">Lihat semua ›</button></div>
-  ${lb.harian.length ? lb.harian.slice(0, 3).map((x, i) => `<div class="lbr ${sameNim(x.nim, S.nim) ? "me" : ""}"><span class="md">${medal(i)}</span><span class="nm">${esc(x.nama)}</span><span class="sk">${x.skor}</span></div>`).join("") : `<p class="small muted" style="margin:6px 0">Belum ada yang mengerjakan kuis hari ini.</p>`}
+  ${lb.harian.length ? lb.harian.slice(0, 3).map((x, i) => `<div class="lbr ${sameNim(x.nim, S.nim) ? "me" : ""}"><span class="md">${medal(i)}</span>${avatar(x.nama, 28)}<span class="nm">${esc(x.nama)}</span><span class="sk">${x.skor}</span></div>`).join("") : `<p class="small muted" style="margin:6px 0">Belum ada yang mengerjakan kuis hari ini.</p>`}
   ${S.role === "koas" ? (lb.sudah ? `<div class="small" style="margin-top:6px">Peringkatmu hari ini: <b>${medal(me)}</b> dari ${lb.harian.length}</div>` : `<button class="btn" onclick="go('kuis')">Kerjakan kuis hari ini (10 soal)</button>`) : ""}
   ${lb.total[0] ? `<div class="small muted" style="margin-top:6px">Juara umum stase: <b>${esc(lb.total[0].nama)}</b> (${lb.total[0].skor} poin)</div>` : ""}`;
   return lb;
@@ -618,7 +795,7 @@ async function selesaiKuis() {
   const detik = (Date.now() - KZ.mulai) / 1000, nKeluar = KZ.keluar.filter(Boolean).length;
   const detail = JSON.stringify(KZ.soal.map((s, i) => ({ k: s.k, s: s.q.slice(0, 90), b: KZ.jawab[i] === s.a ? 1 : 0, ...(KZ.keluar[i] ? { x: 1 } : {}) })));
   const lb = await run(() => api("submitKuis", { benar: KZ.benar, total: 10, detik: Math.round(detik), detail }));
-  store.set(kzKey(), null); tandaiSelesai("kuis");
+  store.set(kzKey(), null); tandaiSelesai("kuis"); if (KZ.benar >= 8) setTimeout(konfeti, 300);
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
   const bahas = KZ.soal.map((s, i) => { const j = KZ.jawab[i], ok = j === s.a;
     return `<div class="card rv ${ok ? "ok" : "no"}"><div class="small muted">${i + 1}. ${ok ? "✅ Benar" : KZ.keluar[i] ? "🚫 Gugur (keluar aplikasi)" : j === -1 ? "⏱️ Waktu habis" : "❌ Salah"}</div><div class="kq">${esc(s.q)}</div>
@@ -628,11 +805,12 @@ async function selesaiKuis() {
   KZ = null;
 }
 
-// ---------------- KABAR TERBARU (revisi, ACC, nilai, pengumuman) ----------------
+// ---------------- KABAR TERBARU (revisi, ACC, presentasi, pengumuman) ----------------
 function kabarSnapshot(dk) {
   const snap = {};
   JENIS.forEach(j => { const t = latest(dk.tugas, S.nim, j.id); if (t) snap[j.id] = [t.versi, t.status, t.nilai, t.koreksi].join("|"); });
   (dk.pengumuman || []).forEach(p => snap["p_" + p.id] = "1");
+  if (dk.server) KATEGORI.forEach(k => { const p = presOf(dk.presentasi, S.nim, k.id); if (p) snap["pr_" + k.id] = p.status; });
   return snap;
 }
 function kabarCard(dk) {
@@ -643,12 +821,13 @@ function kabarCard(dk) {
     if (!baru[j.id] || baru[j.id] === lama[j.id]) return;
     const t = latest(dk.tugas, S.nim, j.id);
     if (t.status === "Revisi") items.push({ ic: "✏️", t: `${j.nama}: perlu revisi`, s: t.koreksi ? String(t.koreksi).split(/\n+/).filter(Boolean).length + " poin koreksi dari pembimbing" : "Lihat catatan pembimbing", go: "tugas", c: "red" });
-    else if (t.status === "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: t.nilai !== "" && t.nilai !== undefined ? "Nilai " + t.nilai : "Sudah disetujui pembimbing", go: "tugas", c: "green" });
-    else if (t.nilai !== "" && t.nilai !== undefined && (lama[j.id] || "").split("|")[2] !== String(t.nilai)) items.push({ ic: "📝", t: `${j.nama}: nilai keluar`, s: "Nilai " + t.nilai, go: "tugas", c: "blue" });
+    else if (t.status === "ACC" && (lama[j.id] || "").split("|")[1] !== "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: "Sudah disetujui pembimbing", go: "tugas", c: "green", hore: 1 });
   });
+  KATEGORI.forEach(k => { if (baru["pr_" + k.id] === "Selesai" && lama["pr_" + k.id] !== "Selesai") items.push({ ic: "🎤", t: `Presentasi ${k.nama} tercatat ✓`, s: "Ditandai oleh dokter pembimbing", go: "tugas", c: "green", hore: 1 }); });
   const pgBaru = (dk.pengumuman || []).filter(p => !lama["p_" + p.id]);
   if (pgBaru.length) items.push({ ic: "📢", t: pgBaru.length > 1 ? `${pgBaru.length} pengumuman baru` : "Pengumuman baru", s: String(pgBaru[0].isi).slice(0, 80), go: "pengumuman", c: "amber" });
   if (!items.length) return;
+  if (items.some(i => i.hore)) setTimeout(konfeti, 500);
   $("#kbcard").innerHTML = `<div class="kb"><div class="lbh"><b>🔔 Kabar terbaru</b><button class="lnk" onclick="tandaiKabar()">Tandai sudah dibaca</button></div>
   ${items.map(i => `<button class="row kbi ${i.c}" onclick="tandaiKabar();go('${i.go}')"><span class="ic">${i.ic}</span><div><b>${esc(i.t)}</b><span class="small muted">${esc(i.s)}</span></div><span class="go">›</span></button>`).join("")}</div>`;
   CACHE.kabarBaru = baru;
@@ -684,35 +863,40 @@ function pgCard(list) {
   ${list.slice(0, 2).map(p => `<div class="pgi"><div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${esc(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
 }
 ROUTES.pengumuman = async () => {
-  shell("Pengumuman", `${isStaff() ? `<div class="card"><label style="margin-top:0">Tulis pengumuman untuk koas gelombang ini</label><textarea id="pgi" rows="4" placeholder="mis. Kuliah besok dipindah ke jam 10.00 di ruang diklat"></textarea><button class="btn" onclick="kirimPg()">📢 Kirim pengumuman</button></div>` : ""}<div id="pgl">Memuat…</div>`);
-  const d = isStaff() ? await run(() => api("dashboardStaff", { gelombangId: S.gid })) : await run(() => api("dashboardKoas"));
-  $("#pgl").innerHTML = d.pengumuman.map(p => `<div class="row"><span class="ic">📢</span><div><div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${esc(p.oleh)} · ${jam(p.waktu)}</span></div>${isStaff() ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || `<p class="muted">Belum ada pengumuman.</p>`;
+  shell("Pengumuman", `${isStaff() ? `<div class="card"><label style="margin-top:0">Tulis pengumuman untuk koas gelombang ini</label><textarea id="pgi" rows="4" placeholder="mis. Kuliah besok dipindah ke jam 10.00 di ruang diklat"></textarea><button class="btn" onclick="kirimPg()">📢 Kirim pengumuman</button></div>` : ""}<div id="pgl">${SK(2)}</div>`);
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const el = $("#pgl"); if (el) el.innerHTML = d.pengumuman.map(p => `<div class="row"><span class="ic">📢</span><div><div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${esc(p.oleh)} · ${jam(p.waktu)}</span></div>${isStaff() ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || kosong("Belum ada pengumuman", "", "kosong"); });
 };
 async function kirimPg() { const isi = $("#pgi").value.trim(); if (!isi) return toast("Isi pengumuman kosong", true); await run(() => api("addPengumuman", { gelombangId: S.gid, isi })); toast("Pengumuman terkirim"); render(); }
 async function hapusPg(id) { if (await ask("Hapus pengumuman ini?")) { await run(() => api("delPengumuman", { id })); render(); } }
 
 // ---------------- RINGKASAN STASE ----------------
-function htmlRingkasan(k, tugas, kuis, lbTotal, extra = "") {
+function htmlRingkasan(k, d, lbTotal, extra = "") {
+  const pres = d.server ? d.presentasi : undefined, kuis = d.kuis || [];
   const kz = kuis.filter(x => sameNim(x.nim, k.nim)), rata = kz.length ? (kz.reduce((a, b) => a + Number(b.skor), 0) / kz.length).toFixed(0) : "–";
-  const rank = lbTotal ? lbTotal.findIndex(x => sameNim(x.nim, k.nim)) : -1;
-  const nilai = JENIS.map(j => latest(tugas, k.nim, j.id)).map(t => t && t.nilai !== "" && t.nilai !== undefined ? Number(t.nilai) : null).filter(x => x !== null);
-  return `<div class="card"><div class="th"><div><b style="font-size:17px">${esc(k.nama)}</b><span class="small muted">NIM ${esc(k.nim)} · DPK: ${esc(k.dpk || "belum dipilih")}</span></div></div></div>
-  <div class="stat"><div><b>${nilai.length ? (nilai.reduce((a, b) => a + b, 0) / nilai.length).toFixed(1) : "–"}</b>rata² tugas</div><div><b>${rata}</b>rata² kuis</div><div><b>${rank >= 0 ? medal(rank) : "–"}</b>peringkat kuis</div></div>
-  <div class="card"><b>Tugas</b>${JENIS.map(j => { const t = latest(tugas, k.nim, j.id); return `<div class="mrow"><span>${t ? "✅" : "⬜"} ${j.nama}${t ? ` <span class="small muted">v${t.versi}${t.nilai !== "" && t.nilai !== undefined ? " · nilai " + esc(t.nilai) : ""}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join("")}</div>
-  <div class="card"><b>Kuis harian</b><p class="small" style="margin:6px 0 0">Mengikuti <b>${kz.length}</b> hari · total skor <b>${kz.reduce((a, b) => a + Number(b.skor), 0)}</b></p></div>${extra}`;
+  const rank = lbTotal ? lbTotal.findIndex(x => sameNim(x.nim, k.nim)) : -1, sy = syaratUjian(d.tugas, d.pembagian, k.nim, pres), st = streakKuis(kz);
+  return `<div class="card"><div class="th kh">${avatar(k.nama, 46)}<div><b style="font-size:17px">${esc(k.nama)}</b><span class="small muted">NIM ${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum dipilih")}</span></div></div></div>
+  <div class="stat"><div><b>${sy.done}/${sy.total}</b>syarat ujian</div><div><b>${rata}</b>rata² kuis</div><div><b>${rank >= 0 ? medal(rank) : "–"}</b>peringkat kuis</div></div>
+  <div class="card"><div class="lbh"><b>🏅 Pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLencana(lencana(k, d.tugas, kuis, pres, d.pembagian))}</div>
+  <div class="card"><b>Tugas</b>${sy.list.map(x => { const mk = JENIS.find(j => j.kat === x.k.id && j.koreksi), sl = JENIS.find(j => j.kat === x.k.id && !j.koreksi), tm = latest(d.tugas, k.nim, mk.id), ts = latest(d.tugas, k.nim, sl.id);
+    return `<div class="kt" style="--kc:${x.k.warna}"><div class="small"><b>${x.k.ic} ${x.k.nama}</b> ${x.ok ? "✅" : ""}</div><div class="mrow"><span>Makalah${tm ? ` <span class="small muted">v${tm.versi}</span>` : ""}</span>${statusBadge(tm, mk.id)}</div><div class="mrow"><span>Slide${ts ? ` <span class="small muted">v${ts.versi}</span>` : ""}</span>${statusBadge(ts, sl.id)}</div>${pres ? `<div class="mrow"><span>🎤 Presentasi</span>${x.pr && x.pr.status === "Selesai" ? `<span class="bdg green">Sudah ✓</span>` : x.pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">Belum</span>`}</div>` : ""}</div>`; }).join("")}</div>
+  <div class="card"><b>Kuis harian</b><p class="small" style="margin:6px 0 0">Mengikuti <b>${kz.length}</b> hari · total skor <b>${kz.reduce((a, b) => a + Number(b.skor), 0)}</b>${st ? ` · 🔥 ${st} hari beruntun` : ""}</p></div>${extra}`;
 }
 ROUTES.ringkasan = async () => {
-  shell("Ringkasan Stase", `<div id="rk">Memuat…</div>`);
-  const [d, lb] = await run(() => Promise.all([api("dashboardKoas"), api("leaderboard")]));
-  const st = fcState(), hafal = DOSIS.filter((_, i) => st[i] && st[i].box >= 4).length;
-  const tugasSaya = d.pembagian.filter(x => splitNims(x.nim).some(n => sameNim(n, S.nim)));
-  $("#rk").innerHTML = `<p class="small muted">${esc(S.gelombang.nama)} · minggu ${mingguKe(S.gelombang)} dari 5</p>` + htmlRingkasan(S, d.tugas, d.kuis, lb.total,
-    `<div class="card"><b>Flashcard dosis</b><div class="prog"><div style="width:${hafal / DOSIS.length * 100}%"></div></div><p class="small" style="margin:6px 0 0">${hafal}/${DOSIS.length} kartu sudah hafal</p></div>
-    <div class="card"><b>Pembagian untuk saya</b>${tugasSaya.length ? tugasSaya.map(x => `<div class="mrow"><span>${esc(x.jenis)}: ${esc(x.topik)}</span><span class="small muted">${esc(x.pembimbing || "")}</span></div>`).join("") : `<p class="small muted">Belum ada.</p>`}</div>`);
+  shell("Ringkasan Stase", `<div id="rk">${SK(3)}</div>`);
+  await live("dashboardKoas", {}, async d => {
+    const lb = d.lb || await api("leaderboard").catch(() => ({ total: [] }));
+    const el = $("#rk"); if (!el) return;
+    const st = fcState(), hafal = DOSIS.filter((_, i) => st[i] && st[i].box >= 4).length;
+    const tugasSaya = d.pembagian.filter(x => splitNims(x.nim).some(n => sameNim(n, S.nim)));
+    el.innerHTML = `<p class="small muted">${esc(S.gelombang.nama)} · minggu ${mingguKe(S.gelombang)} dari 5</p>` + htmlRingkasan(S, d, lb.total,
+      `<div class="card"><b>Flashcard dosis</b><div class="prog"><div style="width:${hafal / DOSIS.length * 100}%"></div></div><p class="small" style="margin:6px 0 0">${hafal}/${DOSIS.length} kartu sudah hafal</p></div>
+      <div class="card"><b>Pembagian untuk saya</b>${tugasSaya.length ? tugasSaya.map(x => `<div class="mrow"><span>${esc(x.jenis)}: ${esc(x.topik)}</span><span class="small muted">${esc(String(x.pembimbing || "").replace(/,.*$/, ""))}</span></div>`).join("") : `<p class="small muted">Belum ada.</p>`}</div>
+      <p class="small muted center">Nilai tugas dicatat di logbook.</p>`);
+  });
 };
 function ringkasanKoas(nim) {
   const d = CACHE.dash, k = d.koas.find(x => sameNim(x.nim, nim));
-  modal(`<h3 style="margin-bottom:10px">Ringkasan Stase</h3>${htmlRingkasan(k, d.tugas, d.kuis || [], CACHE.lbTotal)}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
+  modal(`<h3 style="margin-bottom:10px">Ringkasan Stase</h3>${htmlRingkasan(k, d, CACHE.lbTotal)}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
 }
 
 // ---------------- PENGINGAT HARIAN ----------------
@@ -760,10 +944,8 @@ async function aktifkanPengingat() {
 
 // ---------------- MATERI ----------------
 ROUTES.materi = async () => {
-  shell("Materi Kuliah", `<div id="ml">Memuat…</div>`);
-  const d = isStaff() ? await run(() => api("dashboardStaff", { gelombangId: S.gid })) : await run(() => api("dashboardKoas"));
-  const m = d.materi;
-  $("#ml").innerHTML = m.length ? m.map(x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori)}</span></div><span class="go">⬇</span></a>`).join("") : `<p class="muted">Belum ada materi.</p>`;
+  shell("Materi Kuliah", `<div id="ml">${SK(4)}</div>`);
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const m = d.materi, el = $("#ml"); if (el) el.innerHTML = m.length ? m.map(x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori)}</span></div><span class="go">⬇</span></a>`).join("") : kosong("Belum ada materi", "", "kosong"); });
 };
 ROUTES.kelolamateri = async () => {
   shell("Kelola Materi", `<div class="card"><label>Judul</label><input id="mj" placeholder="mis. Terapi Cairan & Syok">
@@ -789,7 +971,7 @@ async function delMateri(id) { if (await ask("Hapus materi ini?")) { await run((
 // ---------------- PROFIL KOAS ----------------
 ROUTES.profil = () => {
   if (S.role !== "koas") return goReplace("home");
-  shell("Profil Saya", `<div class="card"><p class="small muted" style="margin-top:0">Perbaiki nama atau NIM bila salah ketik. Tugas, nilai, dan kuis kamu ikut diperbarui.</p>
+  shell("Profil Saya", `<div class="card"><p class="small muted" style="margin-top:0">Perbaiki nama atau NIM bila salah ketik. Tugas, presentasi, dan kuis kamu ikut diperbarui.</p>
   <label>Nama lengkap</label><input id="pn" value="${esc(S.nama)}">
   <label>NIM</label><input id="pm" autocapitalize="characters" autocomplete="off" placeholder="mis. P0240206116" oninput="this.value=this.value.toUpperCase()" value="${esc(S.nim)}"><p class="small muted" style="margin:4px 0 0">Tulis NIM lengkap sesuai kartu, termasuk huruf di depannya (mis. <b>P</b>0240206116).</p>
   <label>Gelombang</label><input value="${esc(S.gelombang.nama)}" disabled>
@@ -818,31 +1000,45 @@ async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n
 
 // ---------------- TUGAS (KOAS) ----------------
 ROUTES.tugas = async () => {
-  shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Kalau keduanya sudah diupload, kamu siap maju presentasi.</p><div id="tl">Memuat…</div>`, false);
-  const d = await run(() => api("dashboardKoas"));
-  let nama = {}; try { (await api("listKoasPublik", { gelombangId: S.gelombangId })).forEach(k => nama[normNim(k.nim)] = k.nama); } catch {}
-  const sy = syaratUjian(d.tugas, d.pembagian, S.nim);
-  $("#tl").innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}"><div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
-  ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}</span></div>`).join("")}
-  <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Semua syarat selesai — silakan hubungi DPK ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian lisan.` : "Syarat: makalah sudah <b>ACC</b> dan slide sudah diupload untuk tiap tugas."}</p></div>` + KATEGORI.map(kat => {
-    const siap = siapPresentasi(d.tugas, S.nim, kat.id);
-    const bagi = d.pembagian.filter(x => x.jenis === kat.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim)));
-    const anggota = kat.id === "Penyuluhan" ? (GRUP[normNim(S.nim)] || []).filter(n => !sameNim(n, S.nim)) : [];
-    const slot = JENIS.filter(j => j.kat === kat.id).map(j => {
-      const t = latest(d.tugas, S.nim, j.id), hist = d.tugas.filter(x => x.jenis === j.id).sort((a, b) => b.versi - a.versi);
-      return `<div class="slot"><div class="th"><div><b>${t ? "✅ " : "⬜ "}${j.koreksi ? "Makalah" : "Slide presentasi"}</b>${t ? `<span class="small muted">v${t.versi} · ${jam(t.waktu)}${!sameNim(t.nim, S.nim) ? " · oleh " + esc(t.nama) : ""}</span>` : ""}</div>${statusBadge(t, j.id)}</div>
-      ${t && t.nilai !== "" && t.nilai !== undefined ? `<div class="nilai">Nilai: <b>${esc(t.nilai)}</b></div>` : ""}
-      ${t && t.koreksi ? `<div class="kor"><b>Koreksi dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang.</p>` : ""}</div>` : ""}
-      <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF " + (j.koreksi ? "makalah" : "slide")}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
-      ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}${!sameNim(h.nim, S.nim) ? " · " + esc(h.nama) : ""}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
-    }).join("");
-    const pb = pembimbingTugas(d.pembagian, S.nim, kat.id);
-    return `<div class="card task"><div class="th"><div><b style="font-size:17px">${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
-      <span class="bdg ${siap ? "green" : "gray"}">${siap ? "Siap presentasi ✓" : "Belum lengkap"}</span></div>
-      ${anggota.length ? `<div class="kel">👥 Kelompok: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload — berlaku untuk semua anggota.</span></div>` : ""}
-      ${slot}</div>`;
-  }).join("");
+  shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Setelah lengkap, ajukan presentasi ke dokter pembimbing.</p><div id="tl">${SK(3)}</div>`, false);
+  let nama = store.get("namaKoas_" + S.gelombangId, {});
+  api("listKoasPublik", { gelombangId: S.gelombangId }).then(l => { l.forEach(k => nama[normNim(k.nim)] = k.nama); store.set("namaKoas_" + S.gelombangId, nama); }).catch(() => {});
+  await live("dashboardKoas", {}, d => {
+    const el = $("#tl"); if (!el) return;
+    CACHE.dk = d;
+    const pres = d.server ? d.presentasi : undefined;
+    const sy = syaratUjian(d.tugas, d.pembagian, S.nim, pres);
+    el.innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}"><div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
+    <div class="prog"><div style="width:${sy.total ? sy.done / sy.total * 100 : 0}%"></div></div>
+    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}</span></div>`).join("")}
+    <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Semua syarat selesai — silakan hubungi DPK ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian lisan.` : `Syarat tiap tugas: makalah <b>ACC</b>, slide terupload${pres ? ", dan <b>sudah presentasi</b>" : ""}.`}</p></div>` + KATEGORI.map(kat => {
+      const bagi = d.pembagian.filter(x => x.jenis === kat.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim)));
+      const anggota = kat.id === "Penyuluhan" ? (GRUP[normNim(S.nim)] || []).filter(n => !sameNim(n, S.nim)) : [];
+      const pb = pembimbingTugas(d.pembagian, S.nim, kat.id);
+      const lengkap = siapPresentasi(d.tugas, S.nim, kat.id), pr = pres ? presOf(pres, S.nim, kat.id) : null;
+      const slot = JENIS.filter(j => j.kat === kat.id).map(j => {
+        const t = latest(d.tugas, S.nim, j.id), hist = d.tugas.filter(x => x.jenis === j.id).sort((a, b) => b.versi - a.versi);
+        return `<div class="slot"><div class="th"><div><b>${t ? "✅ " : "⬜ "}${j.koreksi ? "Makalah" : "Slide presentasi"}</b>${t ? `<span class="small muted">v${t.versi} · ${jam(t.waktu)}${!sameNim(t.nim, S.nim) ? " · oleh " + esc(t.nama) : ""}</span>` : ""}</div>${statusBadge(t, j.id)}</div>
+        ${t && t.koreksi ? `<div class="kor"><b>Koreksi dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang.</p>` : ""}</div>` : ""}
+        <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF " + (j.koreksi ? "makalah" : "slide")}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
+        ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}${!sameNim(h.nim, S.nim) ? " · " + esc(h.nama) : ""}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
+      }).join("");
+      const presHtml = !pres ? "" : pr && pr.status === "Selesai" ? `<div class="pres ok">🎤 <div><b>Sudah presentasi ✓</b><span class="small muted">${jam(pr.waktu)}${pr.oleh ? " · " + esc(String(pr.oleh).replace(/,.*$/, "")) : ""}</span></div></div>`
+        : pr ? `<div class="pres wait">⏳ <div><b>Presentasi sudah diajukan</b><span class="small muted">Atur jadwal langsung dengan dokter pembimbing. Dokter akan menandai setelah kamu maju.</span></div><button class="lnk" onclick="batalAjukan('${kat.id}')">Batalkan</button></div>`
+        : lengkap ? `<button class="btn pres-btn" onclick="ajukanPres('${kat.id}')">🎤 Ajukan presentasi ${kat.nama}</button>` : `<p class="small muted center" style="margin:8px 0 0">🎤 Ajukan presentasi setelah makalah & slide diupload.</p>`;
+      return `<div class="card task" style="--kc:${kat.warna}"><div class="th"><div><b style="font-size:17px">${kat.ic} ${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
+        <span class="bdg ${lengkap ? "green" : "gray"}">${lengkap ? "Lengkap ✓" : "Belum lengkap"}</span></div>
+        ${anggota.length ? `<div class="kel">👥 Kelompok: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload & mengajukan — berlaku untuk semua anggota.</span></div>` : ""}
+        ${slot}${presHtml}</div>`;
+    }).join("") + (!pres ? `<p class="small muted center">Fitur pengajuan presentasi aktif setelah server diperbarui.</p>` : "");
+  });
 };
+async function ajukanPres(kat) {
+  const k = KATEGORI.find(x => x.id === kat);
+  if (!(await ask(`Ajukan presentasi ${k.nama}? Dokter pembimbing akan mendapat pemberitahuan. Jadwalnya diatur langsung dengan dokter.`))) return;
+  await run(() => api("ajukanPresentasi", { kat })); toast("Pengajuan terkirim ✓"); render();
+}
+async function batalAjukan(kat) { if (await ask("Batalkan pengajuan presentasi?")) { await run(() => api("batalAjukan", { kat })); render(); } }
 function fmtKoreksi(s) { const items = String(s).split(/\n+/).map(x => x.replace(/^\s*[-•\d.)]+\s*/, "").trim()).filter(Boolean); return `<ol>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`; }
 async function upload(jenis, input) {
   const f = input.files[0]; if (!f) return;
@@ -854,25 +1050,28 @@ async function upload(jenis, input) {
 }
 
 // ---------------- PEMBAGIAN ----------------
-let BAGI = [];
+let BAGI = [], BAGI_UBAH = false;
 ROUTES.pembagian = async () => {
-  shell("Pembagian Tugas", `<div id="pb">Memuat…</div>`);
+  shell("Pembagian Tugas", `<div id="pb">${SK(3)}</div>`);
   const gid = isStaff() ? S.gid : S.gelombangId;
-  const d = isStaff() ? await run(() => api("dashboardStaff", { gelombangId: gid })) : await run(() => api("dashboardKoas"));
-  BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing }));
-  CACHE.koas = d.koas || [];
-  if (!CACHE.koas.length) { try { CACHE.koas = await api("listKoasPublik", { gelombangId: gid }); } catch { CACHE.koas = []; } }
-  drawBagi();
+  BAGI_UBAH = false;
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
+    if (BAGI_UBAH || !$("#pb")) return;               // jangan timpa isian yang sedang diedit
+    BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing }));
+    CACHE.koas = d.koas || store.get("koasPub_" + gid, []);
+    if (!d.koas) api("listKoasPublik", { gelombangId: gid }).then(l => { store.set("koasPub_" + gid, l); if (!BAGI_UBAH && JSON.stringify(l) !== JSON.stringify(CACHE.koas)) { CACHE.koas = l; drawBagi(); } }).catch(() => {});
+    drawBagi();
+  });
 };
 function drawBagi() {
   const koasNama = nim => (CACHE.koas.find(k => sameNim(k.nim, nim)) || {}).nama || nim;
   const groups = JENIS_BAGI.map(j => {
     const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j);
     const isi = items.map(({ x, i }) => j === "Materi"
-      ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">Dokter pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`
+      ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">Dokter pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`
       : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
         <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
-        <button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`).join("");
+        <button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`).join("");
     return `<div class="sec">${j}</div>${isi || `<p class="small muted">Belum diisi.</p>`}`;
   }).join("");
   const koasOpts = CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</option>`).join("");
@@ -905,82 +1104,101 @@ function addBagi() {
     if (!nim) return toast(jenis === "Penyuluhan" ? "Centang minimal satu koas" : "Pilih koas yang membawakan", true);
     BAGI.push({ jenis, topik, nim, pembimbing });
   }
-  drawBagi(); toast("Ditambahkan — tekan Simpan semua");
+  BAGI_UBAH = true; drawBagi(); toast("Ditambahkan — tekan Simpan semua");
 }
-async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); toast("Pembagian disimpan ✓"); }
+async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); BAGI_UBAH = false; toast("Pembagian disimpan ✓"); }
 
 // ---------------- MONITORING (STAF) ----------------
 ROUTES.monitor = async (f = "") => {
   const dpk = isDpk();
   if (!["saya", "tugasku", "semua"].includes(f)) f = dpk ? "tugasku" : "semua";
   const judul = f === "saya" ? "Koas Ujian Saya" : f === "tugasku" ? "Tugas Bimbingan Saya" : dpk ? "Semua Tugas" : "Status Upload";
-  shell(judul, `${dpk && f !== "saya" ? `<div class="tabs"><button class="${f === "tugasku" ? "on" : ""}" onclick="goReplace('monitor/tugasku')">Bimbingan saya</button><button class="${f === "semua" ? "on" : ""}" onclick="goReplace('monitor/semua')">Semua tugas</button></div>` : ""}<div id="mo">Memuat…</div>`, f === "saya");
-  const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
-  CACHE.dash = d;
-  try { CACHE.lbTotal = (await api("leaderboard", { gelombangId: S.gid })).total; } catch { CACHE.lbTotal = []; }
-  const saya = S.nama;
+  shell(judul, `${dpk && f !== "saya" ? `<div class="tabs"><button class="${f === "tugasku" ? "on" : ""}" onclick="goReplace('monitor/tugasku')">Bimbingan saya</button><button class="${f === "semua" ? "on" : ""}" onclick="goReplace('monitor/semua')">Semua tugas</button></div>` : ""}<div id="mo">${SK(3)}</div>`, f === "saya");
+  await live("dashboardStaff", { gelombangId: S.gid }, d => drawMonitor(d, f));
+};
+function drawMonitor(d, f) {
+  const el = $("#mo"); if (!el) return;
+  CACHE.dash = d; CACHE.lbTotal = d.lb ? d.lb.total : (CACHE.lbTotal || []);
+  if (!d.lb) api("leaderboard", { gelombangId: S.gid }).then(l => CACHE.lbTotal = l.total).catch(() => {});
+  const saya = S.nama, pres = d.server ? d.presentasi : undefined;
   if (f === "saya") {
     const ks = d.koas.filter(k => k.dpk === saya);
-    if (!ks.length) { $("#mo").innerHTML = `<div class="card center"><div style="font-size:40px">🎓</div><p>Belum ada koas yang memilih Anda sebagai DPK di gelombang ini.</p><p class="small muted">DPK menguji ujian lisan akhir setelah syarat tugas koas selesai.</p></div>`; return; }
-    const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
-    $("#mo").innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
-    <p class="small muted">Syarat ujian lisan: tiap tugas makalah sudah ACC + slide terupload.</p>
-    ${rows.map(({ k, sy }) => `<div class="card"><div class="th"><div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    if (!ks.length) { el.innerHTML = kosong("Belum ada koas yang memilih Anda sebagai DPK", "DPK menguji ujian lisan akhir setelah syarat tugas koas selesai.", "monitor"); return; }
+    const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim, pres) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
+    el.innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
+    <p class="small muted">Syarat ujian lisan: tiap tugas makalah ACC, slide terupload${pres ? ", dan sudah presentasi" : ""}.</p>
+    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    <div class="prog"><div style="width:${sy.done / sy.total * 100}%"></div></div>
     ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
     <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
     return;
   }
-  if (!d.koas.length) { $("#mo").innerHTML = `<p class="muted">Belum ada koas yang login di gelombang ini.</p>`; return; }
-  // kategori yang ditampilkan per koas
+  if (!d.koas.length) { el.innerHTML = kosong("Belum ada koas di gelombang ini", "Koas muncul setelah mereka masuk aplikasi."); return; }
   const katKoas = k => f === "tugasku" ? KATEGORI.filter(kat => pembimbingTugas(d.pembagian, k.nim, kat.id).includes(saya)) : KATEGORI;
   const list = d.koas.map(k => ({ k, kats: katKoas(k) })).filter(x => x.kats.length);
-  if (!list.length) { $("#mo").innerHTML = `<div class="card center"><div style="font-size:40px">🗂️</div><p>Belum ada tugas yang Anda bimbing di gelombang ini.</p><p class="small muted">Tugas muncul di sini bila nama Anda dipilih sebagai dokter pembimbing di menu Pembagian Tugas.</p><button class="btn ghost" onclick="go('pembagian')">Buka Pembagian Tugas</button></div>`; return; }
+  if (!list.length) { el.innerHTML = kosong("Belum ada tugas yang Anda bimbing", "Tugas muncul di sini bila nama Anda dipilih sebagai dokter pembimbing di menu Pembagian Tugas.") + `<button class="btn ghost" onclick="go('pembagian')">Buka Pembagian Tugas</button>`; return; }
   const jenisDi = x => JENIS.filter(j => x.kats.some(k => k.id === j.kat));
   const total = list.reduce((a, x) => a + jenisDi(x).length, 0), up = list.reduce((a, x) => a + jenisDi(x).filter(j => latest(d.tugas, x.k.nim, j.id)).length, 0);
   const perlu = list.reduce((a, x) => a + jenisDi(x).filter(j => { const t = latest(d.tugas, x.k.nim, j.id); return j.koreksi && t && t.status === "Terupload"; }).length, 0);
-  $("#mo").innerHTML = `<div class="stat"><div><b>${list.length}</b>koas</div><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div></div>
-  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th"><div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>
+  const ajuan = pres ? list.reduce((a, x) => a + x.kats.filter(k => presOf(pres, x.k.nim, k.id)?.status === "Diajukan").length, 0) : 0;
+  el.innerHTML = `<div class="stat"><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>
+  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
   ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
-    return (bg.length || pb.length ? `<div class="small muted" style="margin-top:6px">${bg.length ? "📄 " + esc(bg.map(b => b.topik).join(" · ")) : ""}${pb.length ? " · 👨‍⚕️ " + esc(pb.map(n => n.replace(/,.*$/, "")).join(", ")) : ""}</div>` : "") +
-    JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.nama}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join(""); }).join("")}</div>`; }).join("")}`;
-};
+    const pr = pres ? presOf(pres, k.nim, kat.id) : null, bolehTandai = isDpk() && (pb.includes(saya) || !pb.length || f === "semua");
+    const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
+      : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">Belum</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
+    return `<div class="kt" style="--kc:${kat.warna}"><div class="small"><b>${kat.ic} ${kat.nama}</b>${bg.length ? " · " + esc(bg.map(b => b.topik).join(" · ")) : ""}${pb.length ? ` · 👨‍⚕️ ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}` : ""}</div>` +
+    JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join("") + presRow + `</div>`; }).join("")}</div>`; }).join("")}`;
+}
+async function tandaiPres(nim, kat, status) {
+  const k = KATEGORI.find(x => x.id === kat);
+  if (!(await ask(status === "Selesai" ? `Tandai presentasi ${k.nama} sudah dilakukan?` : `Batalkan tanda presentasi ${k.nama}?`))) return;
+  await run(() => api("setPresentasi", { gelombangId: S.gid, nim, kat, status })); toast(status === "Selesai" ? "Presentasi tercatat ✓" : "Dibatalkan"); render();
+}
 function detailTugas(id) {
   const t = CACHE.dash.tugas.find(x => x.id === id), j = JENIS.find(x => x.id === t.jenis);
   modal(`<h3>${esc(t.nama)}</h3><p class="small muted">${j.nama} · v${t.versi} · ${jam(t.waktu)}</p>
   <div class="two"><button class="btn ghost" onclick="bukaFile('${id}')">👁 Buka</button><button class="btn ghost" onclick="bukaFile('${id}',true)">⬇ Unduh</button></div>
-  ${!isDpk() ? `<p>Status: ${statusBadge(t, t.jenis)}${t.nilai !== "" ? ` · Nilai <b>${esc(t.nilai)}</b>` : ""}</p>${t.koreksi ? `<div class="kor"><b>Koreksi:</b>${fmtKoreksi(t.koreksi)}</div>` : ""}<p class="small muted">Nilai & koreksi diisi oleh DPK.</p><button class="btn ghost" onclick="closeModal()">Tutup</button>` : `
+  ${!isDpk() ? `<p>Status: ${statusBadge(t, t.jenis)}</p>${t.koreksi ? `<div class="kor"><b>Koreksi:</b>${fmtKoreksi(t.koreksi)}</div>` : ""}<p class="small muted">Koreksi & ACC diisi oleh dokter pembimbing.</p><button class="btn ghost" onclick="closeModal()">Tutup</button>` : `
   <label>Status</label><select id="ts">${(j.koreksi ? ["Terupload", "Revisi", "ACC"] : ["Terupload", "ACC"]).map(s => `<option ${t.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
-  <label>Nilai (0–100)</label><input id="tn" type="number" min="0" max="100" value="${esc(t.nilai)}">
-  ${j.koreksi ? `<label>Koreksi (satu poin per baris)</label><textarea id="tk" rows="7" placeholder="1. Abstrak belum memuat hasil utama&#10;2. Daftar pustaka belum Vancouver">${esc(t.koreksi)}</textarea>` : `<p class="small muted">PPT tidak perlu koreksi tertulis.</p>`}
+  ${j.koreksi ? `<label>Koreksi (satu poin per baris)</label><textarea id="tk" rows="7" placeholder="1. Abstrak belum memuat hasil utama&#10;2. Daftar pustaka belum Vancouver">${esc(t.koreksi)}</textarea>` : `<p class="small muted">Slide tidak perlu koreksi tertulis.</p>`}
+  <p class="small muted">Nilai dicatat di logbook.</p>
   <button class="btn" onclick="simpanTugas('${id}')">Simpan & kirim ke koas</button><button class="btn ghost" onclick="closeModal()">Tutup</button>`}`);
 }
 async function simpanTugas(id) {
-  const p = { id, status: $("#ts").value, nilai: $("#tn").value };
+  const p = { id, status: $("#ts").value };
   if ($("#tk")) p.koreksi = $("#tk").value.trim();
   if (p.koreksi && p.status === "Terupload") p.status = "Revisi";
-  await run(() => api("setTugas", p)); closeModal(); toast("Tersimpan"); render();
+  await run(() => api("setTugas", p)); closeModal(); toast(p.status === "ACC" ? "ACC tersimpan ✓" : "Tersimpan"); render();
 }
 
-// ---------------- REKAP NILAI ----------------
+// ---------------- REKAP PROGRES ----------------
+const SEL = { selesai: ["✅", "Selesai"], "belum presentasi": ["🎤", "Belum presentasi"], "presentasi diajukan": ["⏳", "Presentasi diajukan"], "makalah menunggu ACC": ["🕒", "Menunggu ACC"], "makalah revisi": ["✏️", "Revisi"], "slide belum upload": ["📤", "Slide belum"], "makalah belum upload": ["⬜", "Belum upload"] };
 ROUTES.nilai = async () => {
-  shell("Rekap Nilai", `<div id="rn">Memuat…</div>`);
-  const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
-  const val = (nim, jid) => { const t = d.tugas.filter(x => sameNim(x.nim, nim) && x.jenis === jid && x.nilai !== "" && x.nilai !== undefined).sort((a, b) => b.versi - a.versi)[0]; return t ? Number(t.nilai) : null; };
-  const rows = d.koas.map(k => {
-    const n = KATEGORI.map(kat => { const v = JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return t && t.nilai !== "" && t.nilai !== undefined ? Number(t.nilai) : null; }).filter(x => x !== null); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length * 10) / 10 : null; }), ada = n.filter(x => x !== null);
-    const kz = (d.kuis || []).filter(x => sameNim(x.nim, k.nim));
-    return { k, n, rata: ada.length ? (ada.reduce((a, b) => a + b, 0) / ada.length).toFixed(1) : "-", kuis: kz.length ? (kz.reduce((a, b) => a + Number(b.skor), 0) / kz.length).toFixed(0) + ` (${kz.length}h)` : "–" };
+  shell("Rekap Progres", `<div id="rn">${SK(3)}</div>`);
+  await live("dashboardStaff", { gelombangId: S.gid }, d => {
+    const el = $("#rn"); if (!el) return;
+    const pres = d.server ? d.presentasi : undefined;
+    const rows = d.koas.map(k => {
+      const sy = syaratUjian(d.tugas, d.pembagian, k.nim, pres);
+      const sel = KATEGORI.map(kat => { const x = sy.list.find(y => y.k.id === kat.id); return x ? x.ket : null; });
+      const kz = (d.kuis || []).filter(x => sameNim(x.nim, k.nim));
+      return { k, sy, sel, kuis: kz.length ? Math.round(kz.reduce((a, b) => a + Number(b.skor), 0) / kz.length) : null, hari: kz.length };
+    }).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total || String(a.k.nama).localeCompare(b.k.nama));
+    CACHE.rekap = rows;
+    el.innerHTML = rows.length ? `<div class="stat"><div><b>${rows.length}</b>koas</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => r.k.dpk).length}</b>sudah pilih DPK</div></div>
+    <div class="tw"><table class="rek"><tr><th>Koas</th>${KATEGORI.map(k => `<th style="color:${k.warna}">${k.id === "Penyuluhan" ? "Peny." : k.id}</th>`).join("")}<th>Kuis</th><th>Ujian</th></tr>
+    ${rows.map(r => `<tr><td><b>${esc(r.k.nama)}</b><br><span class="small muted">${r.k.dpk ? "DPK: " + esc(r.k.dpk.replace(/,.*$/, "")) : "⚠️ belum pilih DPK"}</span></td>${r.sel.map(s => `<td title="${s ? esc(SEL[s]?.[1] || s) : "Tidak dibagikan"}">${s ? (SEL[s] || ["•"])[0] : "–"}</td>`).join("")}<td>${r.kuis ?? "–"}${r.hari ? `<br><span class="small muted">${r.hari}h</span>` : ""}</td><td>${r.sy.siap ? "🎓" : `<span class="small">${r.sy.done}/${r.sy.total}</span>`}</td></tr>`).join("")}</table></div>
+    <div class="legend">${Object.values(SEL).map(([i, t]) => `<span>${i} ${t}</span>`).join("")}<span>– tidak dibagikan</span></div>
+    <button class="btn ghost" onclick="exportCsv()">⬇ Unduh rekap (CSV/Excel)</button>
+    <p class="small muted">Nilai JR, Case Review, dan Penyuluhan dicatat di logbook. Rekap ini untuk memantau kelengkapan syarat ujian lisan. Kuis = rata-rata skor kuis harian (jumlah hari ikut).</p>` : kosong("Belum ada data", "Koas muncul setelah mereka masuk aplikasi.");
   });
-  $("#rn").innerHTML = rows.length ? `<div class="tw"><table class="rek"><tr><th>Koas</th><th>JR</th><th>CR</th><th>Peny.</th><th>Rata²</th><th>Kuis</th></tr>
-  ${rows.map(r => `<tr><td><b>${esc(r.k.nama)}</b><br><span class="small muted">${esc(r.k.nim)}</span></td>${r.n.map(x => `<td>${x ?? "–"}</td>`).join("")}<td><b>${r.rata}</b></td><td>${r.kuis}</td></tr>`).join("")}</table></div>
-  <button class="btn ghost" onclick="exportCsv()">⬇ Unduh rekap (CSV/Excel)</button><p class="small muted">Nilai tiap tugas = rata-rata nilai makalah & slide yang sudah dinilai. Kuis = rata-rata skor kuis harian (jumlah hari mengikuti).</p>` : `<p class="muted">Belum ada data.</p>`;
-  CACHE.rekap = rows;
 };
 function exportCsv() {
-  const lines = [["Nama", "NIM", "DPK", "Journal Reading", "Case Review", "Penyuluhan", "Rata-rata", "Kuis harian"]].concat(CACHE.rekap.map(r => [r.k.nama, r.k.nim, r.k.dpk, ...r.n.map(x => x ?? ""), r.rata, r.kuis]));
+  const lines = [["Nama", "NIM", "DPK", ...KATEGORI.map(k => k.nama), "Rata-rata kuis", "Hari kuis", "Siap ujian"]].concat(CACHE.rekap.map(r => [r.k.nama, r.k.nim, r.k.dpk, ...r.sel.map(s => s ? (SEL[s]?.[1] || s) : "Tidak dibagikan"), r.kuis ?? "", r.hari, r.sy.siap ? "Ya" : `${r.sy.done}/${r.sy.total}`]));
   const csv = lines.map(l => l.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  if (NATIVE) { NATIVE.saveFile("Rekap Nilai Koas.csv", btoa(unescape(encodeURIComponent("\ufeff" + csv))), "text/csv", false); return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "Rekap Nilai Koas.csv"; a.click();
+  if (NATIVE) { NATIVE.saveFile("Rekap Progres Koas.csv", btoa(unescape(encodeURIComponent("\ufeff" + csv))), "text/csv", false); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })); a.download = "Rekap Progres Koas.csv"; a.click();
 }
 
 // ---------------- GELOMBANG ----------------

@@ -1,6 +1,6 @@
 {
-  "versi": "1.11.1",
-  "catatan": "Kolom NIM sekarang bisa diisi huruf (mis. P0240206116)",
+  "versi": "1.12.0",
+  "catatan": "Tampilan baru, lebih cepat, ajukan & tandai presentasi, Langkah berikutmu, lencana, Rekap Progres (nilai di logbook)",
   "apk": "1.1",
   "apkUrl": "https://drive.google.com/file/d/1pM5ZuoBrYpt5QinYCMO0-0Zw8ggmoRTa/view?usp=drivesdk",
   "apkCatatan": "Notifikasi otomatis revisi & upload walau aplikasi tertutup. Data tidak hilang."
