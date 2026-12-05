@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.4.3";
+const APP_VERSION = "1.5.0";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -165,7 +165,7 @@ function render() {
   if (S && S.mustChange && name !== "gantipw") return go("gantipw");
   (ROUTES[name] || ROUTES.home)(...ARGS);
 }
-async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; store.del("sesi"); CACHE = {}; NATIVE?.setRole(""); go("login"); } }
+async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; store.del("sesi"); CACHE = {}; NATIVE?.setRole(""); try { NATIVE?.setAuth && NATIVE.setAuth(""); } catch {} go("login"); } }
 
 // ---------------- LOGIN ----------------
 ROUTES.login = async (tab) => {
@@ -208,16 +208,16 @@ async function buatPwAwal(role) {
   if (p1 !== p2) return toast("Password tidak sama", true);
   const no = role === "dpk" ? $("#dpkno").value : 0;
   const u = await run(() => api("buatPassword", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", newPass: p1 }));
-  u.mustChange = false; S = u; store.set("sesi", S); NATIVE?.setRole(role); toast("Password tersimpan ✓"); go("home");
+  u.mustChange = false; S = u; store.set("sesi", S); syncNative(); toast("Password tersimpan ✓"); go("home");
 }
 async function loginKoas() {
   const u = await run(() => api("loginKoas", { nama: $("#nama").value.trim(), nim: $("#nim").value.trim(), gelombangId: $("#gel").value }));
-  S = u; store.set("sesi", S); NATIVE?.setRole("koas"); go("home");
+  S = u; store.set("sesi", S); syncNative(); go("home");
 }
 async function loginStaff(role) {
   const no = role === "dpk" ? $("#dpkno").value : 0;
   const u = await run(() => api("loginStaff", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", password: $("#pw").value }));
-  S = u; store.set("sesi", S); NATIVE?.setRole(role); go(u.mustChange ? "gantipw" : "home");
+  S = u; store.set("sesi", S); syncNative(); go(u.mustChange ? "gantipw" : "home");
 }
 
 // ---------------- GANTI PASSWORD ----------------
@@ -247,19 +247,21 @@ ROUTES.home = async () => {
     const g = S.gelombang;
     shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
     ${!S.dpk ? `<div class="alert" onclick="go('dpk')">⚠️ Kamu belum memilih <b>DPK</b>. Tap untuk memilih.</div>` : `<div class="mini" onclick="go('dpk')">DPK: <b>${esc(S.dpk)}</b> ›</div>`}
+    <div id="kbcard"></div>
     <div id="pgcard"></div>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     <div class="sec">Tugas stase</div>
     <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
     <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
     const [lb, dk] = await Promise.all([lbCard(S.gelombangId), api("dashboardKoas").catch(() => null)]);
-    if (dk) pgCard(dk.pengumuman);
+    if (dk) { kabarCard(dk); pgCard(dk.pengumuman); }
     pengingatHarian(lb, dk);
   } else {
     let gl = [];
     try { gl = await api("allGelombang"); } catch (e) { toast(e.message, true); }
     const aktif = gl.filter(g => isTrue(g.aktif));
     if (!S.gid || !gl.some(g => g.id === S.gid)) { S.gid = aktif[0]?.id || gl[0]?.id || ""; store.set("sesi", S); }
+    syncNative();
     const cur = gl.find(g => g.id === S.gid);
     const dpk = isDpk();
     shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama : "Admin / Sekretariat")}</div><div class="sub">${dpk ? "Dokter Pembimbing Klinik" : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}</div>
@@ -400,6 +402,55 @@ async function selesaiKuis() {
   tandaiSelesai("kuis");
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
   $("#kz").innerHTML = `<div class="card center"><div style="font-size:52px">${r < 3 ? medal(r) : "🎯"}</div><h3>Skor kamu ${KZ.benar * 10}</h3><p>${KZ.benar}/10 benar · ${fmtDetik(detik)}</p><p>Peringkat hari ini: <b>${medal(r)}</b> dari ${lb.harian.length}</p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><button class="btn ghost" onclick="go('home')">Kembali ke beranda</button></div>`;
+}
+
+// ---------------- KABAR TERBARU (revisi, ACC, nilai, pengumuman) ----------------
+function kabarSnapshot(dk) {
+  const snap = {};
+  JENIS.forEach(j => { const t = latest(dk.tugas, S.nim, j.id); if (t) snap[j.id] = [t.versi, t.status, t.nilai, t.koreksi].join("|"); });
+  (dk.pengumuman || []).forEach(p => snap["p_" + p.id] = "1");
+  return snap;
+}
+function kabarCard(dk) {
+  const key = "kabar_" + S.nim + "_" + S.gelombangId, lama = store.get(key, null), baru = kabarSnapshot(dk);
+  if (!lama) { store.set(key, baru); return; }        // pertama kali: simpan saja
+  const items = [];
+  JENIS.forEach(j => {
+    if (!baru[j.id] || baru[j.id] === lama[j.id]) return;
+    const t = latest(dk.tugas, S.nim, j.id);
+    if (t.status === "Revisi") items.push({ ic: "✏️", t: `${j.nama}: perlu revisi`, s: t.koreksi ? String(t.koreksi).split(/\n+/).filter(Boolean).length + " poin koreksi dari pembimbing" : "Lihat catatan pembimbing", go: "tugas", c: "red" });
+    else if (t.status === "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: t.nilai !== "" && t.nilai !== undefined ? "Nilai " + t.nilai : "Sudah disetujui pembimbing", go: "tugas", c: "green" });
+    else if (t.nilai !== "" && t.nilai !== undefined && (lama[j.id] || "").split("|")[2] !== String(t.nilai)) items.push({ ic: "📝", t: `${j.nama}: nilai keluar`, s: "Nilai " + t.nilai, go: "tugas", c: "blue" });
+  });
+  const pgBaru = (dk.pengumuman || []).filter(p => !lama["p_" + p.id]);
+  if (pgBaru.length) items.push({ ic: "📢", t: pgBaru.length > 1 ? `${pgBaru.length} pengumuman baru` : "Pengumuman baru", s: String(pgBaru[0].isi).slice(0, 80), go: "pengumuman", c: "amber" });
+  if (!items.length) return;
+  $("#kbcard").innerHTML = `<div class="kb"><div class="lbh"><b>🔔 Kabar terbaru</b><button class="lnk" onclick="tandaiKabar()">Tandai sudah dibaca</button></div>
+  ${items.map(i => `<button class="row kbi ${i.c}" onclick="tandaiKabar();go('${i.go}')"><span class="ic">${i.ic}</span><div><b>${esc(i.t)}</b><span class="small muted">${esc(i.s)}</span></div><span class="go">›</span></button>`).join("")}</div>`;
+  CACHE.kabarBaru = baru;
+  const kirim = items.map(i => i.t).join(" · ");
+  if (store.get(key + "_notif", "") !== kirim) {
+    store.set(key + "_notif", kirim);
+    if (NATIVE) NATIVE.notify("Koas Anestesi — kabar baru", kirim);
+    else if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification("Koas Anestesi — kabar baru", { body: kirim, icon: "icon-192.png", tag: "kabar" })).catch(() => {});
+  }
+}
+function tandaiKabar() {
+  if (CACHE.kabarBaru) store.set("kabar_" + S.nim + "_" + S.gelombangId, CACHE.kabarBaru);
+  const el = $("#kbcard"); if (el) el.innerHTML = "";
+}
+
+// ---------------- PEMBARUAN APK (Android) ----------------
+async function cekApk() {
+  if (!NATIVE || !NATIVE.appVersion) return;
+  try {
+    const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+    if (v.apk && newer(v.apk, NATIVE.appVersion()) && v.apkUrl) {
+      const b = $("#upd");
+      b.innerHTML = `<div><b>APK versi ${esc(v.apk)} tersedia</b><span>${esc(v.apkCatatan || "Unduh lalu pasang (data tidak hilang)")}</span></div><button onclick="location.href='${esc(v.apkUrl)}'">Unduh</button>`;
+      b.classList.add("show");
+    }
+  } catch {}
 }
 
 // ---------------- PENGUMUMAN ----------------
@@ -695,7 +746,13 @@ cekUpdate(); setInterval(cekUpdate, 30 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cekUpdate(); });
 
 // ---------------- START ----------------
-if (S && NATIVE) NATIVE.setRole(S.role);
+function syncNative() {
+  if (!NATIVE || !S) return;
+  NATIVE.setRole(S.role);
+  try { NATIVE.setAuth && NATIVE.setAuth(JSON.stringify({ api: API_URL, role: S.role, nim: S.nim || "", gelombangId: S.role === "koas" ? S.gelombangId : (S.gid || ""), token: S.token || "" })); } catch {}
+}
+syncNative();
+setTimeout(cekApk, 3000);
 document.addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 render();
