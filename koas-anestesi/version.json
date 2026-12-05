@@ -1,4 +1,4 @@
 {
-  "versi": "1.4.0",
-  "catatan": "Dukungan APK Android: notifikasi & pengingat harian, buka/unduh PDF"
+  "versi": "1.4.1",
+  "catatan": "Perbaikan login & tombol Keluar; DPK/admin langsung buat password saat pertama masuk"
 }

@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -62,6 +62,8 @@ const MOCK = (() => {
       if (b.password !== (d.pw[key] || b.role)) throw new Error("Password salah (demo awal: dpk / admin)");
       return { role: b.role, nama: b.role === "dpk" ? b.nama : "Admin / Sekretariat", token: "demo-" + b.role + "-" + key, mustChange: !d.pw[key] };
     },
+    statusPassword: b => { const d = db(); return { ada: !!(d.pw || {})[b.role === "dpk" ? "PASS_" + b.dpkNo : "ADMIN_PASS"] }; },
+    buatPassword: b => { const d = db(); d.pw = d.pw || {}; const key = b.role === "dpk" ? "PASS_" + b.dpkNo : "ADMIN_PASS"; if (d.pw[key]) throw new Error("Password sudah pernah dibuat"); d.pw[key] = b.newPass; save(d); return { role: b.role, nama: b.role === "dpk" ? b.nama : "Admin / Sekretariat", token: "demo-" + b.role + "-" + key }; },
     changePassword: b => { const d = db(); d.pw = d.pw || {}; d.pw[b.token.split("-").pop()] = b.newPass; save(d); return true; },
     syncMateri: () => { throw new Error("Mode demo: sinkron Drive aktif setelah backend dipasang"); },
     setDpk: b => { const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId); k.dpk = b.dpk; save(d); return true; },
@@ -151,7 +153,7 @@ function shell(title, body, back = true) {
   $("#app").innerHTML = `
   <header><div class="hbar">${back ? `<button class="ib" onclick="history.length>1?history.back():go('home')">‹</button>` : `<div class="logo"></div>`}
   <div class="ht"><div class="t1">${esc(title)}</div><div class="t2">Koas Anestesi RSUD H. Moh. Ruslan</div></div>
-  ${S ? `<button class="ib sm" onclick="logout()" title="Keluar">⎋</button>` : ""}</div></header>
+  ${S ? `<button class="outb" onclick="logout()">Keluar</button>` : ""}</div></header>
   <main>${body}</main>`;
   window.scrollTo(0, 0);
 }
@@ -178,15 +180,34 @@ ROUTES.login = async (tab) => {
     <button class="btn" onclick="loginKoas()">Masuk</button>`;
   } else if (tab === "dpk") {
     $("#lf").innerHTML = `<p class="small muted" style="margin-top:0">Khusus Dokter Pembimbing Klinik — tidak perlu nama & NIM.</p>
-    <label>Nama dokter</label><select id="dpkno">${DPK_LIST.map((n, i) => `<option value="${i + 1}">${esc(n)}</option>`).join("")}</select>
-    <label>Password</label><input id="pw" type="password">
-    <button class="btn" onclick="loginStaff('dpk')">Masuk sebagai DPK</button>`;
+    <label>Nama dokter</label><select id="dpkno" onchange="formPw('dpk')">${DPK_LIST.map((n, i) => `<option value="${i + 1}">${esc(n)}</option>`).join("")}</select>
+    <div id="pwf"></div>`;
+    formPw("dpk");
   } else {
-    $("#lf").innerHTML = `<p class="small muted" style="margin-top:0">Khusus admin / sekretariat SMF Anestesiologi.</p>
-    <label>Password admin</label><input id="pw" type="password">
-    <button class="btn" onclick="loginStaff('admin')">Masuk sebagai Admin</button>`;
+    $("#lf").innerHTML = `<p class="small muted" style="margin-top:0">Khusus admin / sekretariat SMF Anestesiologi.</p><div id="pwf"></div>`;
+    formPw("admin");
   }
 };
+async function formPw(role) {
+  const el = $("#pwf"); el.innerHTML = `<p class="small muted">Memeriksa…</p>`;
+  const no = role === "dpk" ? $("#dpkno").value : 0;
+  let st; try { st = await api("statusPassword", { role, dpkNo: no }); } catch (e) { el.innerHTML = `<p class="small" style="color:var(--red)">${esc(e.message)}</p>`; return; }
+  el.innerHTML = st.ada
+    ? `<label>Password</label><input id="pw" type="password" autocomplete="current-password">
+       <button class="btn" onclick="loginStaff('${role}')">Masuk sebagai ${role === "dpk" ? "DPK" : "Admin"}</button>`
+    : `<div class="newpw">✨ Pertama kali masuk — buat password Anda sekarang.</div>
+       <label>Password baru (min. 6 karakter)</label><input id="np1" type="password" autocomplete="new-password">
+       <label>Ulangi password</label><input id="np2" type="password" autocomplete="new-password">
+       <button class="btn" onclick="buatPwAwal('${role}')">Simpan & masuk</button>`;
+}
+async function buatPwAwal(role) {
+  const p1 = $("#np1").value, p2 = $("#np2").value;
+  if (p1.length < 6) return toast("Password minimal 6 karakter", true);
+  if (p1 !== p2) return toast("Password tidak sama", true);
+  const no = role === "dpk" ? $("#dpkno").value : 0;
+  const u = await run(() => api("buatPassword", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", newPass: p1 }));
+  u.mustChange = false; S = u; store.set("sesi", S); NATIVE?.setRole(role); toast("Password tersimpan ✓"); go("home");
+}
 async function loginKoas() {
   const u = await run(() => api("loginKoas", { nama: $("#nama").value.trim(), nim: $("#nim").value.trim(), gelombangId: $("#gel").value }));
   S = u; store.set("sesi", S); NATIVE?.setRole("koas"); go("home");
