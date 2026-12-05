@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.10.1";
+const APP_VERSION = "1.11.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -158,6 +158,21 @@ function isDpk() { return S && S.role === "dpk"; }
 function normNim(s) { return String(s ?? "").trim().toUpperCase().replace(/^0+(?=.)/, ""); }
 function sameNim(a, b) { return normNim(a) === normNim(b); }
 function latest(tugas, nim, jenis) { return tugas.filter(t => t.jenis === jenis && (sameNim(t.nim, nim) || (jenis.startsWith("Penyuluhan") && satuKelompok(nim, t.nim)))).sort((a, b) => b.versi - a.versi)[0]; }
+// Syarat ujian lisan akhir: tiap tugas yang dibagikan ke koas → makalah ACC + slide terupload
+function syaratUjian(tugas, pembagian, nim) {
+  const ikut = KATEGORI.filter(k => (pembagian || []).some(x => x.jenis === k.bagi && splitNims(x.nim).some(n => sameNim(n, nim))));
+  const wajib = ikut.length ? ikut : KATEGORI;
+  const list = wajib.map(k => {
+    const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi);
+    const tm = latest(tugas, nim, mk.id), ts = latest(tugas, nim, sl.id);
+    return { k, ok: !!(tm && tm.status === "ACC" && ts), ket: !tm ? "makalah belum upload" : tm.status !== "ACC" ? (tm.status === "Revisi" ? "makalah revisi" : "makalah menunggu ACC") : !ts ? "slide belum upload" : "selesai" };
+  });
+  return { list, done: list.filter(x => x.ok).length, total: list.length, siap: list.every(x => x.ok) };
+}
+function pembimbingTugas(pembagian, nim, kat) {
+  const k = KATEGORI.find(x => x.id === kat);
+  return [...new Set((pembagian || []).filter(x => x.jenis === k.bagi && splitNims(x.nim).some(n => sameNim(n, nim))).map(x => x.pembimbing).filter(Boolean))];
+}
 function siapPresentasi(tugas, nim, kat) { return JENIS.filter(j => j.kat === kat).every(j => latest(tugas, nim, j.id)); }
 function statusBadge(t, jenis) {
   if (!t) return `<span class="bdg gray">Belum upload</span>`;
@@ -361,7 +376,7 @@ ROUTES.home = async () => {
   if (S.role === "koas") {
     const g = S.gelombang;
     shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div>
-      <div class="dpkl" onclick="go('dpk')">${S.dpk ? "👨‍⚕️ " + esc(S.dpk) : "⚠️ Pilih DPK kamu ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
+      <div class="dpkl" onclick="go('dpk')">${S.dpk ? "🎓 DPK / penguji: " + esc(S.dpk.replace(/,.*$/, "")) : "⚠️ Pilih DPK (penguji ujian akhir) ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
     <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div><p class="small muted">Memuat…</p></div>
     <div id="kbcard"></div>
     <div id="pgcard"></div>
@@ -386,7 +401,7 @@ ROUTES.home = async () => {
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
     <div class="grid">${dpk
-      ? tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya") + tile("monitor", "📝", "Koreksi & Nilai", "notifBadge") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+      ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
       : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard", "🏆", "Leaderboard")}</div>`, false);
     refreshNotif();
     if (S.gid) {
@@ -795,7 +810,8 @@ async function simpanProfil() {
 
 // ---------------- DPK ----------------
 ROUTES.dpk = () => {
-  shell("DPK Saya", `<p class="lead">Pilih Dokter Pembimbing Klinik (DPK) kamu selama stase.</p>
+  shell("DPK Saya", `<p class="lead">Pilih <b>DPK</b> kamu sesuai pembagian. DPK adalah dokter yang akan <b>menguji ujian lisan akhir</b> setelah semua tugas selesai.</p>
+  <p class="small muted">Pembimbing Journal Reading, Case Review, Penyuluhan, dan Materi bisa dokter lain — lihat di menu Pembagian Tugas.</p>
   ${DPK_LIST.map(n => `<button class="row sel ${S.dpk === n ? "on" : ""}" onclick="setDpk(this.dataset.n)" data-n="${esc(n)}"><span class="ic">👨‍⚕️</span><div><b>${esc(n)}</b></div><span class="go">${S.dpk === n ? "✓" : ""}</span></button>`).join("")}`);
 };
 async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n; store.set("sesi", S); toast("DPK disimpan"); goReplace("home"); }
@@ -805,7 +821,10 @@ ROUTES.tugas = async () => {
   shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Kalau keduanya sudah diupload, kamu siap maju presentasi.</p><div id="tl">Memuat…</div>`, false);
   const d = await run(() => api("dashboardKoas"));
   let nama = {}; try { (await api("listKoasPublik", { gelombangId: S.gelombangId })).forEach(k => nama[normNim(k.nim)] = k.nama); } catch {}
-  $("#tl").innerHTML = KATEGORI.map(kat => {
+  const sy = syaratUjian(d.tugas, d.pembagian, S.nim);
+  $("#tl").innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}"><div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
+  ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}</span></div>`).join("")}
+  <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Semua syarat selesai — silakan hubungi DPK ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian lisan.` : "Syarat: makalah sudah <b>ACC</b> dan slide sudah diupload untuk tiap tugas."}</p></div>` + KATEGORI.map(kat => {
     const siap = siapPresentasi(d.tugas, S.nim, kat.id);
     const bagi = d.pembagian.filter(x => x.jenis === kat.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim)));
     const anggota = kat.id === "Penyuluhan" ? (GRUP[normNim(S.nim)] || []).filter(n => !sameNim(n, S.nim)) : [];
@@ -817,7 +836,8 @@ ROUTES.tugas = async () => {
       <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF " + (j.koreksi ? "makalah" : "slide")}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
       ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}${!sameNim(h.nim, S.nim) ? " · " + esc(h.nama) : ""}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
     }).join("");
-    return `<div class="card task"><div class="th"><div><b style="font-size:17px">${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}</div>
+    const pb = pembimbingTugas(d.pembagian, S.nim, kat.id);
+    return `<div class="card task"><div class="th"><div><b style="font-size:17px">${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
       <span class="bdg ${siap ? "green" : "gray"}">${siap ? "Siap presentasi ✓" : "Belum lengkap"}</span></div>
       ${anggota.length ? `<div class="kel">👥 Kelompok: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload — berlaku untuk semua anggota.</span></div>` : ""}
       ${slot}</div>`;
@@ -849,19 +869,19 @@ function drawBagi() {
   const groups = JENIS_BAGI.map(j => {
     const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j);
     const isi = items.map(({ x, i }) => j === "Materi"
-      ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">DPK pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`
+      ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">Dokter pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`
       : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
         <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
         <button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`).join("");
     return `<div class="sec">${j}</div>${isi || `<p class="small muted">Belum diisi.</p>`}`;
   }).join("");
   const koasOpts = CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</option>`).join("");
-  const form = `<div class="card"><b>Tambah pembagian</b><p class="small muted">Pembagian dari DPK untuk gelombang ini. Koas juga bisa membantu mengisi.</p>
+  const form = `<div class="card"><b>Tambah pembagian</b><p class="small muted">Pembagian dari dokter anestesi yang bertugas di gelombang ini (bisa berbeda tiap gelombang). Koas juga bisa membantu mengisi.</p>
     <label>Jenis</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => `<option>${j}</option>`).join("")}</select>
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
     <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
     <div id="bbanyak"><label>Anggota kelompok (centang semua yang ikut)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
-    <label id="bpl">DPK</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+    <label id="bpl">Dokter</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = form + groups;
   modeBagi();
@@ -871,12 +891,12 @@ function modeBagi() {
   $("#bjudul").style.display = materi ? "none" : "block";
   const pny = $("#bj").value === "Penyuluhan";
   $("#bsatu").style.display = pny ? "none" : "block"; $("#bbanyak").style.display = pny ? "block" : "none";
-  $("#bpl").textContent = materi ? "DPK pengisi materi" : "DPK pembimbing";
+  $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Dokter pembimbing tugas ini";
 }
 function addBagi() {
   const jenis = $("#bj").value, pembimbing = $("#bp").value;
   if (jenis === "Materi") {
-    if (BAGI.some(x => x.jenis === "Materi" && x.pembimbing === pembimbing)) return toast("DPK ini sudah ada di daftar Materi", true);
+    if (BAGI.some(x => x.jenis === "Materi" && x.pembimbing === pembimbing)) return toast("Dokter ini sudah ada di daftar Materi", true);
     BAGI.push({ jenis, topik: "", nim: "", pembimbing });
   } else {
     const topik = $("#bt").value.trim();
@@ -891,17 +911,38 @@ async function saveBagi() { await run(() => api("savePembagian", { gelombangId: 
 
 // ---------------- MONITORING (STAF) ----------------
 ROUTES.monitor = async (f = "") => {
-  const saya = f === "saya" && isDpk();
-  shell(saya ? "Koas Bimbingan Saya" : isDpk() ? "Koreksi & Nilai" : "Status Upload", `<div id="mo">Memuat…</div>`, !!saya);
+  const dpk = isDpk();
+  if (!["saya", "tugasku", "semua"].includes(f)) f = dpk ? "tugasku" : "semua";
+  const judul = f === "saya" ? "Koas Ujian Saya" : f === "tugasku" ? "Tugas Bimbingan Saya" : dpk ? "Semua Tugas" : "Status Upload";
+  shell(judul, `${dpk && f !== "saya" ? `<div class="tabs"><button class="${f === "tugasku" ? "on" : ""}" onclick="goReplace('monitor/tugasku')">Bimbingan saya</button><button class="${f === "semua" ? "on" : ""}" onclick="goReplace('monitor/semua')">Semua tugas</button></div>` : ""}<div id="mo">Memuat…</div>`, f === "saya");
   const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
-  if (saya) d.koas = d.koas.filter(k => k.dpk === S.nama);
   CACHE.dash = d;
   try { CACHE.lbTotal = (await api("leaderboard", { gelombangId: S.gid })).total; } catch { CACHE.lbTotal = []; }
-  if (!d.koas.length) { $("#mo").innerHTML = `<p class="muted">${saya ? "Belum ada koas yang memilih Anda sebagai DPK." : "Belum ada koas yang login di gelombang ini."}</p>`; return; }
-  const total = d.koas.length * JENIS.length, up = d.koas.reduce((a, k) => a + JENIS.filter(j => latest(d.tugas, k.nim, j.id)).length, 0);
-  $("#mo").innerHTML = `<div class="stat"><div><b>${d.koas.length}</b>koas</div><div><b>${up}/${total}</b>terupload</div><div><b>${d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis).koreksi && latest(d.tugas, t.nim, t.jenis) === t).length}</b>perlu koreksi</div></div>
-  ${d.koas.map(k => `<div class="card"><div class="th"><div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk || "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>
-  ${JENIS.map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.nama}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join("")}</div>`).join("")}`;
+  const saya = S.nama;
+  if (f === "saya") {
+    const ks = d.koas.filter(k => k.dpk === saya);
+    if (!ks.length) { $("#mo").innerHTML = `<div class="card center"><div style="font-size:40px">🎓</div><p>Belum ada koas yang memilih Anda sebagai DPK di gelombang ini.</p><p class="small muted">DPK menguji ujian lisan akhir setelah syarat tugas koas selesai.</p></div>`; return; }
+    const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
+    $("#mo").innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
+    <p class="small muted">Syarat ujian lisan: tiap tugas makalah sudah ACC + slide terupload.</p>
+    ${rows.map(({ k, sy }) => `<div class="card"><div class="th"><div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
+    <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
+    return;
+  }
+  if (!d.koas.length) { $("#mo").innerHTML = `<p class="muted">Belum ada koas yang login di gelombang ini.</p>`; return; }
+  // kategori yang ditampilkan per koas
+  const katKoas = k => f === "tugasku" ? KATEGORI.filter(kat => pembimbingTugas(d.pembagian, k.nim, kat.id).includes(saya)) : KATEGORI;
+  const list = d.koas.map(k => ({ k, kats: katKoas(k) })).filter(x => x.kats.length);
+  if (!list.length) { $("#mo").innerHTML = `<div class="card center"><div style="font-size:40px">🗂️</div><p>Belum ada tugas yang Anda bimbing di gelombang ini.</p><p class="small muted">Tugas muncul di sini bila nama Anda dipilih sebagai dokter pembimbing di menu Pembagian Tugas.</p><button class="btn ghost" onclick="go('pembagian')">Buka Pembagian Tugas</button></div>`; return; }
+  const jenisDi = x => JENIS.filter(j => x.kats.some(k => k.id === j.kat));
+  const total = list.reduce((a, x) => a + jenisDi(x).length, 0), up = list.reduce((a, x) => a + jenisDi(x).filter(j => latest(d.tugas, x.k.nim, j.id)).length, 0);
+  const perlu = list.reduce((a, x) => a + jenisDi(x).filter(j => { const t = latest(d.tugas, x.k.nim, j.id); return j.koreksi && t && t.status === "Terupload"; }).length, 0);
+  $("#mo").innerHTML = `<div class="stat"><div><b>${list.length}</b>koas</div><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div></div>
+  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th"><div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>
+  ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
+    return (bg.length || pb.length ? `<div class="small muted" style="margin-top:6px">${bg.length ? "📄 " + esc(bg.map(b => b.topik).join(" · ")) : ""}${pb.length ? " · 👨‍⚕️ " + esc(pb.map(n => n.replace(/,.*$/, "")).join(", ")) : ""}</div>` : "") +
+    JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.nama}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join(""); }).join("")}</div>`; }).join("")}`;
 };
 function detailTugas(id) {
   const t = CACHE.dash.tugas.find(x => x.id === id), j = JENIS.find(x => x.id === t.jenis);
