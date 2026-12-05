@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.5.2";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -268,7 +268,7 @@ ROUTES.home = async () => {
     <label>Gelombang</label><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang</option>"}</select>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     ${dpk ? `<div class="sec">Bimbingan</div>
-    <div class="grid">${tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya")}${tile("monitor", "📝", "Koreksi & Nilai", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("pengumuman", "📢", "Pengumuman")}${tile("gantipw", "🔑", "Ganti Password")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}</div>`
+    <div class="grid">${tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya")}${tile("monitor", "📝", "Koreksi & Nilai", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("gelombang", "🗓️", "Gelombang")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("pengumuman", "📢", "Pengumuman")}${tile("gantipw", "🔑", "Ganti Password")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}</div>`
     : `<div class="sec">Administrasi stase</div>
     <div class="grid">${tile("gelombang", "🗓️", "Gelombang")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("monitor", "📋", "Status Upload", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pengumuman", "📢", "Pengumuman")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}${tile("gantipw", "🔑", "Ganti Password")}</div>`}
     <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
