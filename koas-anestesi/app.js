@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.10.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -512,8 +512,8 @@ function rate(r) {
 
 // ---------------- KUIS HARIAN & LEADERBOARD ----------------
 function seeded(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function soalHariIni(gid) {
-  const rnd = seeded(gid + "|bank"), idx = SOAL.map((_, i) => i);
+function soalHariIni(gid, nim) {             // tiap koas punya urutan bank sendiri → soal harian beda antar koas
+  const rnd = seeded(gid + "|" + normNim(nim) + "|bank"), idx = SOAL.map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   const hari = Math.floor((new Date(hariIni()) - new Date("2026-01-01")) / 864e5);
   const out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % idx.length]);
@@ -540,11 +540,11 @@ ROUTES.leaderboard = async (tab) => {
 };
 let KZ = null;
 const KZ_DETIK = 20;
-const kzKey = () => "kz_" + S.nim + "_" + hariIni();
+const kzKey = () => "kz2_" + S.nim + "_" + hariIni();
 function soalAcak() {                       // urutan soal & pilihan diacak per koas
   const rnd = seeded(normNim(S.nim) + "|" + hariIni());
   const acak = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  return acak(soalHariIni(S.gelombangId)).map(s => { const ord = acak([0, 1, 2, 3]); return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
+  return acak(soalHariIni(S.gelombangId, S.nim)).map(s => { const ord = acak([0, 1, 2, 3]); return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
 }
 ROUTES.kuis = async () => {
   if (S.role !== "koas") return go("leaderboard");

@@ -1,6 +1,6 @@
 {
-  "versi": "1.10.0",
-  "catatan": "Kuis lebih aman: timer 20 detik per soal, soal diacak, keluar aplikasi = gugur, pembahasan di akhir",
+  "versi": "1.10.1",
+  "catatan": "Kuis: tiap koas dapat 10 soal berbeda setiap hari",
   "apk": "1.1",
   "apkUrl": "https://drive.google.com/file/d/1pM5ZuoBrYpt5QinYCMO0-0Zw8ggmoRTa/view?usp=drivesdk",
   "apkCatatan": "Notifikasi otomatis revisi & upload walau aplikasi tertutup. Data tidak hilang."
