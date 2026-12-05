@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.5.4";
+const APP_VERSION = "1.6.0";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -50,6 +50,15 @@ const MOCK = (() => {
   const staff = b => { if (!b.token) throw new Error("Sesi staf tidak valid"); };
   const A = {
     listGelombang: () => db().Gelombang.filter(g => g.aktif),
+    listKoasPublik: b => db().Koas.filter(x => x.gelombangId === b.gelombangId).map(x => ({ nama: x.nama, nim: String(x.nim) })).sort((p, q) => p.nama.localeCompare(q.nama)),
+    updateProfil: b => {
+      const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim) && x.gelombangId === b.gelombangId);
+      if (!sameNim(b.nimBaru, b.nim) && d.Koas.some(x => x.gelombangId === b.gelombangId && sameNim(x.nim, b.nimBaru))) throw new Error("NIM sudah dipakai koas lain");
+      const lama = k.nim;
+      [d.Koas, d.Tugas, d.Kuis || []].forEach(arr => arr.forEach(x => { if (x.gelombangId === b.gelombangId && sameNim(x.nim, lama)) { x.nim = b.nimBaru; x.nama = b.namaBaru; } }));
+      d.Pembagian.forEach(x => { if (x.gelombangId === b.gelombangId && sameNim(x.nim, lama)) x.nim = b.nimBaru; });
+      save(d); return { nim: b.nimBaru, nama: b.namaBaru };
+    },
     loginKoas: b => {
       const d = db(); if (!b.nama || !b.nim || !b.gelombangId) throw new Error("Nama, NIM, dan gelombang wajib diisi");
       const g = d.Gelombang.find(x => x.id === b.gelombangId);
@@ -182,10 +191,10 @@ ROUTES.login = async (tab) => {
   if (tab === "koas") {
     let gl = [];
     try { gl = await api("listGelombang"); } catch (e) { toast(e.message, true); }
-    $("#lf").innerHTML = `<label>Nama lengkap</label><input id="nama" placeholder="Nama sesuai absen">
-    <label>NIM</label><input id="nim" inputmode="numeric" placeholder="NIM">
-    <label>Gelombang stase</label><select id="gel">${gl.map(g => `<option value="${g.id}">${esc(g.nama)}</option>`).join("") || `<option value="">Belum ada gelombang aktif</option>`}</select>
-    <button class="btn" onclick="loginKoas()">Masuk</button>`;
+    const akhir = store.get("akunKoas", null);
+    $("#lf").innerHTML = `<label>Gelombang stase</label><select id="gel" onchange="isiNamaKoas()">${gl.map(g => `<option value="${g.id}" ${akhir && akhir.gelombangId === g.id ? "selected" : ""}>${esc(g.nama)}</option>`).join("") || `<option value="">Belum ada gelombang aktif</option>`}</select>
+    <div id="kf"></div>`;
+    if (gl.length) isiNamaKoas();
   } else if (tab === "dpk") {
     $("#lf").innerHTML = `<p class="small muted" style="margin-top:0">Khusus Dokter Pembimbing Klinik — tidak perlu nama & NIM.</p>
     <label>Nama dokter</label><select id="dpkno" onchange="formPw('dpk')">${DPK_LIST.map((n, i) => `<option value="${i + 1}">${esc(n)}</option>`).join("")}</select>
@@ -216,8 +225,27 @@ async function buatPwAwal(role) {
   const u = await run(() => api("buatPassword", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", newPass: p1 }));
   u.mustChange = false; S = u; store.set("sesi", S); syncNative(); toast("Password tersimpan ✓"); goReplace("home");
 }
+async function isiNamaKoas() {
+  const el = $("#kf"), gid = $("#gel").value; if (!gid) return;
+  el.innerHTML = `<p class="small muted">Memuat daftar nama…</p>`;
+  let list = []; try { list = await api("listKoasPublik", { gelombangId: gid }); } catch {}
+  const akhir = store.get("akunKoas", null);
+  const pilih = akhir && akhir.gelombangId === gid && list.some(k => sameNim(k.nim, akhir.nim)) ? akhir.nim : "";
+  el.innerHTML = `${list.length ? `<label>Pilih nama kamu</label><select id="kpil" onchange="modeKoas()">
+      <option value="">— Saya belum terdaftar (koas baru) —</option>
+      ${list.map(k => `<option value="${esc(k.nim)}" data-nama="${esc(k.nama)}" ${sameNim(k.nim, pilih) ? "selected" : ""}>${esc(k.nama)} · ${esc(k.nim)}</option>`).join("")}</select>` : ""}
+    <div id="kbaru"><label>Nama lengkap</label><input id="nama" placeholder="Nama sesuai absen">
+    <label>NIM</label><input id="nim" inputmode="numeric" placeholder="NIM"></div>
+    <button class="btn" onclick="loginKoas()">Masuk</button>
+    ${list.length ? `<p class="small muted center">Nama atau NIM salah? Masuk dulu, lalu perbaiki di menu <b>Profil Saya</b>.</p>` : ""}`;
+  modeKoas();
+}
+function modeKoas() { const s = $("#kpil"); $("#kbaru").style.display = s && s.value ? "none" : "block"; }
 async function loginKoas() {
-  const u = await run(() => api("loginKoas", { nama: $("#nama").value.trim(), nim: $("#nim").value.trim(), gelombangId: $("#gel").value }));
+  const s = $("#kpil"), opt = s && s.value ? s.selectedOptions[0] : null;
+  const nama = opt ? opt.dataset.nama : $("#nama").value.trim(), nim = opt ? s.value : $("#nim").value.trim();
+  const u = await run(() => api("loginKoas", { nama, nim, gelombangId: $("#gel").value }));
+  store.set("akunKoas", { nim: u.nim, gelombangId: u.gelombangId });
   S = u; store.set("sesi", S); syncNative(); goReplace("home");
 }
 async function loginStaff(role) {
@@ -257,7 +285,7 @@ ROUTES.home = async () => {
     <div id="pgcard"></div>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     <div class="sec">Tugas stase</div>
-    <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
+    <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("profil", "👤", "Profil Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
     <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
     const [lb, dk] = await Promise.all([lbCard(S.gelombangId), api("dashboardKoas").catch(() => null)]);
     if (dk) { kabarCard(dk); pgCard(dk.pengumuman); }
@@ -567,6 +595,28 @@ async function syncMateri() {
   render();
 }
 async function delMateri(id) { if (await ask("Hapus materi ini?")) { await run(() => api("delMateri", { id })); render(); } }
+
+// ---------------- PROFIL KOAS ----------------
+ROUTES.profil = () => {
+  if (S.role !== "koas") return goReplace("home");
+  shell("Profil Saya", `<div class="card"><p class="small muted" style="margin-top:0">Perbaiki nama atau NIM bila salah ketik. Tugas, nilai, dan kuis kamu ikut diperbarui.</p>
+  <label>Nama lengkap</label><input id="pn" value="${esc(S.nama)}">
+  <label>NIM</label><input id="pm" inputmode="numeric" value="${esc(S.nim)}">
+  <label>Gelombang</label><input value="${esc(S.gelombang.nama)}" disabled>
+  <button class="btn" onclick="simpanProfil()">Simpan perubahan</button></div>`);
+};
+async function simpanProfil() {
+  const namaBaru = $("#pn").value.trim(), nimBaru = $("#pm").value.trim();
+  if (!namaBaru || !nimBaru) return toast("Nama dan NIM wajib diisi", true);
+  if (namaBaru === S.nama && nimBaru === String(S.nim)) return toast("Tidak ada perubahan");
+  if (!(await ask(`Simpan sebagai ${namaBaru} (NIM ${nimBaru})?`))) return;
+  const r = await run(() => api("updateProfil", { namaBaru, nimBaru }));
+  const lamaKey = "kabar_" + S.nim + "_" + S.gelombangId, kab = store.get(lamaKey, null);
+  S.nama = r.nama; S.nim = r.nim; store.set("sesi", S);
+  if (kab) store.set("kabar_" + S.nim + "_" + S.gelombangId, kab);
+  store.set("akunKoas", { nim: S.nim, gelombangId: S.gelombangId }); syncNative();
+  toast("Profil diperbarui ✓"); goReplace("home");
+}
 
 // ---------------- DPK ----------------
 ROUTES.dpk = () => {
