@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.11.0";
+const APP_VERSION = "1.11.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -287,7 +287,7 @@ async function isiNamaKoas() {
       <option value="">— Saya belum terdaftar (koas baru) —</option>
       ${list.map(k => `<option value="${esc(k.nim)}" data-nama="${esc(k.nama)}" ${sameNim(k.nim, pilih) ? "selected" : ""}>${esc(k.nama)} · ${esc(k.nim)}</option>`).join("")}</select>` : ""}
     <div id="kbaru"><label>Nama lengkap</label><input id="nama" placeholder="Nama sesuai absen">
-    <label>NIM</label><input id="nim" inputmode="numeric" placeholder="NIM"></div>
+    <label>NIM</label><input id="nim" autocapitalize="characters" autocomplete="off" placeholder="NIM lengkap, mis. P0240206116" oninput="this.value=this.value.toUpperCase()"></div>
     <button class="btn" onclick="loginKoas()">Masuk</button>
     ${list.length ? `<p class="small muted center">Nama atau NIM salah? Masuk dulu, lalu perbaiki di menu <b>Profil Saya</b>.</p>` : ""}`;
   modeKoas();
@@ -791,7 +791,7 @@ ROUTES.profil = () => {
   if (S.role !== "koas") return goReplace("home");
   shell("Profil Saya", `<div class="card"><p class="small muted" style="margin-top:0">Perbaiki nama atau NIM bila salah ketik. Tugas, nilai, dan kuis kamu ikut diperbarui.</p>
   <label>Nama lengkap</label><input id="pn" value="${esc(S.nama)}">
-  <label>NIM</label><input id="pm" inputmode="numeric" value="${esc(S.nim)}">
+  <label>NIM</label><input id="pm" autocapitalize="characters" autocomplete="off" placeholder="mis. P0240206116" oninput="this.value=this.value.toUpperCase()" value="${esc(S.nim)}"><p class="small muted" style="margin:4px 0 0">Tulis NIM lengkap sesuai kartu, termasuk huruf di depannya (mis. <b>P</b>0240206116).</p>
   <label>Gelombang</label><input value="${esc(S.gelombang.nama)}" disabled>
   <button class="btn" onclick="simpanProfil()">Simpan perubahan</button></div>`);
 };
