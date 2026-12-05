@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.5.3";
+const APP_VERSION = "1.5.4";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -150,6 +150,11 @@ function go(r) {
   const [n, ...a] = String(r).split("/"); ARGS = a; viaGo = true;
   if (location.hash === "#" + n) render(); else location.hash = n;
 }
+// Pindah halaman tanpa menambah riwayat "Kembali" (dipakai untuk login/logout)
+function goReplace(r) {
+  const [n, ...x] = String(r).split("/"); ARGS = x; viaGo = true;
+  if (location.hash === "#" + n) render(); else location.replace("#" + n);
+}
 window.addEventListener("hashchange", () => { if (!viaGo) ARGS = []; viaGo = false; render(); });
 function shell(title, body, back = true) {
   $("#app").innerHTML = `
@@ -161,17 +166,18 @@ function shell(title, body, back = true) {
 }
 function render() {
   const name = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
-  if (!S && name !== "login") return go("login");
-  if (S && S.mustChange && name !== "gantipw") return go("gantipw");
+  if (!S && name !== "login") return goReplace("login");
+  if (S && name === "login") return goReplace("home");          // sudah login: jangan tampilkan halaman Masuk lagi
+  if (S && S.mustChange && name !== "gantipw") return goReplace("gantipw");
   (ROUTES[name] || ROUTES.home)(...ARGS);
 }
-async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; store.del("sesi"); CACHE = {}; NATIVE?.setRole(""); try { NATIVE?.setAuth && NATIVE.setAuth(""); } catch {} go("login"); } }
+async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; store.del("sesi"); CACHE = {}; NATIVE?.setRole(""); try { NATIVE?.setAuth && NATIVE.setAuth(""); } catch {} goReplace("login"); } }
 
 // ---------------- LOGIN ----------------
 ROUTES.login = async (tab) => {
   if (!["koas", "dpk", "admin"].includes(tab)) tab = "koas";
   shell("Masuk", `<div class="hero"><div class="hero-logo" role="img" aria-label="Logo Koas Anestesi"></div><h1>Koas Anestesi</h1><p>RSUD H. Moh. Ruslan · SMF Anestesiologi</p>${!API_URL ? `<div class="demo">MODE DEMO — data tersimpan di HP ini saja</div>` : ""}</div>
-  <div class="tabs">${[["koas", "Koas"], ["dpk", "DPK"], ["admin", "Admin"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="go('login/${k}')">${l}</button>`).join("")}</div>
+  <div class="tabs">${[["koas", "Koas"], ["dpk", "DPK"], ["admin", "Admin"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="goReplace('login/${k}')">${l}</button>`).join("")}</div>
   <div class="card" id="lf">Memuat…</div>`, false);
   if (tab === "koas") {
     let gl = [];
@@ -208,16 +214,16 @@ async function buatPwAwal(role) {
   if (p1 !== p2) return toast("Password tidak sama", true);
   const no = role === "dpk" ? $("#dpkno").value : 0;
   const u = await run(() => api("buatPassword", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", newPass: p1 }));
-  u.mustChange = false; S = u; store.set("sesi", S); syncNative(); toast("Password tersimpan ✓"); go("home");
+  u.mustChange = false; S = u; store.set("sesi", S); syncNative(); toast("Password tersimpan ✓"); goReplace("home");
 }
 async function loginKoas() {
   const u = await run(() => api("loginKoas", { nama: $("#nama").value.trim(), nim: $("#nim").value.trim(), gelombangId: $("#gel").value }));
-  S = u; store.set("sesi", S); syncNative(); go("home");
+  S = u; store.set("sesi", S); syncNative(); goReplace("home");
 }
 async function loginStaff(role) {
   const no = role === "dpk" ? $("#dpkno").value : 0;
   const u = await run(() => api("loginStaff", { role, dpkNo: no, nama: role === "dpk" ? DPK_LIST[no - 1] : "", password: $("#pw").value }));
-  S = u; store.set("sesi", S); syncNative(); go(u.mustChange ? "gantipw" : "home");
+  S = u; store.set("sesi", S); syncNative(); goReplace(u.mustChange ? "gantipw" : "home");
 }
 
 // ---------------- GANTI PASSWORD ----------------
@@ -227,14 +233,14 @@ ROUTES.gantipw = () => {
   <label>Password baru (min. 6 karakter)</label><input id="np1" type="password">
   <label>Ulangi password baru</label><input id="np2" type="password">
   <button class="btn" onclick="gantiPw()">Simpan password</button>
-  ${S.mustChange ? `<button class="btn ghost" onclick="S.mustChange=false;store.set('sesi',S);go('home')">Nanti saja</button>` : ""}</div>`, !S.mustChange);
+  ${S.mustChange ? `<button class="btn ghost" onclick="S.mustChange=false;store.set('sesi',S);goReplace('home')">Nanti saja</button>` : ""}</div>`, !S.mustChange);
 };
 async function gantiPw() {
   const p1 = $("#np1").value, p2 = $("#np2").value;
   if (p1.length < 6) return toast("Password minimal 6 karakter", true);
   if (p1 !== p2) return toast("Password tidak sama", true);
   await run(() => api("changePassword", { newPass: p1 }));
-  S.mustChange = false; store.set("sesi", S); toast("Password tersimpan ✓"); go("home");
+  S.mustChange = false; store.set("sesi", S); toast("Password tersimpan ✓"); goReplace("home");
 }
 
 // ---------------- HOME ----------------
@@ -567,7 +573,7 @@ ROUTES.dpk = () => {
   shell("DPK Saya", `<p class="lead">Pilih Dokter Pembimbing Klinik (DPK) kamu selama stase.</p>
   ${DPK_LIST.map(n => `<button class="row sel ${S.dpk === n ? "on" : ""}" onclick="setDpk(this.dataset.n)" data-n="${esc(n)}"><span class="ic">👨‍⚕️</span><div><b>${esc(n)}</b></div><span class="go">${S.dpk === n ? "✓" : ""}</span></button>`).join("")}`);
 };
-async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n; store.set("sesi", S); toast("DPK disimpan"); go("home"); }
+async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n; store.set("sesi", S); toast("DPK disimpan"); goReplace("home"); }
 
 // ---------------- TUGAS (KOAS) ----------------
 ROUTES.tugas = async () => {
