@@ -1,4 +1,4 @@
 {
-  "versi": "1.4.1",
-  "catatan": "Perbaikan login & tombol Keluar; DPK/admin langsung buat password saat pertama masuk"
+  "versi": "1.4.2",
+  "catatan": "Perbaikan tampilan tugas untuk NIM berawalan 0"
 }
