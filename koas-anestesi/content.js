@@ -136,7 +136,7 @@ const SURVEY = [
 // ---------------- DOSIS (dewasa, kecuali disebut) ----------------
 // Format: [kategori, obat, indikasi, dosis]
 const DOSIS = [
-  ["Induksi & sedasi","Propofol","Induksi","1,5–2,5 mg/kg IV"],
+  ["Induksi & sedasi","Propofol","Induksi","1–2,5 mg/kg IV"],
   ["Induksi & sedasi","Propofol","Sedasi / rumatan","25–75 mcg/kg/menit (sedasi); 100–200 mcg/kg/menit (TIVA)"],
   ["Induksi & sedasi","Ketamin","Induksi","1–2 mg/kg IV; 4–6 mg/kg IM"],
   ["Induksi & sedasi","Ketamin","Analgesia dosis rendah","0,1–0,3 mg/kg IV"],
@@ -364,7 +364,7 @@ const SOAL = [
   { q: "Huruf R pada RODS adalah…", o: ["Radiation", "Restricted mouth opening", "Retrognathia", "Rigid neck"], a: 1, p: "RODS: Restricted mouth opening, Obstruction, Disrupted airway, Stiff lungs/spine." },
   { q: "Thyromental distance yang memprediksi intubasi sulit adalah…", o: ["< 6 cm", "< 8 cm", "> 6 cm", "< 12,5 cm"], a: 0, p: "TMD < 6 cm = prediktor sulit; sternomental < 12,5 cm." },
   { q: "Cormack–Lehane grade 3 berarti saat laringoskopi terlihat…", o: ["Pita suara penuh", "Sebagian pita suara", "Hanya epiglotis", "Tidak terlihat epiglotis"], a: 2, p: "Grade 3 = hanya epiglotis." },
-  { q: "Dosis induksi propofol dewasa adalah…", o: ["0,5–1 mg/kg", "1,5–2,5 mg/kg", "3–5 mg/kg", "4–6 mg/kg"], a: 1, p: "Propofol induksi 1,5–2,5 mg/kg IV." },
+  { q: "Dosis induksi propofol dewasa adalah…", o: ["0,5–1 mg/kg", "1–2,5 mg/kg", "3–5 mg/kg", "4–6 mg/kg"], a: 1, p: "Propofol induksi 1–2,5 mg/kg IV." },
   { q: "Dosis induksi ketamin IV adalah…", o: ["0,1–0,3 mg/kg", "1–2 mg/kg", "4–6 mg/kg", "0,2–0,3 mg/kg"], a: 1, p: "Ketamin IV 1–2 mg/kg; IM 4–6 mg/kg." },
   { q: "Dosis rokuronium untuk RSI adalah…", o: ["0,3 mg/kg", "0,6 mg/kg", "1–1,2 mg/kg", "2 mg/kg"], a: 2, p: "Intubasi standar 0,6 mg/kg; RSI 1–1,2 mg/kg." },
   { q: "Dosis suksinilkolin untuk intubasi adalah…", o: ["0,1–0,5 mg/kg", "1–1,5 mg/kg", "2–3 mg/kg", "4 mg/kg"], a: 1, p: "Suksinilkolin IV 1–1,5 mg/kg (IM 4 mg/kg)." },
