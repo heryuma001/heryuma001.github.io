@@ -412,3 +412,9 @@ const SOAL = [
   { q: "Energi defibrilasi pertama pada VF anak adalah…", o: ["1 J/kg", "2 J/kg", "4 J/kg", "10 J/kg"], a: 1, p: "2 J/kg → 4 J/kg → ≥4 J/kg (maks 10 J/kg)." },
   { q: "Dosis adrenalin henti jantung anak adalah…", o: ["0,001 mg/kg", "0,01 mg/kg", "0,1 mg/kg", "1 mg"], a: 1, p: "0,01 mg/kg IV/IO (0,1 mL/kg 1:10.000)." },
 ];
+
+// Topik tiap soal (untuk Analisis Kuis). Soal baru boleh langsung diberi properti k: "Topik".
+const TOPIK_SOAL = [[0, 6, "Airway"], [7, 21, "Dosis obat"], [22, 27, "Henti jantung & RJP"], [28, 31, "Syok & sepsis"],
+  [32, 35, "Kegawatan medis"], [36, 38, "Kegawatan anestesi"], [39, 40, "Kegawatan medis"], [41, 47, "Survey & trauma"],
+  [48, 50, "Checklist & keselamatan"], [51, 53, "Pediatri"]];
+SOAL.forEach((s, i) => { if (!s.k) { const t = TOPIK_SOAL.find(([a, b]) => i >= a && i <= b); s.k = t ? t[2] : "Lainnya"; } });

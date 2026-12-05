@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.8.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -130,7 +130,7 @@ const MOCK = (() => {
       const d = db(); d.Kuis = d.Kuis || []; const tgl = hariIni();
       if (d.Kuis.some(x => x.nim === b.nim && x.gelombangId === b.gelombangId && x.tanggal === tgl)) throw new Error("Kuis hari ini sudah kamu kerjakan");
       const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId);
-      d.Kuis.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, tanggal: tgl, skor: b.benar * 10, benar: b.benar, total: b.total, detik: b.detik });
+      d.Kuis.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, tanggal: tgl, skor: b.benar * 10, benar: b.benar, total: b.total, detik: b.detik, detail: b.detail || "" });
       save(d); return A.leaderboard(b);
     },
     leaderboard: b => {
@@ -191,14 +191,24 @@ function goReplace(r) {
   if (location.hash === "#" + n) render(); else location.replace("#" + n);
 }
 window.addEventListener("hashchange", () => { if (!viaGo) ARGS = []; viaGo = false; render(); });
+function tabs() {
+  if (!S) return [];
+  return S.role === "koas"
+    ? [["home", "🏠", "Beranda"], ["ref", "📖", "Referensi"], ["tugas", "📤", "Tugas"], ["akun", "👤", "Akun"]]
+    : [["home", "🏠", "Beranda"], ["monitor", isDpk() ? "📝" : "📋", isDpk() ? "Koreksi" : "Status"], ["ref", "📖", "Referensi"], ["akun", "👤", "Akun"]];
+}
 function shell(title, body, back = true) {
+  const cur = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
+  const tb = tabs();
+  document.body.classList.toggle("hasnav", tb.length > 0);
   $("#app").innerHTML = `
   <header><div class="hbar">${back ? `<button class="ib" onclick="history.length>1?history.back():go('home')">‹</button>` : `<div class="logo"></div>`}
-  <div class="ht"><div class="t1">${esc(title)}</div><div class="t2">Koas Anestesi RSUD H. Moh. Ruslan</div></div>
-  ${S ? `<button class="outb" onclick="logout()">Keluar</button>` : ""}</div></header>
-  <main>${body}</main>`;
+  <div class="ht"><div class="t1">${esc(title)}</div><div class="t2">Koas Anestesi RSUD H. Moh. Ruslan</div></div></div></header>
+  <main>${body}</main>
+  ${tb.length ? `<nav class="bnav">${tb.map(([r, ic, l]) => `<button class="${cur === r && !ARGS.length ? "on" : ""}" onclick="goTab('${r}')"><span class="bi">${ic}</span>${l}${r === "monitor" ? `<i class="nb" id="notifBadge3"></i>` : ""}</button>`).join("")}</nav>` : ""}`;
   window.scrollTo(0, 0);
 }
+function goTab(r) { if (r === "home") { if (history.length > 1 && location.hash !== "#home" && location.hash) goReplace("home"); else goReplace("home"); } else go(r); }
 function render() {
   const name = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
   closeModal();
@@ -299,22 +309,44 @@ async function gantiPw() {
 }
 
 // ---------------- HOME ----------------
+const REF = [
+  ["materi", "📚", "Materi Kuliah", "PDF kuliah stase anestesi"],
+  ["emergency", "🚨", "Bagan Emergency", "RJP, syok, anafilaksis, sepsis, KAD…"],
+  ["dosis", "💊", "Dosis Obat", "Induksi, pelumpuh otot, emergency"],
+  ["flash", "🃏", "Flashcard Dosis", "Latihan hafalan harian"],
+  ["airway", "🫁", "Airway", "LEMON, MOANS, RODS, SHORT"],
+  ["survey", "🚑", "Survey IGD", "Primary, secondary, 6B, GCS"],
+  ["checklist", "✅", "Checklist", "Mesin anestesi, SOAP-ME, WHO"],
+];
+ROUTES.ref = () => {
+  shell("Referensi", `<p class="lead">Bisa dibuka tanpa internet setelah pernah dimuat.</p>
+  <div class="reflist">${REF.map(([r, ic, t, s]) => `<button class="refi" onclick="go('${r}')"><span class="ric">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`).join("")}</div>`, false);
+};
+function ring(pct, ic, label, sub, route, warna) {
+  const r = 26, k = 2 * Math.PI * r, off = k * (1 - Math.max(0, Math.min(1, pct)));
+  return `<button class="ringi" onclick="go('${route}')"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" class="rbg"/><circle cx="32" cy="32" r="${r}" class="rfg" style="stroke:${warna};stroke-dasharray:${k};stroke-dashoffset:${off}"/></svg><span class="rico">${pct >= 1 ? "✓" : ic}</span><b>${label}</b><small>${sub}</small></button>`;
+}
+function hariIniCard(lb, dk) {
+  const el = $("#today"); if (!el) return;
+  const kuis = lb && lb.sudah ? 1 : 0;
+  const due = fcDueHariIni(), fDone = selesaiHariIni("flash") || due === 0;
+  const up = dk ? JENIS.filter(j => latest(dk.tugas, S.nim, j.id)).length : 0;
+  el.innerHTML = `<div class="lbh"><b>📅 Hari ini</b><span class="small muted">${new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" })}</span></div>
+  <div class="rings">${ring(kuis, "🏆", "Kuis", kuis ? "Selesai" : "Belum", "kuis", "#f59e0b")}${ring(fDone ? 1 : 0, "🃏", "Flashcard", fDone ? "Selesai" : Math.min(20, due) + " kartu", "flash", "#22d3ee")}${ring(up / JENIS.length, "📤", "Tugas", up + "/" + JENIS.length + " file", "tugas", "#22c55e")}</div>`;
+}
 ROUTES.home = async () => {
-  const ref = [
-    ["materi", "📚", "Materi Kuliah"], ["airway", "🫁", "Airway"], ["survey", "🚑", "Survey IGD"],
-    ["dosis", "💊", "Dosis Obat"], ["flash", "🃏", "Flashcard Dosis"], ["emergency", "🚨", "Bagan Emergency"], ["checklist", "✅", "Checklist"]
-  ];
   if (S.role === "koas") {
     const g = S.gelombang;
-    shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
-    ${!S.dpk ? `<div class="alert" onclick="go('dpk')">⚠️ Kamu belum memilih <b>DPK</b>. Tap untuk memilih.</div>` : `<div class="mini" onclick="go('dpk')">DPK: <b>${esc(S.dpk)}</b> ›</div>`}
+    shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div>
+      <div class="dpkl" onclick="go('dpk')">${S.dpk ? "👨‍⚕️ " + esc(S.dpk) : "⚠️ Pilih DPK kamu ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div></div>
+    <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div><p class="small muted">Memuat…</p></div>
     <div id="kbcard"></div>
     <div id="pgcard"></div>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
-    <div class="sec">Tugas stase</div>
-    <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("profil", "👤", "Profil Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
-    <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
+    <div class="sec">Menu cepat</div>
+    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("flash", "🃏", "Flashcard")}${tile("pembagian", "🗂️", "Pembagian")}${tile("ringkasan", "🧾", "Ringkasan")}</div>`, false);
     const [lb, dk] = await Promise.all([lbCard(S.gelombangId), api("dashboardKoas").catch(() => null)]);
+    hariIniCard(lb, dk);
     if (dk) { kabarCard(dk); pgCard(dk.pengumuman); }
     pengingatHarian(lb, dk);
   } else {
@@ -325,17 +357,60 @@ ROUTES.home = async () => {
     syncNative();
     const cur = gl.find(g => g.id === S.gid);
     const dpk = isDpk();
-    shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama : "Admin / Sekretariat")}</div><div class="sub">${dpk ? "Dokter Pembimbing Klinik" : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}</div>
-    <label>Gelombang</label><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang</option>"}</select>
+    shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama.replace(/,.*$/, "") : "Admin / Sekretariat")}</div><div class="sub">${dpk ? "Dokter Pembimbing Klinik" : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}</div>
+    <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
+    <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>upload hari ini</div></div>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
-    ${dpk ? `<div class="sec">Bimbingan</div>
-    <div class="grid">${tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya")}${tile("monitor", "📝", "Koreksi & Nilai", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("gelombang", "🗓️", "Gelombang")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("pengumuman", "📢", "Pengumuman")}${tile("gantipw", "🔑", "Ganti Password")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}</div>`
-    : `<div class="sec">Administrasi stase</div>
-    <div class="grid">${tile("gelombang", "🗓️", "Gelombang")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("monitor", "📋", "Status Upload", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pengumuman", "📢", "Pengumuman")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}${tile("gantipw", "🔑", "Ganti Password")}</div>`}
-    <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
+    <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
+    <div class="grid">${dpk
+      ? tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya") + tile("monitor", "📝", "Koreksi & Nilai", "notifBadge") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+      : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Nilai") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard", "🏆", "Leaderboard")}</div>`, false);
     refreshNotif();
-    if (S.gid) lbCard(S.gid);
+    if (S.gid) {
+      lbCard(S.gid);
+      api("dashboardStaff", { gelombangId: S.gid }).then(d => {
+        const el = $("#sstat"); if (!el) return;
+        const perlu = d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis)?.koreksi && latest(d.tugas, t.nim, t.jenis) === t).length;
+        const hi = d.tugas.filter(t => String(t.waktu).slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
+        el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('notif')"><b>${hi}</b>upload hari ini</div>`;
+      }).catch(() => {});
+    }
   }
+};
+
+// ---------------- AKUN ----------------
+ROUTES.akun = () => {
+  const t = store.get("tema", "auto"), koas = S.role === "koas";
+  const perluIzin = NATIVE ? !NATIVE.notifEnabled() : ("Notification" in window && Notification.permission !== "granted");
+  shell("Akun", `<div class="card prof"><div class="pav">${esc(((koas || isDpk() ? S.nama : "Admin") || "A").replace(/^(dr|drg|hj|h)\.?\s+/ig, "").replace(/^(hj|h)\.?\s+/ig, "").trim()[0].toUpperCase())}</div><div><b>${esc(koas ? S.nama : (isDpk() ? S.nama : "Admin / Sekretariat"))}</b>
+    <span class="small muted">${koas ? "Koas · NIM " + esc(S.nim) + "<br>" + esc(S.gelombang.nama) : isDpk() ? "Dokter Pembimbing Klinik" : "Admin / Sekretariat"}</span></div></div>
+  ${koas ? `<button class="row" onclick="go('profil')"><span class="ic">👤</span><div><b>Profil Saya</b><span class="small muted">Perbaiki nama / NIM</span></div><span class="go">›</span></button>
+  <button class="row" onclick="go('dpk')"><span class="ic">👨‍⚕️</span><div><b>DPK Saya</b><span class="small muted">${esc(S.dpk || "Belum dipilih")}</span></div><span class="go">›</span></button>
+  <button class="row" onclick="go('ringkasan')"><span class="ic">🧾</span><div><b>Ringkasan Stase</b><span class="small muted">Tugas, nilai, kuis, flashcard</span></div><span class="go">›</span></button>`
+  : `<button class="row" onclick="go('gantipw')"><span class="ic">🔑</span><div><b>Ganti Password</b></div><span class="go">›</span></button>`}
+  <button class="row" onclick="go('leaderboard')"><span class="ic">🏆</span><div><b>Leaderboard Kuis</b></div><span class="go">›</span></button>
+  <div class="card"><b>Tampilan</b><div class="seg">${[["auto", "Otomatis"], ["light", "☀️ Terang"], ["dark", "🌙 Gelap"]].map(([v, l]) => `<button class="${t === v ? "on" : ""}" onclick="store.set('tema','${v}');applyTheme();render()">${l}</button>`).join("")}</div></div>
+  ${perluIzin ? `<button class="row" onclick="aktifkanPengingat()"><span class="ic">🔔</span><div><b>Aktifkan notifikasi</b><span class="small muted">Info revisi, pengumuman & pengingat</span></div><span class="go">›</span></button>` : ""}
+  <button class="btn out" onclick="logout()">Keluar dari akun</button>
+  <p class="small muted center">Koas Anestesi RSUD H. Moh. Ruslan · versi ${APP_VERSION}${NATIVE && NATIVE.appVersion ? " · APK " + esc(NATIVE.appVersion()) : ""}</p>`, false);
+};
+
+// ---------------- ANALISIS KUIS (DPK & admin) ----------------
+ROUTES.analisis = async () => {
+  shell("Analisis Kuis", `<div id="an">Memuat…</div>`);
+  const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
+  const rows = (d.kuis || []).flatMap(k => { try { return JSON.parse(k.detail || "[]").map(x => ({ ...x, nim: k.nim })); } catch { return []; } });
+  if (!rows.length) { $("#an").innerHTML = `<div class="card center"><div style="font-size:40px">📈</div><p>Belum ada data kuis yang bisa dianalisis untuk gelombang ini.</p><p class="small muted">Data muncul setelah koas mengerjakan kuis harian.</p></div>`; return; }
+  const topik = {}; rows.forEach(r => { const t = topik[r.k] = topik[r.k] || { n: 0, b: 0 }; t.n++; t.b += r.b; });
+  const tl = Object.entries(topik).map(([k, v]) => ({ k, n: v.n, p: v.b / v.n })).sort((x, y) => x.p - y.p);
+  const soal = {}; rows.forEach(r => { const s = soal[r.s] = soal[r.s] || { n: 0, b: 0, k: r.k }; s.n++; s.b += r.b; });
+  const sulit = Object.entries(soal).map(([s, v]) => ({ s, k: v.k, n: v.n, p: v.b / v.n })).filter(x => x.n >= 2).sort((x, y) => x.p - y.p).slice(0, 6);
+  const total = rows.reduce((a, r) => a + r.b, 0) / rows.length, peserta = new Set((d.kuis || []).map(k => normNim(k.nim))).size;
+  const warna = p => p < .5 ? "var(--red)" : p < .75 ? "var(--amb)" : "var(--grn)";
+  $("#an").innerHTML = `<div class="stat"><div><b>${Math.round(total * 100)}%</b>rata-rata benar</div><div><b>${(d.kuis || []).length}</b>kuis dikerjakan</div><div><b>${peserta}/${d.koas.length}</b>koas ikut</div></div>
+  <div class="card"><b>Penguasaan per topik</b><p class="small muted">Diurutkan dari yang paling lemah — bahan bimbingan.</p>
+  ${tl.map(t => `<div class="bar"><div class="bl"><span>${esc(t.k)}</span><b style="color:${warna(t.p)}">${Math.round(t.p * 100)}%</b></div><div class="bt"><div style="width:${Math.round(t.p * 100)}%;background:${warna(t.p)}"></div></div><small class="muted">${t.n} jawaban</small></div>`).join("")}</div>
+  ${sulit.length ? `<div class="card"><b>Soal paling sering salah</b>${sulit.map(x => `<div class="sulit"><div>${esc(x.s)}</div><span class="small muted">${esc(x.k)} · benar ${Math.round(x.p * 100)}% dari ${x.n} jawaban</span></div>`).join("")}</div>` : ""}`;
 };
 function isTrue(v) { return v === true || v === "TRUE" || v === "true"; }
 function tile(r, ic, t, badgeId) { return `<button class="tile" onclick="go('${r}')"><span class="ic">${ic}</span><span>${t}</span>${badgeId ? `<i class="nb" id="${badgeId}"></i>` : ""}</button>`; }
@@ -459,7 +534,8 @@ function jawabKuis(j, el) {
 }
 async function selesaiKuis() {
   const detik = (Date.now() - KZ.mulai) / 1000;
-  const lb = await run(() => api("submitKuis", { benar: KZ.benar, total: 10, detik: Math.round(detik) }));
+  const detail = JSON.stringify(KZ.soal.map((s, i) => ({ k: s.k, s: s.q.slice(0, 90), b: KZ.jawab[i] === s.a ? 1 : 0 })));
+  const lb = await run(() => api("submitKuis", { benar: KZ.benar, total: 10, detik: Math.round(detik), detail }));
   tandaiSelesai("kuis");
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
   $("#kz").innerHTML = `<div class="card center"><div style="font-size:52px">${r < 3 ? medal(r) : "🎯"}</div><h3>Skor kamu ${KZ.benar * 10}</h3><p>${KZ.benar}/10 benar · ${fmtDetik(detik)}</p><p>Peringkat hari ini: <b>${medal(r)}</b> dari ${lb.harian.length}</p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><button class="btn ghost" onclick="go('home')">Kembali ke beranda</button></div>`;
@@ -654,7 +730,7 @@ async function setDpk(n) { await run(() => api("setDpk", { dpk: n })); S.dpk = n
 
 // ---------------- TUGAS (KOAS) ----------------
 ROUTES.tugas = async () => {
-  shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Kalau keduanya sudah diupload, kamu siap maju presentasi.</p><div id="tl">Memuat…</div>`);
+  shell("Upload Tugas", `<p class="lead">Setiap tugas wajib <b>2 file PDF</b>: <b>makalah</b> dan <b>slide presentasi</b> (maks 10 MB per file). Kalau keduanya sudah diupload, kamu siap maju presentasi.</p><div id="tl">Memuat…</div>`, false);
   const d = await run(() => api("dashboardKoas"));
   let nama = {}; try { (await api("listKoasPublik", { gelombangId: S.gelombangId })).forEach(k => nama[normNim(k.nim)] = k.nama); } catch {}
   $("#tl").innerHTML = KATEGORI.map(kat => {
@@ -744,7 +820,7 @@ async function saveBagi() { await run(() => api("savePembagian", { gelombangId: 
 // ---------------- MONITORING (STAF) ----------------
 ROUTES.monitor = async (f = "") => {
   const saya = f === "saya" && isDpk();
-  shell(saya ? "Koas Bimbingan Saya" : isDpk() ? "Koreksi & Nilai" : "Status Upload", `<div id="mo">Memuat…</div>`);
+  shell(saya ? "Koas Bimbingan Saya" : isDpk() ? "Koreksi & Nilai" : "Status Upload", `<div id="mo">Memuat…</div>`, !!saya);
   const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
   if (saya) d.koas = d.koas.filter(k => k.dpk === S.nama);
   CACHE.dash = d;
@@ -812,7 +888,7 @@ async function refreshNotif() {
   try {
     const d = await api("dashboardStaff", { gelombangId: S.gid });
     const unread = d.notif.filter(n => !isTrue(n.dibaca));
-    ["notifBadge", "notifBadge2"].forEach(id => { const b = document.getElementById(id); if (b) { b.textContent = unread.length || ""; b.style.display = unread.length ? "flex" : "none"; } });
+    ["notifBadge", "notifBadge2", "notifBadge3"].forEach(id => { const b = document.getElementById(id); if (b) { b.textContent = unread.length || ""; b.style.display = unread.length ? "flex" : "none"; } });
     const newest = d.notif[0];
     if (newest && newest.id !== lastNotif && !isTrue(newest.dibaca)) {
       if (lastNotif && NATIVE) NATIVE.notify("Koas Anestesi", newest.pesan);
@@ -889,6 +965,16 @@ function salinLink(u) {
   try { navigator.clipboard.writeText(u).then(() => toast("Link disalin — tempel di Safari")); }
   catch { prompt("Salin link ini:", u); }
 }
+
+// ---------------- TEMA (terang / gelap / otomatis) ----------------
+function applyTheme() {
+  const t = store.get("tema", "auto");
+  const dark = t === "dark" || (t === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? "#0b1020" : "#14215a";
+}
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch {}
+applyTheme();
 
 // ---------------- START ----------------
 function syncNative() {
