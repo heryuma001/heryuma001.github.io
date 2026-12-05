@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.9.1";
+const APP_VERSION = "1.10.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -433,6 +433,9 @@ ROUTES.analisis = async () => {
   $("#an").innerHTML = `<div class="stat"><div><b>${Math.round(total * 100)}%</b>rata-rata benar</div><div><b>${(d.kuis || []).length}</b>kuis dikerjakan</div><div><b>${peserta}/${d.koas.length}</b>koas ikut</div></div>
   <div class="card"><b>Penguasaan per topik</b><p class="small muted">Diurutkan dari yang paling lemah — bahan bimbingan.</p>
   ${tl.map(t => `<div class="bar"><div class="bl"><span>${esc(t.k)}</span><b style="color:${warna(t.p)}">${Math.round(t.p * 100)}%</b></div><div class="bt"><div style="width:${Math.round(t.p * 100)}%;background:${warna(t.p)}"></div></div><small class="muted">${t.n} jawaban</small></div>`).join("")}</div>
+  ${(() => { const kl = {}; (d.kuis || []).forEach(k => { let n = 0; try { n = JSON.parse(k.detail || "[]").filter(x => x.x).length; } catch {} if (n) { const e = kl[normNim(k.nim)] = kl[normNim(k.nim)] || { nama: k.nama, n: 0, hari: 0 }; e.n += n; e.hari++; } });
+    const l = Object.values(kl).sort((a, b) => b.n - a.n);
+    return l.length ? `<div class="card"><b>🚫 Keluar aplikasi saat kuis</b><p class="small muted">Soal yang gugur karena koas meninggalkan aplikasi (kemungkinan mencari jawaban).</p>${l.map(x => `<div class="sulit"><div>${esc(x.nama)}</div><span class="small muted">${x.n} soal gugur dalam ${x.hari} hari kuis</span></div>`).join("")}</div>` : ""; })()}
   ${sulit.length ? `<div class="card"><b>Soal paling sering salah</b>${sulit.map(x => `<div class="sulit"><div>${esc(x.s)}</div><span class="small muted">${esc(x.k)} · benar ${Math.round(x.p * 100)}% dari ${x.n} jawaban</span></div>`).join("")}</div>` : ""}`;
 };
 function isTrue(v) { return v === true || v === "TRUE" || v === "true"; }
@@ -536,32 +539,78 @@ ROUTES.leaderboard = async (tab) => {
   $("#lbl").innerHTML = list.length ? list.map((x, i) => `<div class="row lbrow ${sameNim(x.nim, S.nim) ? "me" : ""}"><span class="md">${medal(i)}</span><div><b>${esc(x.nama)}</b><span class="small muted">${tab === "harian" ? "waktu " + fmtDetik(x.detik) : x.hari + " hari kuis"}</span></div><span class="sk">${x.skor}</span></div>`).join("") : `<p class="muted">Belum ada data.</p>`;
 };
 let KZ = null;
+const KZ_DETIK = 20;
+const kzKey = () => "kz_" + S.nim + "_" + hariIni();
+function soalAcak() {                       // urutan soal & pilihan diacak per koas
+  const rnd = seeded(normNim(S.nim) + "|" + hariIni());
+  const acak = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  return acak(soalHariIni(S.gelombangId)).map(s => { const ord = acak([0, 1, 2, 3]); return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
+}
 ROUTES.kuis = async () => {
   if (S.role !== "koas") return go("leaderboard");
   shell("Kuis Harian", `<div id="kz">Memuat…</div>`);
   const lb = await run(() => api("leaderboard"));
-  if (lb.sudah) { const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim)); $("#kz").innerHTML = `<div class="card center"><div style="font-size:48px">✅</div><h3>Kuis hari ini sudah dikerjakan</h3><p>Skor: <b>${lb.harian[r].skor}</b> · Peringkat <b>${medal(r)}</b></p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><p class="small muted">Kuis baru terbuka besok pukul 00.00.</p></div>`; return; }
-  KZ = { soal: soalHariIni(S.gelombangId), i: 0, benar: 0, mulai: Date.now(), jawab: [] };
-  $("#kz").innerHTML = `<div class="card center"><div style="font-size:44px">🏆</div><h3>Kuis Harian · ${tgl(new Date())}</h3><p class="muted">10 soal pilihan ganda. Skor 10 per jawaban benar; jika seri, yang lebih cepat menang. Hanya bisa dikerjakan <b>sekali</b> per hari.</p><button class="btn" onclick="KZ.mulai=Date.now();soalKuis()">Mulai</button></div>`;
+  if (lb.sudah) { store.set(kzKey(), null); const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim)); $("#kz").innerHTML = `<div class="card center"><div style="font-size:48px">✅</div><h3>Kuis hari ini sudah dikerjakan</h3><p>Skor: <b>${lb.harian[r].skor}</b> · Peringkat <b>${medal(r)}</b></p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><p class="small muted">Kuis baru terbuka besok pukul 00.00.</p></div>`; return; }
+  const simpan = store.get(kzKey(), null);
+  KZ = { soal: soalAcak(), i: 0, benar: 0, mulai: Date.now(), jawab: [], keluar: [], timer: null };
+  if (simpan) {                               // kuis sempat ditinggal/ditutup → lanjut, soal yang sedang dibuka gugur
+    Object.assign(KZ, simpan, { soal: KZ.soal, timer: null });
+    if (KZ.i < 10 && KZ.jawab[KZ.i] === undefined) { KZ.jawab[KZ.i] = -1; KZ.keluar[KZ.i] = 1; KZ.i++; }
+    toast("Kuis dilanjutkan — soal yang ditinggal dianggap salah", true);
+    return KZ.i >= 10 ? selesaiKuis() : soalKuis();
+  }
+  $("#kz").innerHTML = `<div class="card center"><div style="font-size:44px">🏆</div><h3>Kuis Harian · ${tgl(new Date())}</h3>
+  <p class="muted">10 soal pilihan ganda, skor 10 per jawaban benar. Hanya bisa dikerjakan <b>sekali</b> per hari.</p>
+  <div class="card" style="text-align:left;margin:10px 0"><b>Aturan</b><ul class="small" style="margin:6px 0 0;padding-left:18px">
+  <li>⏱️ Tiap soal <b>${KZ_DETIK} detik</b> — waktu habis = salah</li>
+  <li>🚫 Keluar dari aplikasi saat kuis = soal itu <b>gugur</b> (tercatat ke pembimbing)</li>
+  <li>↩️ Tidak bisa kembali ke soal sebelumnya</li>
+  <li>📖 Jawaban & pembahasan tampil setelah kuis selesai</li></ul></div>
+  <button class="btn" onclick="KZ.mulai=Date.now();soalKuis()">Mulai</button></div>`;
 };
+function kzSimpan() { const { soal, timer, ...rest } = KZ; store.set(kzKey(), rest); }
 function soalKuis() {
-  const s = KZ.soal[KZ.i];
-  $("#kz").innerHTML = `<div class="prog"><div style="width:${KZ.i * 10}%"></div></div><p class="small muted">Soal ${KZ.i + 1} dari 10</p>
-  <div class="card"><div class="kq">${esc(s.q)}</div>${s.o.map((o, j) => `<button class="opt" onclick="jawabKuis(${j},this)"><b>${"ABCD"[j]}</b> ${esc(o)}</button>`).join("")}<div id="kp"></div></div>`;
+  const s = KZ.soal[KZ.i]; kzSimpan();
+  $("#kz").innerHTML = `<div class="prog"><div style="width:${KZ.i * 10}%"></div></div>
+  <div class="kzt"><span class="small muted">Soal ${KZ.i + 1} dari 10</span><b id="kzw">${KZ_DETIK}</b></div><div class="ktb"><div id="kzb"></div></div>
+  <div class="card"><div class="kq">${esc(s.q)}</div>${s.o.map((o, j) => `<button class="opt" onclick="jawabKuis(${j})"><b>${"ABCD"[j]}</b> ${esc(o)}</button>`).join("")}</div>`;
+  const akhir = Date.now() + KZ_DETIK * 1000, idx = KZ.i;
+  clearInterval(KZ.timer);
+  KZ.timer = setInterval(() => {
+    if (!KZ || KZ.i !== idx || !$("#kzw")) return clearInterval(KZ && KZ.timer);
+    const sisa = Math.max(0, (akhir - Date.now()) / 1000);
+    $("#kzw").textContent = Math.ceil(sisa); $("#kzw").className = sisa <= 5 ? "hot" : "";
+    $("#kzb").style.width = (sisa / KZ_DETIK * 100) + "%";
+    if (sisa <= 0) { toast("⏱️ Waktu habis"); jawabKuis(-1); }
+  }, 200);
 }
-function jawabKuis(j, el) {
-  const s = KZ.soal[KZ.i]; if (KZ.jawab[KZ.i] !== undefined) return;
-  KZ.jawab[KZ.i] = j; const ok = j === s.a; if (ok) KZ.benar++;
-  document.querySelectorAll(".opt").forEach((b, k) => { b.disabled = true; if (k === s.a) b.classList.add("ok"); else if (k === j) b.classList.add("no"); });
-  $("#kp").innerHTML = `<div class="kexp ${ok ? "ok" : "no"}"><b>${ok ? "Benar! ✓" : "Kurang tepat"}</b> ${esc(s.p)}</div><button class="btn" onclick="${KZ.i < 9 ? "KZ.i++;soalKuis()" : "selesaiKuis()"}">${KZ.i < 9 ? "Soal berikutnya" : "Selesai & kirim"}</button>`;
+function jawabKuis(j, gugur) {
+  if (!KZ || KZ.jawab[KZ.i] !== undefined || KZ.i >= 10) return;
+  clearInterval(KZ.timer);
+  KZ.jawab[KZ.i] = j; if (gugur) KZ.keluar[KZ.i] = 1;
+  if (j === KZ.soal[KZ.i].a) KZ.benar++;
+  KZ.i++; kzSimpan();
+  KZ.i < 10 ? soalKuis() : selesaiKuis();
 }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && KZ && KZ.timer && KZ.i < 10 && KZ.jawab[KZ.i] === undefined && $("#kzw")) {
+    jawabKuis(-1, true);
+    setTimeout(() => toast("🚫 Kamu keluar dari aplikasi — soal tadi gugur", true), 300);
+  }
+});
 async function selesaiKuis() {
-  const detik = (Date.now() - KZ.mulai) / 1000;
-  const detail = JSON.stringify(KZ.soal.map((s, i) => ({ k: s.k, s: s.q.slice(0, 90), b: KZ.jawab[i] === s.a ? 1 : 0 })));
+  clearInterval(KZ.timer); KZ.timer = null;
+  const detik = (Date.now() - KZ.mulai) / 1000, nKeluar = KZ.keluar.filter(Boolean).length;
+  const detail = JSON.stringify(KZ.soal.map((s, i) => ({ k: s.k, s: s.q.slice(0, 90), b: KZ.jawab[i] === s.a ? 1 : 0, ...(KZ.keluar[i] ? { x: 1 } : {}) })));
   const lb = await run(() => api("submitKuis", { benar: KZ.benar, total: 10, detik: Math.round(detik), detail }));
-  tandaiSelesai("kuis");
+  store.set(kzKey(), null); tandaiSelesai("kuis");
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
-  $("#kz").innerHTML = `<div class="card center"><div style="font-size:52px">${r < 3 ? medal(r) : "🎯"}</div><h3>Skor kamu ${KZ.benar * 10}</h3><p>${KZ.benar}/10 benar · ${fmtDetik(detik)}</p><p>Peringkat hari ini: <b>${medal(r)}</b> dari ${lb.harian.length}</p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><button class="btn ghost" onclick="go('home')">Kembali ke beranda</button></div>`;
+  const bahas = KZ.soal.map((s, i) => { const j = KZ.jawab[i], ok = j === s.a;
+    return `<div class="card rv ${ok ? "ok" : "no"}"><div class="small muted">${i + 1}. ${ok ? "✅ Benar" : KZ.keluar[i] ? "🚫 Gugur (keluar aplikasi)" : j === -1 ? "⏱️ Waktu habis" : "❌ Salah"}</div><div class="kq">${esc(s.q)}</div>
+    ${!ok && j >= 0 ? `<div class="small">Jawabanmu: <s>${esc(s.o[j])}</s></div>` : ""}<div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div><div class="kexp ok" style="margin-top:6px">${esc(s.p)}</div></div>`; }).join("");
+  $("#kz").innerHTML = `<div class="card center"><div style="font-size:52px">${r < 3 ? medal(r) : "🎯"}</div><h3>Skor kamu ${KZ.benar * 10}</h3><p>${KZ.benar}/10 benar · ${fmtDetik(detik)}${nKeluar ? ` · <span style="color:var(--red)">${nKeluar}× keluar aplikasi</span>` : ""}</p><p>Peringkat hari ini: <b>${medal(r)}</b> dari ${lb.harian.length}</p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button></div>
+  <div class="sec">📖 Pembahasan</div>${bahas}<button class="btn ghost" onclick="go('home')">Kembali ke beranda</button>`;
+  KZ = null;
 }
 
 // ---------------- KABAR TERBARU (revisi, ACC, nilai, pengumuman) ----------------
