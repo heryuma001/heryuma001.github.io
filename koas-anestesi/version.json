@@ -1,6 +1,6 @@
 {
-  "versi": "1.9.0",
-  "catatan": "Pencarian di semua referensi + bank soal kuis dari materi kuliah (207 soal)",
+  "versi": "1.9.1",
+  "catatan": "Gelar DPK tampil di beranda",
   "apk": "1.1",
   "apkUrl": "https://drive.google.com/file/d/1pM5ZuoBrYpt5QinYCMO0-0Zw8ggmoRTa/view?usp=drivesdk",
   "apkCatatan": "Notifikasi otomatis revisi & upload walau aplikasi tertutup. Data tidak hilang."
