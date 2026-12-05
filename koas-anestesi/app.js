@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.9.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -319,9 +319,32 @@ const REF = [
   ["checklist", "✅", "Checklist", "Mesin anestesi, SOAP-ME, WHO"],
 ];
 ROUTES.ref = () => {
-  shell("Referensi", `<p class="lead">Bisa dibuka tanpa internet setelah pernah dimuat.</p>
-  <div class="reflist">${REF.map(([r, ic, t, s]) => `<button class="refi" onclick="go('${r}')"><span class="ric">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`).join("")}</div>`, false);
+  shell("Referensi", `<input id="rq" type="search" placeholder="🔍 Cari di semua referensi (obat, sepsis, GCS…)" oninput="cariRef()">
+  <div id="rres"></div>
+  <div id="rdef"><p class="lead">Bisa dibuka tanpa internet setelah pernah dimuat.</p>
+  <div class="reflist">${REF.map(([r, ic, t, s]) => `<button class="refi" onclick="go('${r}')"><span class="ric">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`).join("")}</div></div>`, false);
 };
+const plain = h => String(h).replace(/<[^>]+>/g, " ").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+function cariRef() {
+  const q = $("#rq").value.trim().toLowerCase(), out = $("#rres"), def = $("#rdef");
+  if (q.length < 2) { out.innerHTML = ""; def.style.display = ""; return; }
+  def.style.display = "none";
+  const kata = q.split(/\s+/), cocok = t => { t = t.toLowerCase(); return kata.every(k => t.includes(k)); };
+  const sumber = [["🚨 Emergency", EMERGENCY], ["🫁 Airway", AIRWAY], ["🚑 Survey IGD", SURVEY], ["✅ Checklist", CHECKLIST]];
+  let html = "", n = 0;
+  const obat = DOSIS.filter(d => cocok(d.join(" ")));
+  if (obat.length) { n += obat.length; html += `<div class="sec">💊 Dosis obat</div>` + obat.slice(0, 15).map(d => `<div class="drug"><div><b>${esc(d[1])}</b><span>${esc(d[2])} · ${esc(d[0])}</span></div><div class="dz">${esc(d[3])}</div></div>`).join(""); }
+  sumber.forEach(([nm, list]) => {
+    const hit = list.filter(x => cocok(x.judul + " " + (x.tag || "") + " " + plain(x.isi)));
+    if (!hit.length) return; n += hit.length;
+    html += `<div class="sec">${nm}</div>` + hit.map(x => {
+      const p = plain(x.isi), i = p.toLowerCase().indexOf(kata[0]);
+      const cuplik = i < 0 ? "" : (i > 40 ? "…" : "") + p.slice(Math.max(0, i - 40), i + 80) + "…";
+      return `<details class="acc"><summary>${esc(x.judul)}${cuplik ? `<small class="muted" style="display:block;font-weight:400">${esc(cuplik)}</small>` : ""}</summary><div class="ct">${x.isi}</div></details>`;
+    }).join("");
+  });
+  out.innerHTML = n ? `<p class="small muted">${n} hasil untuk “${esc(q)}”</p>` + html : `<div class="card center"><p>Tidak ditemukan “${esc(q)}”.</p><p class="small muted">Coba kata lain, mis. nama obat atau singkatan.</p></div>`;
+}
 function ring(pct, ic, label, sub, route, warna) {
   const r = 26, k = 2 * Math.PI * r, off = k * (1 - Math.max(0, Math.min(1, pct)));
   return `<button class="ringi" onclick="go('${route}')"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" class="rbg"/><circle cx="32" cy="32" r="${r}" class="rfg" style="stroke:${warna};stroke-dasharray:${k};stroke-dashoffset:${off}"/></svg><span class="rico">${pct >= 1 ? "✓" : ic}</span><b>${label}</b><small>${sub}</small></button>`;
