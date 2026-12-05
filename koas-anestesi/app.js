@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -175,6 +175,7 @@ function shell(title, body, back = true) {
 }
 function render() {
   const name = decodeURIComponent((location.hash || "#home").slice(1)).split(/[/?&]/)[0] || "home";
+  closeModal();
   if (!S && name !== "login") return goReplace("login");
   if (S && name === "login") return goReplace("home");          // sudah login: jangan tampilkan halaman Masuk lagi
   if (S && S.mustChange && name !== "gantipw") return goReplace("gantipw");
@@ -285,7 +286,7 @@ ROUTES.home = async () => {
     <div id="pgcard"></div>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     <div class="sec">Tugas stase</div>
-    <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("profil", "👤", "Profil Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
+    <div class="grid">${tile("ringkasan", "🧾", "Ringkasan Stase")}${tile("tugas", "📤", "Upload Tugas")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("dpk", "👨‍⚕️", "DPK Saya")}${tile("profil", "👤", "Profil Saya")}${tile("kuis", "🏆", "Kuis Harian")}</div>
     <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
     const [lb, dk] = await Promise.all([lbCard(S.gelombangId), api("dashboardKoas").catch(() => null)]);
     if (dk) { kabarCard(dk); pgCard(dk.pengumuman); }
@@ -302,9 +303,9 @@ ROUTES.home = async () => {
     <label>Gelombang</label><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang</option>"}</select>
     <div id="lbcard" class="lbcard">Memuat leaderboard…</div>
     ${dpk ? `<div class="sec">Bimbingan</div>
-    <div class="grid">${tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya")}${tile("monitor", "📝", "Koreksi & Nilai", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("gelombang", "🗓️", "Gelombang")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("pengumuman", "📢", "Pengumuman")}${tile("gantipw", "🔑", "Ganti Password")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}</div>`
+    <div class="grid">${tile("monitor/saya", "🧑‍🎓", "Koas Bimbingan Saya")}${tile("monitor", "📝", "Koreksi & Nilai", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("gelombang", "🗓️", "Gelombang")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("pengumuman", "📢", "Pengumuman")}${tile("gantipw", "🔑", "Ganti Password")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}</div>`
     : `<div class="sec">Administrasi stase</div>
-    <div class="grid">${tile("gelombang", "🗓️", "Gelombang")}${tile("pembagian", "🗂️", "Pembagian & Jadwal")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("monitor", "📋", "Status Upload", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pengumuman", "📢", "Pengumuman")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}${tile("gantipw", "🔑", "Ganti Password")}</div>`}
+    <div class="grid">${tile("gelombang", "🗓️", "Gelombang")}${tile("pembagian", "🗂️", "Pembagian Tugas")}${tile("kelolamateri", "📚", "Kelola Materi")}${tile("monitor", "📋", "Status Upload", "notifBadge")}${tile("nilai", "📊", "Rekap Nilai")}${tile("notif", "🔔", "Notifikasi", "notifBadge2")}${tile("pengumuman", "📢", "Pengumuman")}${tile("leaderboard", "🏆", "Leaderboard Kuis")}${tile("gantipw", "🔑", "Ganti Password")}</div>`}
     <div class="sec">Referensi</div><div class="grid">${ref.map(r => tile(...r)).join("")}</div>`, false);
     refreshNotif();
     if (S.gid) lbCard(S.gid);
@@ -518,7 +519,7 @@ ROUTES.ringkasan = async () => {
   const tugasSaya = d.pembagian.filter(x => sameNim(x.nim, S.nim));
   $("#rk").innerHTML = `<p class="small muted">${esc(S.gelombang.nama)} · minggu ${mingguKe(S.gelombang)} dari 5</p>` + htmlRingkasan(S, d.tugas, d.kuis, lb.total,
     `<div class="card"><b>Flashcard dosis</b><div class="prog"><div style="width:${hafal / DOSIS.length * 100}%"></div></div><p class="small" style="margin:6px 0 0">${hafal}/${DOSIS.length} kartu sudah hafal</p></div>
-    <div class="card"><b>Pembagian untuk saya</b>${tugasSaya.length ? tugasSaya.map(x => `<div class="mrow"><span>${esc(x.jenis)}: ${esc(x.topik)}</span><span class="small muted">${x.jadwal ? tgl(x.jadwal) : ""}</span></div>`).join("") : `<p class="small muted">Belum ada.</p>`}</div>`);
+    <div class="card"><b>Pembagian untuk saya</b>${tugasSaya.length ? tugasSaya.map(x => `<div class="mrow"><span>${esc(x.jenis)}: ${esc(x.topik)}</span><span class="small muted">${esc(x.pembimbing || "")}</span></div>`).join("") : `<p class="small muted">Belum ada.</p>`}</div>`);
 };
 function ringkasanKoas(nim) {
   const d = CACHE.dash, k = d.koas.find(x => sameNim(x.nim, nim));
@@ -651,38 +652,54 @@ async function upload(jenis, input) {
 // ---------------- PEMBAGIAN ----------------
 let BAGI = [];
 ROUTES.pembagian = async () => {
-  shell("Pembagian & Jadwal", `<div id="pb">Memuat…</div>`);
-  const d = isStaff() ? await run(() => api("dashboardStaff", { gelombangId: S.gid })) : await run(() => api("dashboardKoas"));
-  BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, jadwal: x.jadwal }));
+  shell("Pembagian Tugas", `<div id="pb">Memuat…</div>`);
+  const gid = isStaff() ? S.gid : S.gelombangId;
+  const d = isStaff() ? await run(() => api("dashboardStaff", { gelombangId: gid })) : await run(() => api("dashboardKoas"));
+  BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing }));
   CACHE.koas = d.koas || [];
+  if (!CACHE.koas.length) { try { CACHE.koas = await api("listKoasPublik", { gelombangId: gid }); } catch { CACHE.koas = []; } }
   drawBagi();
 };
 function drawBagi() {
   const koasNama = nim => (CACHE.koas.find(k => sameNim(k.nim, nim)) || {}).nama || nim;
   const groups = JENIS_BAGI.map(j => {
     const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j);
-    return `<div class="sec">${j}</div>${items.length ? items.map(({ x, i }) => `<div class="row bagi ${!isStaff() && sameNim(x.nim, S.nim) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
-    <span class="small">${x.nim ? "👤 " + esc(isStaff() ? koasNama(x.nim) : (sameNim(x.nim, S.nim) ? "Kamu" : x.nim)) + " · " : ""}👨‍⚕️ ${esc(x.pembimbing || "-")}${x.jadwal ? " · 📅 " + tgl(x.jadwal) : ""}</span></div>
-    <button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`).join("") : `<p class="small muted">Belum diisi.</p>`}`;
+    const isi = items.map(({ x, i }) => j === "Materi"
+      ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">DPK pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`
+      : `<div class="row bagi ${!isStaff() && sameNim(x.nim, S.nim) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
+        <span class="small">👤 ${esc(x.nim ? (!isStaff() && sameNim(x.nim, S.nim) ? "Kamu" : koasNama(x.nim)) : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
+        <button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`).join("");
+    return `<div class="sec">${j}</div>${isi || `<p class="small muted">Belum diisi.</p>`}`;
   }).join("");
-  const koasOpts = isStaff() ? CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)} (${esc(k.nim)})</option>`).join("") : `<option value="${esc(S.nim)}">Saya (${esc(S.nama)})</option><option value="lain">Koas lain — ketik NIM…</option>`;
-  const form = `<div class="card"><b>Tambah pembagian tugas</b>${!isStaff() ? `<p class="small muted">Isi daftar tugas bulanan dari DPK (siapa membawakan case, jurnal, dll).</p>` : ""}
-    <label>Jenis</label><select id="bj">${JENIS_BAGI.map(j => `<option>${j}</option>`).join("")}</select>
-    <label>Topik / judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
-    <label>Koas (opsional untuk Materi)</label><select id="bn" onchange="$('#bnl').style.display=this.value==='lain'?'block':'none'"><option value="">—</option>${koasOpts}</select>
-    <input id="bnl" placeholder="NIM / nama koas" style="display:none;margin-top:6px">
-    <label>Pembimbing</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
-    <label>Jadwal</label><input id="bd" type="date">
+  const koasOpts = CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</option>`).join("");
+  const form = `<div class="card"><b>Tambah pembagian</b><p class="small muted">Pembagian dari DPK untuk gelombang ini. Koas juga bisa membantu mengisi.</p>
+    <label>Jenis</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => `<option>${j}</option>`).join("")}</select>
+    <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
+    <label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
+    <label id="bpl">DPK</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = form + groups;
+  modeBagi();
+}
+function modeBagi() {
+  const materi = $("#bj").value === "Materi";
+  $("#bjudul").style.display = materi ? "none" : "block";
+  $("#bpl").textContent = materi ? "DPK pengisi materi" : "DPK pembimbing";
 }
 function addBagi() {
-  const topik = $("#bt").value.trim(); if (!topik) return toast("Topik wajib diisi", true);
-  const nim = $("#bn").value === "lain" ? $("#bnl").value.trim() : $("#bn").value;
-  BAGI.push({ jenis: $("#bj").value, topik, nim, pembimbing: $("#bp").value, jadwal: $("#bd").value });
-  drawBagi(); toast("Ditambahkan — jangan lupa Simpan");
+  const jenis = $("#bj").value, pembimbing = $("#bp").value;
+  if (jenis === "Materi") {
+    if (BAGI.some(x => x.jenis === "Materi" && x.pembimbing === pembimbing)) return toast("DPK ini sudah ada di daftar Materi", true);
+    BAGI.push({ jenis, topik: "", nim: "", pembimbing });
+  } else {
+    const topik = $("#bt").value.trim(), nim = $("#bn").value;
+    if (!topik) return toast("Judul wajib diisi", true);
+    if (!nim) return toast("Pilih koas yang membawakan", true);
+    BAGI.push({ jenis, topik, nim, pembimbing });
+  }
+  drawBagi(); toast("Ditambahkan — tekan Simpan semua");
 }
-async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); toast("Pembagian disimpan"); }
+async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); toast("Pembagian disimpan ✓"); }
 
 // ---------------- MONITORING (STAF) ----------------
 ROUTES.monitor = async (f = "") => {
