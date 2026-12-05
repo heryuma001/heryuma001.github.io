@@ -97,6 +97,17 @@ const SURVEY = [
 <p><b>Pemeriksaan head-to-toe:</b> kepala & maksilofasial → servikal & leher → toraks → abdomen → perineum/rektum/vagina → muskuloskeletal → neurologis lengkap.</p>
 <p><b>Adjunct:</b> CT scan, foto tambahan, prosedur diagnostik khusus.</p>
 <p>Bila kondisi memburuk → <b>kembali ke primary survey</b>.</p>`},
+  { judul: "Pemeriksaan 6B (B1–B6)", isi: `
+<p>Pemeriksaan per sistem setelah primary survey stabil, bagian dari secondary survey. Tujuannya menilai seluruh sistem dengan runtut.</p>
+<table>
+<tr><th>B1</th><td><b>Breath</b> (pernapasan)<br>Airway paten? RR, pola dan irama napas, retraksi, napas cuping hidung, gerak dada simetris, jejas/flail chest, deviasi trakea, emfisema subkutis, suara napas (vesikuler, ronki, wheezing, menurun), SpO₂, AGD, foto toraks</td></tr>
+<tr><th>B2</th><td><b>Blood</b> (sirkulasi)<br>TD, nadi (frekuensi, kekuatan, irama), CRT, akral (hangat/dingin, basah), konjungtiva anemis, JVP, bunyi jantung (muffled? murmur?), sumber perdarahan, tanda syok, EKG, Hb/Ht, golongan darah & cross-match</td></tr>
+<tr><th>B3</th><td><b>Brain</b> (neurologis)<br>GCS, pupil (ukuran, isokor/anisokor, refleks cahaya), lateralisasi/hemiparesis, kejang, tanda peningkatan TIK (nyeri kepala, muntah proyektil, Cushing: hipertensi + bradikardia + napas irregular), tanda fraktur basis kranii (raccoon eyes, Battle's sign, otorea/rinorea), gula darah</td></tr>
+<tr><th>B4</th><td><b>Bladder</b> (perkemihan)<br>Produksi urin (target dewasa ≥0,5 mL/kg/jam, anak ≥1 mL/kg/jam), warna & hematuria, distensi kandung kemih, kateter urin. <b>Jangan pasang kateter</b> bila ada darah di OUE, hematom perineum/skrotum, atau prostat melayang (curiga ruptur uretra)</td></tr>
+<tr><th>B5</th><td><b>Bowel</b> (pencernaan)<br>Inspeksi abdomen (distensi, jejas, seat-belt sign), bising usus, nyeri tekan, defans muskular, pekak sisi/beralih, eFAST, NGT (residu/darah; kontraindikasi bila curiga fraktur basis kranii, pakai OGT), makan/minum terakhir (risiko aspirasi)</td></tr>
+<tr><th>B6</th><td><b>Bone</b> (muskuloskeletal & integumen)<br>Deformitas, krepitasi, nyeri tekan tulang panjang, stabilitas pelvis (cukup sekali, jangan diulang), tulang belakang (log roll), pulsasi & sensorik-motorik distal, sindrom kompartemen (5P), luka, luka bakar (luas %TBSA), suhu & cegah hipotermia</td></tr>
+</table>
+<p class="muted">Dokumentasikan per B dan ulangi bila kondisi berubah. Bila memburuk → kembali ke primary survey.</p>`},
   { judul: "Glasgow Coma Scale", isi: `
 <table>
 <tr><th colspan="2">Eye (E)</th></tr>
