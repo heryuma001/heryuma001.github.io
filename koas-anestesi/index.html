@@ -33,7 +33,7 @@ main{max-width:720px;margin:auto;padding:14px 14px calc(40px + env(safe-area-ins
 label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0 4px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:#fff;color:var(--tx)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--p2);border-color:transparent}
-.btn{display:block;width:100%;text-align:center;background:var(--p);color:#fff;border:0;border-radius:11px;padding:12px;font:inherit;font-weight:700;margin-top:12px;cursor:pointer}
+.btn{display:block;width:100%;text-align:center;text-decoration:none;background:var(--p);color:#fff;border:0;border-radius:11px;padding:12px;font:inherit;font-weight:700;margin-top:12px;cursor:pointer}
 .btn.ghost{background:var(--pl);color:var(--p)}.btn.sm{width:auto;padding:7px 12px;margin:0;font-size:13px}
 .welcome{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#0d1640,#1b2f7a 55%,#2a56c6);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
 .welcome.adm{background:linear-gradient(135deg,#3b4a6b,#56688f)}
@@ -109,6 +109,15 @@ ol.flow>li::before{content:counter(f);position:absolute;left:-14px;top:6px;width
 .opt{display:block;width:100%;text-align:left;border:1px solid var(--bd);background:#fff;border-radius:11px;padding:12px;margin-bottom:8px;font:inherit;color:var(--tx)}
 .opt b{display:inline-block;width:22px;color:var(--p)}.opt.ok{background:#dcf3e5;border-color:var(--grn)}.opt.no{background:#fde4e1;border-color:var(--red)}
 .kexp{border-radius:10px;padding:10px;font-size:14px}.kexp.ok{background:#eefaf2}.kexp.no{background:#fff3f1}
+#iosg{position:fixed;inset:0;background:rgba(13,22,64,.72);z-index:40;display:flex;align-items:center;justify-content:center;padding:18px}
+.iosbox{background:#fff;border-radius:20px;padding:20px 18px;max-width:420px;width:100%;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.iosbox h3{margin:10px 0 6px;color:var(--p)}.iosbox p{margin:6px 0}
+.iosic{width:84px;height:84px;margin:0 auto;border-radius:20px;background:url(logo.jpg) center/cover}
+.iosurl{background:var(--pl);border-radius:10px;padding:10px;font-weight:700;color:var(--p);word-break:break-all;margin-top:6px}
+.iossteps{text-align:left;padding-left:22px;margin:10px 0}.iossteps li{margin:10px 0;font-size:15.5px}
+.shr{display:inline-block;background:var(--pl);border-radius:8px;padding:1px 6px}
+.iosarrow{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:42px;color:#fff;animation:bob 1s ease-in-out infinite;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+@keyframes bob{50%{transform:translate(-50%,10px)}}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -118,7 +127,7 @@ ol.flow>li::before{content:counter(f);position:absolute;left:-14px;top:6px;width
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.5.0"></script>
-<script src="app.js?v=1.5.0"></script>
+<script src="content.js?v=1.5.1"></script>
+<script src="app.js?v=1.5.1"></script>
 </body>
 </html>

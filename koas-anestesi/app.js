@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.5.1";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -745,6 +745,38 @@ async function perbarui() {
 cekUpdate(); setInterval(cekUpdate, 30 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cekUpdate(); });
 
+// ---------------- PANDUAN PASANG DI IPHONE ----------------
+function cekIphone() {
+  const ua = navigator.userAgent || "";
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  if (!ios || standalone || NATIVE) return;
+  const url = location.origin + location.pathname;
+  const safari = /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|WhatsApp|Telegram/i.test(ua);
+  const el = document.createElement("div"); el.id = "iosg";
+  if (!safari) {
+    el.innerHTML = `<div class="iosbox"><div class="iosic"></div><h3>Buka di Safari</h3>
+      <p>Supaya aplikasi bisa dipasang di iPhone, buka link ini di <b>Safari</b>.</p>
+      <a class="btn" href="x-safari-${url}">🧭 Buka di Safari</a>
+      <p class="small muted">Tidak terbuka? Tekan <b>⋯</b> / ikon kompas di pojok layar, lalu pilih <b>"Buka di Safari"</b>. Atau salin link lalu tempel di Safari:</p>
+      <div class="iosurl">${esc(url.replace(/^https?:\/\//, ""))}</div>
+      <button class="btn ghost" onclick="salinLink('${esc(url)}')">📋 Salin link</button></div>`;
+  } else {
+    if (sessionStorage.getItem("iosg_tutup")) return;
+    el.innerHTML = `<div class="iosbox"><div class="iosic"></div><h3>Pasang di iPhone</h3>
+      <ol class="iossteps"><li>Tekan tombol <b>Bagikan</b> <span class="shr">⬆️</span> di bawah layar</li>
+      <li>Gulir ke bawah, pilih <b>"Tambah ke Layar Utama"</b> <span class="shr">➕</span></li>
+      <li>Tekan <b>Tambah</b>, lalu buka aplikasi dari <b>ikon Koas Anestesi</b> di layar utama</li></ol>
+      <button class="btn ghost" onclick="sessionStorage.setItem('iosg_tutup','1');document.getElementById('iosg').remove()">Nanti saja</button></div>
+      <div class="iosarrow">⬇</div>`;
+  }
+  document.body.appendChild(el);
+}
+function salinLink(u) {
+  try { navigator.clipboard.writeText(u).then(() => toast("Link disalin — tempel di Safari")); }
+  catch { prompt("Salin link ini:", u); }
+}
+
 // ---------------- START ----------------
 function syncNative() {
   if (!NATIVE || !S) return;
@@ -753,6 +785,7 @@ function syncNative() {
 }
 syncNative();
 setTimeout(cekApk, 3000);
+cekIphone();
 document.addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 render();
