@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.4.3";
 
 const JENIS = [
   { id: "JR", nama: "Journal Reading", koreksi: true },
@@ -683,9 +683,13 @@ async function cekUpdate() {
 }
 async function perbarui() {
   loading(true);
+  // ambil ulang semua file langsung dari server (lewati cache HP & cache GitHub)
+  const files = ["index.html", "app.js", "content.js", "sw.js", "manifest.json", "logo.jpg"];
+  try { await Promise.all(files.map(f => fetch(f + "?v=" + Date.now(), { cache: "reload" }).catch(() => {}))); } catch {}
+  try { await Promise.all(files.map(f => fetch(f, { cache: "reload" }).catch(() => {}))); } catch {}
   try { if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); } catch {}
-  try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch {}
-  location.reload();
+  try { const regs = await navigator.serviceWorker?.getRegistrations(); if (regs) for (const r of regs) await r.unregister(); } catch {}
+  location.replace(location.pathname + "?u=" + Date.now() + location.hash);
 }
 cekUpdate(); setInterval(cekUpdate, 30 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cekUpdate(); });
