@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.12.0";
+const APP_VERSION = "1.12.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -321,7 +321,7 @@ async function logout() { if (await ask("Keluar dari aplikasi?")) { S = null; st
 // ---------------- LOGIN ----------------
 ROUTES.login = async (tab) => {
   if (!["koas", "dpk", "admin"].includes(tab)) tab = "koas";
-  shell("Masuk", `<div class="hero"><div class="hero-art">${ILLU.lampu}${ILLU.monitor}</div><div class="hero-logo" role="img" aria-label="Logo Koas Anestesi"></div><h1>Koas Anestesi</h1><p>RSUD H. Moh. Ruslan · SMF Anestesiologi</p>${!API_URL ? `<div class="demo">MODE DEMO — data tersimpan di HP ini saja</div>` : ""}</div>
+  shell("Masuk", `<div class="hero"><img class="banner" src="banner.webp" alt="Tim koas anestesi di ruang operasi"><div class="hero-logo" role="img" aria-label="Logo Koas Anestesi"></div><h1>Koas Anestesi</h1><p>RSUD H. Moh. Ruslan · SMF Anestesiologi</p>${!API_URL ? `<div class="demo">MODE DEMO — data tersimpan di HP ini saja</div>` : ""}</div>
   <div class="tabs">${[["koas", "Koas"], ["dpk", "DPK"], ["admin", "Admin"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="goReplace('login/${k}')">${l}</button>`).join("")}</div>
   <div class="card" id="lf">Memuat…</div>`, false);
   if (tab === "koas") {
@@ -464,9 +464,9 @@ function nextCard(dk, lb) {
   L.sort((a, b) => (a[4] ?? -1) - (b[4] ?? -1));
   if (lb && !lb.sudah) L.push(["🏆", "Kerjakan kuis hari ini", "10 soal · 20 detik per soal", "kuis"]);
   if (!L.length) {
-    el.innerHTML = sy.siap ? `<div class="next ok"><span class="ic">🎓</span><div><b>Semua syarat ujian selesai!</b><span>Hubungi DPK ${S.dpk ? esc(S.dpk.replace(/,.*$/, "")) : ""} untuk ujian lisan.</span></div></div>`
+    el.innerHTML = sy.siap ? `<div class="next ok siapu"><img src="siap.webp" alt=""><div><small>Selamat!</small><b>Semua syarat ujian selesai 🎓</b><span>Hubungi DPK ${S.dpk ? esc(S.dpk.replace(/,.*$/, "")) : ""} untuk ujian lisan.</span></div></div>`
       : `<div class="next ok"><span class="ic">⏳</span><div><b>Menunggu pembimbing</b><span>${esc(sy.list.filter(x => !x.ok).map(x => x.k.nama + ": " + x.ket).join(" · ") || "Semua beres untuk hari ini 👍")}</span></div></div>`;
-    if (sy.siap && !store.get("konf_siap_" + S.nim)) { store.set("konf_siap_" + S.nim, 1); setTimeout(konfeti, 400); }
+    if (sy.siap && !store.get("konf_siap_" + S.nim)) { store.set("konf_siap_" + S.nim, 1); setTimeout(() => { konfeti(); modal(`<div class="center"><img src="siap.webp" alt="" style="width:200px;max-width:70%"><h3>Selamat, ${esc(S.nama.split(" ")[0])}! 🎉</h3><p>Semua syarat ujian lisan sudah lengkap. Silakan hubungi DPK ${S.dpk ? "<b>" + esc(S.dpk.replace(/,.*$/, "")) + "</b> " : ""}untuk menjadwalkan ujian.</p><button class="btn" onclick="closeModal()">Siap! 💪</button></div>`); }, 400); }
     return;
   }
   const [ic, t, s, r] = L[0];
@@ -719,7 +719,7 @@ async function lbCard(gid, lb) {
   const me = S.role === "koas" ? lb.harian.findIndex(x => sameNim(x.nim, S.nim)) : -1;
   el.innerHTML = `<div class="lbh"><b>🏆 Juara Kuis Hari Ini</b><button class="lnk" onclick="go('leaderboard')">Lihat semua ›</button></div>
   ${lb.harian.length ? lb.harian.slice(0, 3).map((x, i) => `<div class="lbr ${sameNim(x.nim, S.nim) ? "me" : ""}"><span class="md">${medal(i)}</span>${avatar(x.nama, 28)}<span class="nm">${esc(x.nama)}</span><span class="sk">${x.skor}</span></div>`).join("") : `<p class="small muted" style="margin:6px 0">Belum ada yang mengerjakan kuis hari ini.</p>`}
-  ${S.role === "koas" ? (lb.sudah ? `<div class="small" style="margin-top:6px">Peringkatmu hari ini: <b>${medal(me)}</b> dari ${lb.harian.length}</div>` : `<button class="btn" onclick="go('kuis')">Kerjakan kuis hari ini (10 soal)</button>`) : ""}
+  ${S.role === "koas" ? (lb.sudah ? `<div class="small" style="margin-top:6px">Peringkatmu hari ini: <b>${medal(me)}</b> dari ${lb.harian.length}</div>` : `<button class="kzcta" onclick="go('kuis')"><img src="kuis.webp" alt=""><div><b>Kerjakan kuis hari ini</b><span>10 soal · 20 detik per soal</span></div><span class="go">›</span></button>`) : ""}
   ${lb.total[0] ? `<div class="small muted" style="margin-top:6px">Juara umum stase: <b>${esc(lb.total[0].nama)}</b> (${lb.total[0].skor} poin)</div>` : ""}`;
   return lb;
 }
@@ -742,7 +742,7 @@ ROUTES.kuis = async () => {
   if (S.role !== "koas") return go("leaderboard");
   shell("Kuis Harian", `<div id="kz">Memuat…</div>`);
   const lb = await run(() => api("leaderboard"));
-  if (lb.sudah) { store.set(kzKey(), null); const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim)); $("#kz").innerHTML = `<div class="card center"><div style="font-size:48px">✅</div><h3>Kuis hari ini sudah dikerjakan</h3><p>Skor: <b>${lb.harian[r].skor}</b> · Peringkat <b>${medal(r)}</b></p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><p class="small muted">Kuis baru terbuka besok pukul 00.00.</p></div>`; return; }
+  if (lb.sudah) { store.set(kzKey(), null); const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim)); $("#kz").innerHTML = `<div class="card center"><img class="kzimg" src="kuis.webp" alt="" style="width:140px"><h3>Kuis hari ini sudah dikerjakan ✅</h3><p>Skor: <b>${lb.harian[r].skor}</b> · Peringkat <b>${medal(r)}</b></p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><p class="small muted">Kuis baru terbuka besok pukul 00.00.</p></div>`; return; }
   const simpan = store.get(kzKey(), null);
   KZ = { soal: soalAcak(), i: 0, benar: 0, mulai: Date.now(), jawab: [], keluar: [], timer: null };
   if (simpan) {                               // kuis sempat ditinggal/ditutup → lanjut, soal yang sedang dibuka gugur
@@ -751,7 +751,7 @@ ROUTES.kuis = async () => {
     toast("Kuis dilanjutkan — soal yang ditinggal dianggap salah", true);
     return KZ.i >= 10 ? selesaiKuis() : soalKuis();
   }
-  $("#kz").innerHTML = `<div class="card center"><div style="font-size:44px">🏆</div><h3>Kuis Harian · ${tgl(new Date())}</h3>
+  $("#kz").innerHTML = `<div class="card center"><img class="kzimg" src="kuis.webp" alt=""><h3>Kuis Harian · ${tgl(new Date())}</h3>
   <p class="muted">10 soal pilihan ganda, skor 10 per jawaban benar. Hanya bisa dikerjakan <b>sekali</b> per hari.</p>
   <div class="card" style="text-align:left;margin:10px 0"><b>Aturan</b><ul class="small" style="margin:6px 0 0;padding-left:18px">
   <li>⏱️ Tiap soal <b>${KZ_DETIK} detik</b> — waktu habis = salah</li>
@@ -1008,7 +1008,7 @@ ROUTES.tugas = async () => {
     CACHE.dk = d;
     const pres = d.server ? d.presentasi : undefined;
     const sy = syaratUjian(d.tugas, d.pembagian, S.nim, pres);
-    el.innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}"><div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
+    el.innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}">${sy.siap ? `<img class="syimg" src="siap.webp" alt="">` : ""}<div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
     <div class="prog"><div style="width:${sy.total ? sy.done / sy.total * 100 : 0}%"></div></div>
     ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}</span></div>`).join("")}
     <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Semua syarat selesai — silakan hubungi DPK ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian lisan.` : `Syarat tiap tugas: makalah <b>ACC</b>, slide terupload${pres ? ", dan <b>sudah presentasi</b>" : ""}.`}</p></div>` + KATEGORI.map(kat => {
