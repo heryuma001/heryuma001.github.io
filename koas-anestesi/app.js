@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.17.0";
+const APP_VERSION = "1.17.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -488,6 +488,7 @@ function hariIniCard(lb, dk) {
   <div class="rings">${ring(kuis, "🏆", "Kuis", kuis ? "Selesai" : "Belum", "kuis", "#f59e0b")}${ring(fDone ? 1 : 0, "🃏", "Flashcard", fDone ? "Selesai" : Math.min(20, due) + " kartu", "flash", "#22d3ee")}${ring(up / JENIS.length, "📤", "Tugas", up + "/" + JENIS.length + " file", "tugas", "#22c55e")}</div>`;
 }
 ROUTES.home = async () => {
+  cekYangBaru();
   if (S.role === "koas") {
     const g = S.gelombang;
     shell("Beranda", `<div class="welcome"><div><div class="hi">Halo, ${esc(S.nama.split(" ")[0])} 👋</div><div class="sub">${esc(g.nama)}</div>
@@ -1118,6 +1119,45 @@ ROUTES.hof = async () => {
   ${g.raja ? `<div class="hrow2"><span class="hic">⚔️</span><div><small>Raja battle</small><b>${esc(g.raja.nama)}</b></div><span class="small muted">${g.raja.n} kemenangan</span></div>` : ""}
   ${g.sempurna ? `<p class="small muted" style="margin:6px 0 0">💯 ${g.sempurna}× skor sempurna di gelombang ini</p>` : ""}</div>`).join("") || kosong("Belum ada juara", "Juara pertama akan tercatat di sini.");
 };
+
+// ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
+// Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
+const CATATAN_RILIS = [
+  ["1.17.1", "6 Des 2026", [
+    ["semua", "🔄", "Pembaruan otomatis", "Aplikasi kini memperbarui dirinya sendiri saat dibuka. Di Android (APK 1.5+), pembaruan cukup tekan Perbarui → Instal."],
+    ["semua", "✨", "Layar \"Yang baru\"", "Setiap selesai pembaruan, muncul ringkasan fitur baru seperti ini."]]],
+  ["1.16.0", "6 Des 2026", [
+    ["koas", "👑", "Notifikasi sorotan", "Kabar juara mingguan, teman yang mencapai level Epik/Mitos, dan skor sempurna 100."],
+    ["staf", "🔔", "Notifikasi lebih tepat sasaran", "Upload & pengajuan presentasi hanya ke dokter pembimbingnya, plus koas siap ujian, makalah tertunda >3 hari, dan ringkasan Senin."]]],
+  ["1.15.0", "6 Des 2026", [
+    ["koas", "🎯", "Misi mingguan", "3 misi baru tiap Senin dengan bonus XP."],
+    ["semua", "👤", "Profil teman", "Ketuk nama di peringkat untuk melihat level, statistik, dan rekor battle."],
+    ["semua", "🏛️", "Hall of Fame", "Para juara tiap gelombang tercatat permanen."]]],
+  ["1.14.0", "6 Des 2026", [
+    ["semua", "🏅", "Emblem level", "7 tingkatan dari 🐣 Koas Baru sampai 🐉 Legenda Anestesi, lengkap dengan bar XP."]]],
+  ["1.13.0", "6 Des 2026", [
+    ["koas", "⚔️", "Battle kuis", "Tantang teman adu 5 soal."],
+    ["semua", "📅", "Juara mingguan & 👏 tepuk tangan", "Leaderboard reset tiap Senin; beri apresiasi untuk juara harian."],
+    ["koas", "🎞️", "Stase Wrapped & fun fact", "Rangkuman stase di minggu ke-5 dan fakta seru anestesi tiap hari."]]],
+];
+function cekYangBaru() {
+  if (!S || S.mustChange) return;
+  const key = "versiDilihat_" + (S.nim || S.role), lama = store.get(key, null) || "1.12.9";
+  if (!newer(APP_VERSION, lama)) return;
+  const peran = S.role === "koas" ? "koas" : "staf";
+  const rilis = CATATAN_RILIS.filter(([v]) => newer(v, lama) && !newer(v, APP_VERSION))
+    .map(([v, tgl, it]) => [v, tgl, it.filter(x => x[0] === "semua" || x[0] === peran)]).filter(r => r[2].length).slice(0, 3);
+  if (!rilis.length) return;
+  let coba = 0;
+  const tampil = () => {
+    if ($("#modal.open")) { if (++coba < 8) setTimeout(tampil, 2500); return; }
+    store.set(key, APP_VERSION);
+    modal(`<div class="center"><div style="font-size:40px">✨</div><h3 style="margin:4px 0 2px">Yang baru di aplikasi</h3><p class="small muted" style="margin:0 0 8px">Versi ${APP_VERSION}</p></div>
+    ${rilis.map(([v, tgl, it]) => `<div class="ybv"><small>v${v} · ${tgl}</small>${it.map(([, ic, t, s]) => `<div class="ybi"><span>${ic}</span><div><b>${esc(t)}</b><p>${esc(s)}</p></div></div>`).join("")}</div>`).join("")}
+    <button class="btn" onclick="closeModal()">Mantap, lanjut 👍</button>`);
+  };
+  setTimeout(tampil, 1200);
+}
 
 // ---------------- KABAR TERBARU (revisi, ACC, presentasi, pengumuman) ----------------
 function kabarSnapshot(dk) {
