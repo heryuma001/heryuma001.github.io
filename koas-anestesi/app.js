@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.19.0";
+const APP_VERSION = "1.19.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -806,7 +806,7 @@ async function lbCard(gid, lb) {
 ROUTES.leaderboard = async (tab) => {
   if (!["harian", "mingguan", "total", "level"].includes(tab)) tab = "harian";
   CACHE.lbTab = tab;
-  shell("Leaderboard Kuis", `<button class="hofbtn" onclick="go('hof')">🏛️ Hall of Fame — juara tiap gelombang ›</button><div class="tabs">${[["harian", "Hari ini"], ["mingguan", "Minggu"], ["total", "Total"], ["level", "Level 🏅"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="goReplace('leaderboard/${k}')">${l}</button>`).join("")}</div><div id="lbl">${SK(3)}</div>`);
+  shell("Leaderboard Kuis", `<button class="hofbtn" onclick="go('hof')"><img src="hof.webp" alt="">Hall of Fame — juara tiap gelombang ›</button><div class="tabs">${[["harian", "Hari ini"], ["mingguan", "Minggu"], ["total", "Total"], ["level", "Level 🏅"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="goReplace('leaderboard/${k}')">${l}</button>`).join("")}</div><div id="lbl">${SK(3)}</div>`);
   await live("leaderboard", { gelombangId: isStaff() ? S.gid : S.gelombangId }, lb => drawLb(lb, tab));
 };
 function xpMap(lb) { const m = {}; (lb.level || []).forEach(x => m[normNim(x.nim)] = x.xp); return m; }
@@ -1147,7 +1147,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
-  ["1.19.0", "6 Des 2026", [
+  ["1.19.1", "6 Des 2026", [
     ["semua", "🏛️", "Hall of Fame baru", "Ruang legenda bernuansa emas dengan logo Legends of Anesthesia. Siapa juara gelombang ini?"]]],
   ["1.18.0", "6 Des 2026", [
     ["koas", "🧑‍⚕️", "Avatar karakter", "Pilih 1 dari 12 avatar di Akun → Avatar Saya. Tampil di peringkat, battle & profil."],
