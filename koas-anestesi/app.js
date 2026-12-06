@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.17.1";
+const APP_VERSION = "1.17.2";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1527,9 +1527,10 @@ function drawMonitor(d, f) {
   el.innerHTML = `<div class="stat"><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>
   ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
   ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
-    const pr = pres ? presOf(pres, k.nim, kat.id) : null, bolehTandai = isDpk() && (pb.includes(saya) || !pb.length || f === "semua");
+    const pr = pres ? presOf(pres, k.nim, kat.id) : null, siapMaju = !!pr || siapPresentasi(d.tugas, k.nim, kat.id);
+    const bolehTandai = isDpk() && siapMaju && (pb.includes(saya) || !pb.length || f === "semua");
     const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
-      : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">Belum</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
+      : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">${siapMaju ? "Belum" : "Menunggu file"}</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
     return `<div class="kt" style="--kc:${kat.warna}"><div class="small"><b>${kat.ic} ${kat.nama}</b>${bg.length ? " · " + esc(bg.map(b => b.topik).join(" · ")) : ""}${pb.length ? ` · 👨‍⚕️ ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}` : ""}</div>` +
     JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join("") + presRow + `</div>`; }).join("")}</div>`; }).join("")}`;
 }
