@@ -261,6 +261,12 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 .bstart .vsrow{margin-top:-40px;position:relative}.bstart .vsrow .av{border:3px solid var(--card)}.bstart .vs{text-shadow:0 0 10px rgba(249,115,22,.6)}
 .resimg{width:190px;max-width:65%;display:block;margin:0 auto -6px}
 .next .bthumb{width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.emb{vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.lvl{cursor:pointer}.lvl .emb{flex:none;animation:melayang 3s ease-in-out infinite}@keyframes melayang{50%{transform:translateY(-4px)}}
+.xpbar{position:relative;height:18px;border-radius:9px;background:var(--bd);overflow:hidden;margin:5px 0 3px}.xpbar div{height:100%;border-radius:9px;background:linear-gradient(90deg,#f59e0b,#f97316,#ef4444);box-shadow:0 0 10px rgba(249,115,22,.5)}
+.xpbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.lvup{animation:lvup .9s cubic-bezier(.2,1.6,.4,1) both;display:inline-block}@keyframes lvup{from{transform:scale(.2) rotate(-20deg);opacity:0}}
+.lvrow{padding:6px 10px}.lvt .nx{font-weight:700;color:var(--tx)}.lbrow .sk small{font-size:11px;font-weight:400}
 </style>
 </head>
 <body>
@@ -269,7 +275,7 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.13.1"></script>
-<script src="app.js?v=1.13.1"></script>
+<script src="content.js?v=1.14.0"></script>
+<script src="app.js?v=1.14.0"></script>
 </body>
 </html>
