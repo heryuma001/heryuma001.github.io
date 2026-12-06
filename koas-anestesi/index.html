@@ -227,6 +227,34 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 .kzimg{width:170px;max-width:60%;display:block;margin:0 auto -4px}
 .kzcta{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;border:0;border-radius:14px;padding:6px 12px 6px 6px;font:inherit;text-align:left;color:#fff;background:linear-gradient(135deg,#1b2f7a,#2a56c6);box-shadow:0 6px 16px rgba(27,47,122,.25)}
 .kzcta img{width:58px;height:58px;object-fit:cover;object-position:top;border-radius:12px;background:#e7eefc}.kzcta div{flex:1}.kzcta b,.kzcta span{display:block}.kzcta span{font-size:13px;opacity:.85}.kzcta .go{font-size:24px}
+
+/* ===== v1.13 gamifikasi ===== */
+.tpk{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:3px 9px;font:inherit;font-size:13px;margin:0 6px;flex:none}
+.tpk.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}.tpk.me{border:0;background:transparent;color:var(--amb);font-weight:700}
+.tpk.pop{animation:pop .4s}@keyframes pop{50%{transform:scale(1.35)}}
+[data-theme=dark] .tpk.on{background:#3a2e10;color:#fde68a}
+.juara{margin-top:8px;padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,#fef3c7,#fde68a);color:#78350f;font-size:14px}
+[data-theme=dark] .juara{background:linear-gradient(135deg,#3a2e10,#4a3a12);color:#fde68a}
+.lvl{display:flex;gap:12px;align-items:center;margin:8px 0}.lvi{width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(135deg,#ede9fe,#c7d2fe);flex:none;box-shadow:0 4px 12px rgba(99,102,241,.25)}
+.lvt{flex:1;min-width:0}.lvt small{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.5px}.lvt b{display:block;font-size:17px}.lvt .prog{margin:5px 0 3px}
+[data-theme=dark] .lvi{background:linear-gradient(135deg,#2e2a5a,#283a7a)}
+.ff{border-radius:16px;padding:12px 14px;margin-bottom:12px;background:linear-gradient(135deg,#ecfeff,#e0e7ff);border:1px solid var(--bd)}
+[data-theme=dark] .ff{background:linear-gradient(135deg,#10283a,#1c2350)}
+.ffh{display:flex;justify-content:space-between;align-items:center}.ffb{display:flex;gap:10px;align-items:flex-start;margin-top:6px}.ffb span{font-size:30px;line-height:1}.ffb p{margin:0;font-size:14.5px}
+.bhero{text-align:center}.bhero .vs{font-size:44px}
+.vs{font-weight:900;font-size:26px;color:#f97316;margin:0 10px}.vsrow{display:flex;align-items:center;justify-content:center;margin:6px 0}
+.brow{display:flex;align-items:center;gap:10px;padding:10px 12px}.brow>div{flex:1;min-width:0}.brow b,.brow span.small{display:block}.brow .btn.sm{width:auto;margin:0}
+.brow.in{border-color:#f97316;background:linear-gradient(135deg,rgba(249,115,22,.08),transparent)}
+.bres.menang{border-color:var(--grn)}.bres.kalah{border-color:var(--red)}
+.next.battle{background:linear-gradient(135deg,#ef4444,#f97316)}.next.wrapped{background:linear-gradient(135deg,#7c3aed,#db2777)}
+.lawan{max-height:55vh;overflow:auto}
+.wrap{position:relative;height:min(68vh,560px);border-radius:22px;overflow:hidden;color:#fff;user-select:none;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.ws{position:absolute;inset:0;padding:42px 26px 30px;display:flex;flex-direction:column;justify-content:center;opacity:0;transform:scale(.96);transition:.35s;pointer-events:none}
+.ws.on{opacity:1;transform:none;pointer-events:auto}.ws small{text-transform:uppercase;letter-spacing:1.5px;opacity:.8}.ws h1{font-size:34px;line-height:1.15;margin:10px 0}.ws p{font-size:17px;opacity:.95}.ws .big{font-size:40px;font-weight:800}
+.ws .btn{background:#fff;color:#1b2f7a;margin-top:12px}.wimg{width:150px;align-self:center}
+.s1{background:linear-gradient(160deg,#0d1640,#2a56c6)}.s2{background:linear-gradient(160deg,#b45309,#f59e0b)}.s3{background:linear-gradient(160deg,#065f46,#10b981)}.s4{background:linear-gradient(160deg,#9a3412,#ef4444)}.s5{background:linear-gradient(160deg,#6d28d9,#db2777)}.s6{background:linear-gradient(160deg,#1e3a8a,#7c3aed)}.s7{background:linear-gradient(160deg,#0d1640,#0891b2)}
+.wdots{position:absolute;top:12px;left:14px;right:14px;display:flex;gap:4px}.wdots i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}.wdots i.on{background:#fff}
+.grid.g4 .tile .nb:empty{display:none}
 </style>
 </head>
 <body>
@@ -235,7 +263,7 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.12.1"></script>
-<script src="app.js?v=1.12.1"></script>
+<script src="content.js?v=1.13.0"></script>
+<script src="app.js?v=1.13.0"></script>
 </body>
 </html>
