@@ -1,7 +1,7 @@
 {
-  "versi": "1.16.0",
-  "catatan": "Notifikasi sorotan: juara mingguan, level Epik/Mitos, skor 100, siap ujian, ringkasan Senin",
-  "apk": "1.4",
+  "versi": "1.17.0",
+  "catatan": "Pembaruan otomatis",
+  "apk": "1.5",
   "apkUrl": "https://raw.githubusercontent.com/heryuma001/heryuma001.github.io/main/koas-anestesi/Koas-Anestesi.apk",
-  "apkCatatan": "Notifikasi sorotan (juara, level, skor 100) & pengingat, walau aplikasi tertutup. Pasang di atas versi lama, data tidak hilang."
+  "apkCatatan": "Mulai versi ini, pembaruan cukup tekan \"Perbarui\" di dalam aplikasi. Data tidak hilang."
 }

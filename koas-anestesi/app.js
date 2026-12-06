@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.16.0";
+const APP_VERSION = "1.17.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1178,11 +1178,24 @@ async function cekApk() {
     const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
     if (v.apk && newer(v.apk, NATIVE.appVersion()) && v.apkUrl) {
       const b = $("#upd");
-      b.innerHTML = `<div><b>APK versi ${esc(v.apk)} tersedia</b><span>${esc(v.apkCatatan || "Unduh lalu pasang (data tidak hilang)")}</span></div><button onclick="location.href='${esc(v.apkUrl)}'">Unduh</button>`;
+      const bisa = NATIVE.canSelfUpdate && (() => { try { return NATIVE.canSelfUpdate(); } catch { return false; } })();
+      b.innerHTML = `<div><b>Aplikasi versi ${esc(v.apk)} tersedia</b><span id="apkst">${esc(v.apkCatatan || "Data tidak hilang")}</span><div class="apkbar" id="apkbar"><i></i></div></div><button id="apkbtn" onclick="${bisa ? `updateApk('${esc(v.apkUrl)}')` : `location.href='${esc(v.apkUrl)}'`}">${bisa ? "Perbarui" : "Unduh"}</button>`;
       b.classList.add("show");
     }
   } catch {}
 }
+
+function updateApk(url) {
+  const btn = $("#apkbtn"); if (btn) { btn.disabled = true; btn.textContent = "…"; }
+  $("#apkst").textContent = "Mengunduh pembaruan…"; $("#apkbar").classList.add("on");
+  NATIVE.updateApk(url);
+}
+window.onApkProgress = (p, selesai) => {
+  const bar = $("#apkbar i"); if (bar) bar.style.width = p + "%";
+  const st = $("#apkst"); if (st) st.textContent = selesai ? "Ketuk \"Instal\" / \"Perbarui\" pada layar berikutnya ✓" : `Mengunduh… ${p}%`;
+  if (selesai) { const btn = $("#apkbtn"); if (btn) { btn.disabled = false; btn.textContent = "Ulangi"; } }
+};
+window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gagal: " + m; const btn = $("#apkbtn"); if (btn) { btn.disabled = false; btn.textContent = "Coba lagi"; } };
 
 // ---------------- PENGUMUMAN ----------------
 function pgCard(list) {
@@ -1576,6 +1589,10 @@ async function cekUpdate() {
   try {
     const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
     if (v.versi && newer(v.versi, APP_VERSION)) {
+      // perbarui otomatis bila aman (tidak sedang kuis/battle/mengisi formulir), maks 1x per versi per 10 menit
+      const kunci = "autoUpd_" + v.versi, terakhir = Number(store.get(kunci, 0));
+      const sibuk = (typeof KZ !== "undefined" && KZ) || (typeof BZ !== "undefined" && BZ) || $("#modal.open") || (typeof BAGI_UBAH !== "undefined" && BAGI_UBAH) || document.querySelector("textarea:focus, input:focus");
+      if (!sibuk && Date.now() - terakhir > 10 * 60000) { store.set(kunci, Date.now()); toast("Memperbarui aplikasi ke versi " + v.versi + "…"); setTimeout(perbarui, 900); return; }
       const b = $("#upd");
       b.innerHTML = `<div><b>Versi ${esc(v.versi)} tersedia</b><span>${esc(v.catatan || "Pembaruan aplikasi")}</span></div><button onclick="perbarui()">Perbarui</button>`;
       b.classList.add("show");
