@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.13.0";
+const APP_VERSION = "1.13.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -511,7 +511,7 @@ ROUTES.home = async () => {
       const lvKey = "lv_" + S.nim, lvLama = store.get(lvKey, 0);
       if (!dariCache) { if (lvLama && xp.lv > lvLama) { konfeti(); toast(`⬆️ Naik level! Sekarang ${xp.ic} ${xp.nama}`); } store.set(lvKey, xp.lv); }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
-      const bc = $("#btc"); if (bc) bc.innerHTML = masuk.length ? `<button class="next battle" onclick="mainBattle('${masuk[0].id}')"><span class="ic">⚔️</span><div><small>Tantangan battle!</small><b>${esc(masuk[0].namaP)} menantangmu</b><span>${masuk.length > 1 ? `+${masuk.length - 1} tantangan lain · ` : ""}5 soal · ketuk untuk terima</span></div><span class="go">›</span></button>` : "";
+      const bc = $("#btc"); if (bc) bc.innerHTML = masuk.length ? `<button class="next battle" onclick="mainBattle('${masuk[0].id}')"><img class="bthumb" src="battle.webp" alt=""><div><small>Tantangan battle!</small><b>${esc(masuk[0].namaP)} menantangmu</b><span>${masuk.length > 1 ? `+${masuk.length - 1} tantangan lain · ` : ""}5 soal · ketuk untuk terima</span></div><span class="go">›</span></button>` : "";
       const bb = $("#btBadge"); if (bb) { bb.textContent = masuk.length || ""; bb.style.display = masuk.length ? "" : "none"; }
       const wc = $("#wrc"); if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
       if (!dariCache) { kabarCard(dk); }
@@ -885,7 +885,7 @@ function soalBattle(seed) {
 }
 ROUTES.battle = async () => {
   if (S.role !== "koas") return go("home");
-  shell("⚔️ Battle Kuis", `<div class="card bhero"><div class="vs">⚔️</div><b>Tantang temanmu!</b><p class="small muted">5 soal yang sama untuk berdua · 20 detik per soal. Skor tertinggi menang — kalau seri, yang lebih cepat menang. Tidak masuk leaderboard, hanya untuk seru-seruan & XP.</p>
+  shell("⚔️ Battle Kuis", `<div class="card bhero"><div class="bimg"><img src="battle.webp" alt="Battle kuis"></div><b>Tantang temanmu!</b><p class="small muted">5 soal yang sama untuk berdua · 20 detik per soal. Skor tertinggi menang — kalau seri, yang lebih cepat menang. Tidak masuk leaderboard, hanya untuk seru-seruan & XP.</p>
   <button class="btn" onclick="pilihLawan()">⚔️ Tantang teman</button></div><div id="bl">${SK(2)}</div>`);
   await live("dashboardKoas", {}, d => {
     const el = $("#bl"); if (!el) return;
@@ -922,7 +922,7 @@ async function mainBattle(id, b) {
   if (!b) return toast("Battle tidak ditemukan", true);
   const lawan = sameNim(b.penantang, S.nim) ? b.namaL : b.namaP;
   BZ = { b, soal: soalBattle(b.seed), i: 0, benar: 0, mulai: 0, jawab: [], timer: null, lawan };
-  shell("⚔️ Battle", `<div id="bz"><div class="card center bstart"><div class="vsrow">${avatar(S.nama, 56)}<span class="vs">VS</span>${avatar(lawan, 56)}</div><h3>${esc(S.nama.split(" ")[0])} vs ${esc(lawan.split(" ")[0])}</h3>
+  shell("⚔️ Battle", `<div id="bz"><div class="card center bstart"><div class="bimg"><img src="battle.webp" alt=""></div><div class="vsrow">${avatar(S.nama, 50)}<span class="vs">VS</span>${avatar(lawan, 50)}</div><h3>${esc(S.nama.split(" ")[0])} vs ${esc(lawan.split(" ")[0])}</h3>
   <p class="small muted">5 soal · 20 detik per soal · keluar aplikasi = soal gugur. Tidak bisa diulang.</p><button class="btn" onclick="BZ.mulai=Date.now();soalBZ()">Mulai! ⚔️</button></div></div>`);
 }
 function soalBZ() {
@@ -949,7 +949,7 @@ async function selesaiBZ() {
   let head;
   if (b.status === "Selesai") {
     const h = hasilBattle(b), so = sameNim(b.penantang, S.nim) ? b.skorL : b.skorP;
-    head = `<div class="card center bres ${h}"><div style="font-size:54px">${h === "menang" ? "🏆" : h === "kalah" ? "😅" : "🤝"}</div><h3>${h === "menang" ? "Kamu MENANG!" : h === "kalah" ? "Kamu kalah tipis…" : "Seri!"}</h3><p><b>${BZ.benar}</b> – <b>${so}</b> lawan ${esc(BZ.lawan)}</p>${h === "kalah" ? `<button class="btn" onclick="buatBattle('${esc(b.penantang)}')">🔁 Tantang balik</button>` : ""}</div>`;
+    head = `<div class="card center bres ${h}">${h === "seri" ? `<div style="font-size:54px">🤝</div>` : `<img class="resimg" src="${h}.webp" alt="">`}<h3>${h === "menang" ? "Kamu MENANG!" : h === "kalah" ? "Kamu kalah tipis…" : "Seri!"}</h3><p><b>${BZ.benar}</b> – <b>${so}</b> lawan ${esc(BZ.lawan)}</p>${h === "kalah" ? `<button class="btn" onclick="buatBattle('${esc(b.penantang)}')">🔁 Tantang balik</button>` : ""}</div>`;
     if (h === "menang") setTimeout(konfeti, 300);
     store.set("bt_lihat_" + S.nim + "_" + b.id, 1);
   } else head = `<div class="card center"><div style="font-size:48px">⏳</div><h3>Skormu ${BZ.benar}/5</h3><p class="small muted">Tantangan terkirim ke ${esc(BZ.lawan)}. Kamu dapat notifikasi saat dia selesai menjawab.</p></div>`;

@@ -1,6 +1,6 @@
 // Service worker: simpan aplikasi agar bisa dibuka offline (referensi, dosis, emergency)
-const CACHE = "koas-anestesi-v1.13.0";
-const FILES = ["./", "index.html", "content.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "logo.jpg", "apple-touch-icon.png", "banner.webp", "siap.webp", "kuis.webp"];
+const CACHE = "koas-anestesi-v1.13.1";
+const FILES = ["./", "index.html", "content.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "logo.jpg", "apple-touch-icon.png", "banner.webp", "siap.webp", "kuis.webp", "battle.webp", "menang.webp", "kalah.webp"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

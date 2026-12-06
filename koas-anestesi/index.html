@@ -255,6 +255,12 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 .s1{background:linear-gradient(160deg,#0d1640,#2a56c6)}.s2{background:linear-gradient(160deg,#b45309,#f59e0b)}.s3{background:linear-gradient(160deg,#065f46,#10b981)}.s4{background:linear-gradient(160deg,#9a3412,#ef4444)}.s5{background:linear-gradient(160deg,#6d28d9,#db2777)}.s6{background:linear-gradient(160deg,#1e3a8a,#7c3aed)}.s7{background:linear-gradient(160deg,#0d1640,#0891b2)}
 .wdots{position:absolute;top:12px;left:14px;right:14px;display:flex;gap:4px}.wdots i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}.wdots i.on{background:#fff}
 .grid.g4 .tile .nb:empty{display:none}
+.bimg{position:relative;margin:-14px -14px 12px;border-radius:16px 16px 0 0;overflow:hidden;line-height:0}.bimg img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.bimg:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(186,230,253,.9),rgba(125,211,252,.25) 40%,transparent 70%);opacity:0;animation:petir 3.2s infinite}
+@keyframes petir{0%,62%,72%,100%{opacity:0}64%{opacity:.9}66%{opacity:.15}68%{opacity:.75}}
+.bstart .vsrow{margin-top:-40px;position:relative}.bstart .vsrow .av{border:3px solid var(--card)}.bstart .vs{text-shadow:0 0 10px rgba(249,115,22,.6)}
+.resimg{width:190px;max-width:65%;display:block;margin:0 auto -6px}
+.next .bthumb{width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
@@ -263,7 +269,7 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.13.0"></script>
-<script src="app.js?v=1.13.0"></script>
+<script src="content.js?v=1.13.1"></script>
+<script src="app.js?v=1.13.1"></script>
 </body>
 </html>
