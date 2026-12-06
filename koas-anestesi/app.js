@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.15.0";
+const APP_VERSION = "1.16.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -536,6 +536,7 @@ ROUTES.home = async () => {
       shell("Beranda", `<div class="welcome ${dpk ? "" : "adm"}"><div><div class="hi">${esc(dpk ? S.nama.replace(/,.*$/, "") : "Admin / Sekretariat")}</div><div class="sub">${dpk ? esc((S.nama.match(/,\s*(.*)$/) || [, ""])[1] || "Dokter Pembimbing Klinik") + (S.nama.includes(",") ? "<br><small style=\"opacity:.8\">Dokter Pembimbing Klinik</small>" : "") : "Pengelola stase"}</div></div>${cur ? `<div class="week">Minggu<b>${mingguKe(cur)}</b>/5</div>` : ""}${ILLU.ekg}</div>
       <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
       <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>siap ujian</div></div>
+      <div id="soro"></div>
       <div id="aksi">${S.gid ? SK(1) : ""}</div>
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
@@ -550,6 +551,7 @@ ROUTES.home = async () => {
         const siap = d.koas.filter(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).siap).length;
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
+        soroStaf(d);
         lbCard(S.gid, d.lb);
       });
     };
@@ -557,6 +559,26 @@ ROUTES.home = async () => {
     try { const baru = await api("allGelombang"); dcSet("allGelombang", { gelombangId: "_" }, baru); const beda = JSON.stringify(baru) !== JSON.stringify(gl); gl = baru; if (beda || !$("#sstat")) gambar(); } catch (e) { if (!gl.length) { gambar(); toast(e.message, true); } }
   }
 };
+// Sorotan & pengingat untuk dokter/admin (7 hari terakhir)
+function soroStaf(d) {
+  const el = $("#soro"); if (!el || !d.sorotan) return;
+  const key = "soStaf_" + S.role + "_" + (S.nama || "") + "_" + S.gid, lihat = store.get(key, null), list = d.sorotan.filter(s => Date.now() - new Date(s.waktu) < 7 * 864e5);
+  if (lihat === null) { store.set(key, list.map(s => s.id)); }
+  const baru = lihat ? list.filter(s => !lihat.includes(s.id)) : [];
+  const sdh = store.get(key + "_n", []), blmNotif = baru.filter(s => !sdh.includes(s.id));
+  if (blmNotif.length) {
+    store.set(key + "_n", [...sdh, ...blmNotif.map(s => s.id)].slice(-200));
+    const sorot = blmNotif.filter(s => s.jenis === "sorot"), aksi = blmNotif.filter(s => s.jenis !== "sorot");
+    const kirim = [...aksi, ...sorot.slice(0, 1)].map(s => s.ic + " " + s.pesan);
+    if (sorot.length > 1) kirim[kirim.length - 1] += ` (+${sorot.length - 1} lainnya)`;
+    const judul = "Koas Anestesi — " + (aksi.length ? "perlu perhatian" : "sorotan");
+    if (NATIVE) NATIVE.notify(judul, kirim.join("\n"));
+    else if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification(judul, { body: kirim.join("\n"), icon: "icon-192.png", tag: "sorotan" })).catch(() => {});
+  }
+  if (!list.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="card soro"><div class="lbh"><b>✨ Sorotan & pengingat</b>${baru.length ? `<button class="lnk" onclick="store.set('${key}', ${JSON.stringify(list.map(s => s.id)).replace(/"/g, "&quot;")});soroStaf(CACHE.dash)">Tandai dibaca</button>` : ""}</div>
+  ${list.slice(0, 5).map(s => `<div class="sorow ${baru.includes(s) ? "baru" : ""}"><span class="ic">${s.ic}</span><div><div>${esc(s.pesan)}</div><span class="small muted">${jam(s.waktu)}</span></div>${s.jenis === "sorot" && /sempurna/.test(s.pesan) ? `<button class="tpk" onclick="go('leaderboard')">👏</button>` : ""}</div>`).join("")}</div>`;
+}
 // DPK: kotak "Perlu tindakan"
 function perluTindakan(d) {
   const saya = S.nama, pres = d.server ? d.presentasi : [];
@@ -1104,6 +1126,7 @@ function kabarSnapshot(dk) {
   (dk.pengumuman || []).forEach(p => snap["p_" + p.id] = "1");
   if (dk.server) KATEGORI.forEach(k => { const p = presOf(dk.presentasi, S.nim, k.id); if (p) snap["pr_" + k.id] = p.status; });
   (dk.battle || []).forEach(b => { if (b.status === "Menunggu" && sameNim(b.lawan, S.nim)) snap["bt_" + b.id] = "1"; });
+  (dk.sorotan || []).forEach(s => snap["so_" + s.id] = "1");
   const aku = dk.lb && (dk.lb.harian || []).find(x => sameNim(x.nim, S.nim)); if (aku && aku.tepuk) snap["tp_" + hariIni()] = aku.tepuk;
   return snap;
 }
@@ -1124,6 +1147,8 @@ function kabarCard(dk) {
     }
     if (b.status === "Menunggu" && sameNim(b.lawan, S.nim) && !lama["bt_" + b.id]) items.push({ ic: "⚔️", t: `${b.namaP} menantangmu battle!`, s: "5 soal · berlaku 48 jam", go: "battle", c: "amber" });
   });
+  const soBaru = (dk.sorotan || []).filter(s => !lama["so_" + s.id]);
+  if (soBaru.length) items.push({ ic: soBaru[0].ic || "✨", t: soBaru.length > 1 ? `${soBaru.length} sorotan baru dari teman-teman` : soBaru[0].pesan, s: soBaru.length > 1 ? soBaru.map(s => s.ic + " " + s.pesan).join(" · ").slice(0, 120) : "Sorotan stase", go: "leaderboard", c: "amber", hore: soBaru.some(s => /sempurna|Level 7|Juara/.test(s.pesan)) ? 1 : 0 });
   const aku = dk.lb && (dk.lb.harian || []).find(x => sameNim(x.nim, S.nim));
   if (aku && aku.tepuk && aku.tepuk > Number(lama["tp_" + hariIni()] || 0)) items.push({ ic: "👏", t: `${aku.tepuk} tepuk tangan untukmu hari ini`, s: "Teman & dokter mengapresiasi skormu", go: "leaderboard", c: "green" });
   const pgBaru = (dk.pengumuman || []).filter(p => !lama["p_" + p.id]);
