@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.14.0";
+const APP_VERSION = "1.14.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -537,8 +537,8 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
-        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard", "🏆", "Leaderboard")}</div>`, false);
+        ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
         CACHE.dash = d;
@@ -1362,7 +1362,7 @@ function drawMonitor(d, f) {
     const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim, pres) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
     el.innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
     <p class="small muted">Syarat ujian lisan: tiap tugas makalah ACC, slide terupload${pres ? ", dan sudah presentasi" : ""}.</p>
-    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
     <div class="prog"><div style="width:${sy.done / sy.total * 100}%"></div></div>
     ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
     <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
@@ -1377,7 +1377,7 @@ function drawMonitor(d, f) {
   const perlu = list.reduce((a, x) => a + jenisDi(x).filter(j => { const t = latest(d.tugas, x.k.nim, j.id); return j.koreksi && t && t.status === "Terupload"; }).length, 0);
   const ajuan = pres ? list.reduce((a, x) => a + x.kats.filter(k => presOf(pres, x.k.nim, k.id)?.status === "Diajukan").length, 0) : 0;
   el.innerHTML = `<div class="stat"><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>
-  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
+  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
   ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
     const pr = pres ? presOf(pres, k.nim, kat.id) : null, bolehTandai = isDpk() && (pb.includes(saya) || !pb.length || f === "semua");
     const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
@@ -1423,7 +1423,7 @@ ROUTES.nilai = async () => {
     CACHE.rekap = rows;
     el.innerHTML = rows.length ? `<div class="stat"><div><b>${rows.length}</b>koas</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => r.k.dpk).length}</b>sudah pilih DPK</div></div>
     <div class="tw"><table class="rek"><tr><th>Koas</th>${KATEGORI.map(k => `<th style="color:${k.warna}">${k.id === "Penyuluhan" ? "Peny." : k.id}</th>`).join("")}<th>Kuis</th><th>Ujian</th></tr>
-    ${rows.map(r => `<tr><td><b>${esc(r.k.nama)}</b><br><span class="small muted">${r.k.dpk ? "DPK: " + esc(r.k.dpk.replace(/,.*$/, "")) : "⚠️ belum pilih DPK"}</span></td>${r.sel.map(s => `<td title="${s ? esc(SEL[s]?.[1] || s) : "Tidak dibagikan"}">${s ? (SEL[s] || ["•"])[0] : "–"}</td>`).join("")}<td>${r.kuis ?? "–"}${r.hari ? `<br><span class="small muted">${r.hari}h</span>` : ""}</td><td>${r.sy.siap ? "🎓" : `<span class="small">${r.sy.done}/${r.sy.total}</span>`}</td></tr>`).join("")}</table></div>
+    ${rows.map(r => `<tr><td><b>${esc(r.k.nama)}</b> ${r.k.xp !== undefined && r.k.xp !== "" ? emblem(r.k.xp, 18) : ""}<br><span class="small muted">${r.k.dpk ? "DPK: " + esc(r.k.dpk.replace(/,.*$/, "")) : "⚠️ belum pilih DPK"}</span></td>${r.sel.map(s => `<td title="${s ? esc(SEL[s]?.[1] || s) : "Tidak dibagikan"}">${s ? (SEL[s] || ["•"])[0] : "–"}</td>`).join("")}<td>${r.kuis ?? "–"}${r.hari ? `<br><span class="small muted">${r.hari}h</span>` : ""}</td><td>${r.sy.siap ? "🎓" : `<span class="small">${r.sy.done}/${r.sy.total}</span>`}</td></tr>`).join("")}</table></div>
     <div class="legend">${Object.values(SEL).map(([i, t]) => `<span>${i} ${t}</span>`).join("")}<span>– tidak dibagikan</span></div>
     <button class="btn ghost" onclick="exportCsv()">⬇ Unduh rekap (CSV/Excel)</button>
     <p class="small muted">Nilai JR, Case Review, dan Penyuluhan dicatat di logbook. Rekap ini untuk memantau kelengkapan syarat ujian lisan. Kuis = rata-rata skor kuis harian (jumlah hari ikut).</p>` : kosong("Belum ada data", "Koas muncul setelah mereka masuk aplikasi.");
