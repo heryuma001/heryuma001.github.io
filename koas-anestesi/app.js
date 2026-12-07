@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.2";
+const APP_VERSION = "1.23.3";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -776,7 +776,7 @@ function fcPilihan(c) {
 }
 function showCard() {
   const el = $("#fc");
-  if (!FC.queue.length) { tandaiSelesai("flash"); el.innerHTML = `<div class="card center"><div style="font-size:48px">🎉</div><h3>Selesai untuk hari ini!</h3><p class="muted">${FC.done} kartu dijawab benar. Kartu yang salah akan muncul lagi besok.</p></div>`; return; }
+  if (!FC.queue.length) { tandaiSelesai("flash"); syncXP(); el.innerHTML = `<div class="card center"><div style="font-size:48px">🎉</div><h3>Selesai untuk hari ini!</h3><p class="muted">${FC.done} kartu dijawab benar. Kartu yang salah akan muncul lagi besok.</p></div>`; return; }
   const c = FC.queue[0], d = c.d; c.opsi = c.opsi || fcPilihan(c);
   el.innerHTML = `<div class="card fcq"><div class="kat">${esc(d[0])}</div><div class="ob">${esc(d[1])}</div><div class="ind">${esc(d[2])}</div><div class="hint">Pilih dosis yang benar</div></div>
   <div id="fco">${c.opsi.map((o, j) => `<button class="opt fopt" onclick="fcJawab(${j})"><b>${"ABCD"[j]}</b> ${esc(o)}</button>`).join("")}</div>
@@ -910,12 +910,20 @@ document.addEventListener("visibilitychange", () => {
     setTimeout(() => toast("🚫 Kamu keluar dari aplikasi — soal tadi gugur", true), 300);
   }
 });
+// Sinkron XP langsung setelah aktivitas (tidak menunggu koas kembali ke beranda)
+function syncXP(jeda = 1500) {
+  if (!S || S.role !== "koas") return; clearTimeout(syncXP.t);
+  syncXP.t = setTimeout(async () => {
+    try { dcClear(); const dk = await api("dashboardKoas", {}); if (!dk || !(dk.server >= 8)) return; PF_DK = dk;
+      const xp = hitungXP(dk).xp; if (store.get("xpKirim_" + S.nim) !== xp) { await api("setXP", { xp }); store.set("xpKirim_" + S.nim, xp); } } catch (e) {}
+  }, jeda);
+}
 async function selesaiKuis() {
   clearInterval(KZ.timer); KZ.timer = null;
   const detik = (Date.now() - KZ.mulai) / 1000, nKeluar = KZ.keluar.filter(Boolean).length;
   const detail = JSON.stringify(KZ.soal.map((s, i) => ({ k: s.k, s: s.q.slice(0, 90), b: KZ.jawab[i] === s.a ? 1 : 0, ...(KZ.keluar[i] ? { x: 1 } : {}) })));
   const lb = await run(() => api("submitKuis", { benar: KZ.benar, total: 10, detik: Math.round(detik), detail }));
-  store.set(kzKey(), null); tandaiSelesai("kuis"); if (KZ.benar >= 8) setTimeout(konfeti, 300);
+  store.set(kzKey(), null); tandaiSelesai("kuis"); syncXP(); if (KZ.benar >= 8) setTimeout(konfeti, 300);
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
   const bahas = KZ.soal.map((s, i) => { const j = KZ.jawab[i], ok = j === s.a;
     return `<div class="card rv ${ok ? "ok" : "no"}"><div class="small muted">${i + 1}. ${ok ? "✅ Benar" : KZ.keluar[i] ? "🚫 Gugur (keluar aplikasi)" : j === -1 ? "⏱️ Waktu habis" : "❌ Salah"}</div><div class="kq">${esc(s.q)}</div>
@@ -1189,7 +1197,7 @@ function bukaKotak(j, hid) {
   if (h.jenis === "pearl") patch.pearl = [...pf.pearl, String(h.i)];
   if (h.jenis === "perisai") patch.perisai = 1;
   if (h.jenis === "bingkai") patch.bkMilik = [...pf.bkMilik, h.id];
-  pfSet(patch);
+  pfSet(patch); syncXP(4000);
   const dur = { c: 900, r: 1300, e: 1700, l: 2300, m: 3200 }[h.r];
   modal(`<div class="kbox r-${h.r} ${j}"><div class="kburst"></div><div class="kdim"></div><small class="kun">${j === "g" ? "KOTAK EMAS" : "KOTAK MISTERI"}</small>
   <div class="kchest shake" style="--d:${dur}ms"><img src="kotak-${j === "g" ? "emas" : "biasa"}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'🎁'}))"></div><div class="kisi"></div></div>`);
@@ -1521,7 +1529,7 @@ function jawabBZ(j) {
 document.addEventListener("visibilitychange", () => { if (document.hidden && BZ && BZ.timer && BZ.i < 5 && $("#bzw")) { jawabBZ(-1); setTimeout(() => toast("🚫 Keluar aplikasi — soal tadi gugur", true), 300); } });
 async function selesaiBZ() {
   const detik = Math.round((Date.now() - BZ.mulai) / 1000);
-  let b; try { b = await run(() => api("battleSkor", { id: BZ.b.id, skor: BZ.benar, detik })); } catch (e) { return; }
+  let b; try { b = await run(() => api("battleSkor", { id: BZ.b.id, skor: BZ.benar, detik })); } catch (e) { return; } syncXP();
   const bahas = BZ.soal.map((s, i) => `<div class="card rv ${BZ.jawab[i] === s.a ? "ok" : "no"}"><div class="kq">${esc(s.q)}</div><div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div><div class="kexp ok" style="margin-top:6px">${esc(s.p)}</div></div>`).join("");
   let head;
   if (b.status === "Selesai") {
@@ -1664,7 +1672,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
-  ["1.23.2", "7 Des 2026", [
+  ["1.23.3", "7 Des 2026", [
     ["semua", "🧭", "Tur singkat fitur", "Pengenalan fitur-fitur utama saat pertama membuka aplikasi. Bisa diulang dari menu Akun (koas)."],
     ["staf", "💡", "Saran Bintang Dokter", "Rekomendasi koas yang layak diapresiasi di beranda. Hanya saran — Anda tetap yang memutuskan."],
     ["koas", "🎬", "Penutupan stase", "Di hari terakhir stase, ada halaman kenangan: lencana terbaik, keterampilan klinis, dan kesan dari dokter."]]],
