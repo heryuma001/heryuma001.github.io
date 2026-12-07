@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.5";
+const APP_VERSION = "1.23.6";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -938,7 +938,7 @@ async function selesaiKuis() {
 }
 
 // ---------------- XP & LEVEL ----------------
-const LEVEL = [[0, "🐣", "Koas Baru", "Perunggu"], [150, "🫁", "Penjaga Airway", "Perak"], [400, "💧", "Ahli Infus", "Emas"], [750, "💉", "Master Induksi", "Platinum"], [1200, "🌬️", "Pawang Ventilator", "Berlian"], [1800, "🦁", "Penakluk Syok", "Epik"], [2600, "🐉", "Legenda Anestesi", "Mitos"]];
+const LEVEL = [[0, "🐣", "Rookie Intern", "Bronze"], [150, "🫁", "Airway Keeper", "Silver"], [400, "💧", "Fluid Alchemist", "Gold"], [750, "💉", "Induction Master", "Platinum"], [1200, "🌬️", "Ventilator Tamer", "Diamond"], [1800, "🦁", "Shock Conqueror", "Epic"], [2600, "🐉", "Anesthesia Legend", "Mythic"]];
 function levelDari(xp) { let i = LEVEL.length - 1; while (xp < LEVEL[i][0]) i--; return i; }
 function emblem(xp, sz = 24, i) { i = i ?? levelDari(Number(xp) || 0); return `<img class="emb" src="lv${i + 1}.webp" alt="${LEVEL[i][2]}" title="Lv ${i + 1} · ${LEVEL[i][2]} (${LEVEL[i][3]})" style="width:${sz}px;height:${sz}px">`; }
 function streakTerpanjang(kuis) {
@@ -970,7 +970,7 @@ const ACH = [
   ["early", "Early Bird", "e", "Kerjakan kuis sebelum jam 6 pagi", "Matahari belum terbit, semangatmu sudah menyala.", "Siapa cepat, dia dapat…"],
   ["king", "King of the Week", "l", "Jadi juara kuis mingguan", "Seminggu penuh, kamulah rajanya."],
   ["marathon", "Marathoner", "l", "Kerjakan kuis 21 hari selama stase", "Perjalanan panjang, langkah tak terhenti."],
-  ["mythic", "Mythic Ascension", "l", "Capai Level 7 · Legenda Anestesi", "Dari koas baru menjadi mitos. Legenda telah bangkit."],
+  ["mythic", "Mythic Ascension", "l", "Capai Level 7 · Anesthesia Legend", "Dari koas baru menjadi mitos. Legenda telah bangkit."],
   ["favorite", "Doctor's Favorite", "e", "Dapatkan Bintang Dokter dari dokter anestesi", "Kerja kerasmu dilihat langsung oleh dokter."],
   ["historian", "Historian", "e", "Kumpulkan semua 20 Kartu Legenda Anestesi dari kotak misteri", "Sejarah anestesi kini ada di genggamanmu."],
   ["immortal", "Immortal", "l", "Jadi juara gelombang yang tercatat di Hall of Fame", "Namamu kini terukir abadi di Hall of Fame.", "Namamu, abadi selamanya…"]
@@ -1110,7 +1110,7 @@ function pfSet(patch) {
 }
 const BINGKAI = [
   ["", "Tanpa bingkai", "Polos"],
-  ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mitos"],
+  ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mythic"],
   ["mahkota", "Mahkota", "Jadi juara mingguan"], ["aurora", "Aurora", "Super langka — hanya dari kotak misteri"], ["galaxy", "Galaxy", "Super langka — hanya dari kotak misteri"]
 ];
 function bkMilikSaya(dk) {
@@ -1676,6 +1676,8 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.23.6", "7 Des 2026", [
+    ["semua", "🐉", "Nama level kini berbahasa Inggris", "Rookie Intern → Airway Keeper → Fluid Alchemist → Induction Master → Ventilator Tamer → Shock Conqueror → Anesthesia Legend. Tingkatannya: Bronze, Silver, Gold, Platinum, Diamond, Epic, Mythic."]]],
   ["1.23.5", "7 Des 2026", [
     ["semua", "📈", "XP teman langsung terlihat", "XP dari kuis, streak, battle, tepuk tangan, bintang, dan lencana skill kini langsung terhitung di leaderboard, walau temannya belum membuka aplikasi lagi."]]],
   ["1.23.4", "7 Des 2026", [
