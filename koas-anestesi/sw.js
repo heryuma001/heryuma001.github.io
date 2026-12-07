@@ -1,5 +1,5 @@
 // Service worker: simpan aplikasi agar bisa dibuka offline (referensi, dosis, emergency)
-const CACHE = "koas-anestesi-v1.20.0";
+const CACHE = "koas-anestesi-v1.21.0";
 const FILES = ["./", "index.html", "content.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "logo.jpg", "apple-touch-icon.png", "banner.webp", "hof.webp", "ach-first.webp", "ach-challenger.webp", "ach-onstage.webp", "ach-flawless.webp", "ach-lightning.webp", "ach-honor.webp", "ach-comeback.webp", "ach-crowd.webp", "ach-team.webp", "ach-unbreakable.webp", "ach-hattrick.webp", "ach-unstoppable.webp", "ach-giant.webp", "ach-formulary.webp", "ach-mission.webp", "ach-night.webp", "ach-early.webp", "ach-king.webp", "ach-marathon.webp", "ach-mythic.webp", "ach-immortal.webp", "siap.webp", "kuis.webp", "battle.webp", "menang.webp", "kalah.webp", "lv1.webp", "lv2.webp", "lv3.webp", "lv4.webp", "lv5.webp", "lv6.webp", "lv7.webp", "av1.webp", "av2.webp", "av3.webp", "av4.webp", "av5.webp", "av6.webp", "av7.webp", "av8.webp", "av9.webp", "av10.webp", "av11.webp", "av12.webp"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

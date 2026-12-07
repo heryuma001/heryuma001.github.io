@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.20.0";
+const APP_VERSION = "1.21.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -122,7 +122,7 @@ const MOCK = (() => {
     changePassword: b => { const d = db(); d.pw = d.pw || {}; d.pw[b.token.split("-").pop()] = b.newPass; save(d); return true; },
     syncMateri: () => { throw new Error("Mode demo: sinkron Drive aktif setelah backend dipasang"); },
     setDpk: b => { const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId); k.dpk = b.dpk; save(d); return true; },
-    dashboardKoas: b => { const d = db(); setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); return { server: 12, ach: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).ach || {}, tepukKirim: (d.Tepuk || []).filter(x => sameNim(x.dari, b.nim)).map(x => x.tanggal), lb: A.leaderboard(b), battle: (d.Battle || []).filter(x => x.gelombangId === b.gelombangId && (sameNim(x.penantang, b.nim) || sameNim(x.lawan, b.nim))).map(x => mBersih(x, b.nim)).reverse(), tepukTotal: (d.Tepuk || []).filter(x => sameNim(x.ke, b.nim)).length, presentasi: (d.Presentasi || []).filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim)))), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))), materi: d.Materi }; },
+    dashboardKoas: b => { const d = db(); setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); return { server: 13, pf: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).pf || {}, ach: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).ach || {}, tepukKirim: (d.Tepuk || []).filter(x => sameNim(x.dari, b.nim)).map(x => x.tanggal), lb: A.leaderboard(b), battle: (d.Battle || []).filter(x => x.gelombangId === b.gelombangId && (sameNim(x.penantang, b.nim) || sameNim(x.lawan, b.nim))).map(x => mBersih(x, b.nim)).reverse(), tepukTotal: (d.Tepuk || []).filter(x => sameNim(x.ke, b.nim)).length, presentasi: (d.Presentasi || []).filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim)))), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === b.gelombangId).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.nim === b.nim && x.gelombangId === b.gelombangId), pembagian: d.Pembagian.filter(x => x.gelombangId === b.gelombangId), tugas: d.Tugas.filter(x => x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (x.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))), materi: d.Materi }; },
     upload: b => {
       const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId);
       setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId));
@@ -161,7 +161,7 @@ const MOCK = (() => {
       const harian = all.filter(x => x.tanggal === tgl).map(x => ({ nim: x.nim, nama: x.nama, skor: x.skor, detik: x.detik, tepuk: tp.filter(t => sameNim(t.ke, x.nim)).length, ditepuk: tp.some(t => sameNim(t.ke, x.nim) && t.dari === dari) })).sort((p, q) => q.skor - p.skor || p.detik - q.detik);
       const agg = l => { const tot = {}; l.forEach(x => { const t = tot[x.nim] = tot[x.nim] || { nim: x.nim, nama: x.nama, skor: 0, hari: 0, detik: 0 }; t.skor += x.skor; t.hari++; t.detik += x.detik; }); return Object.values(tot).sort((p, q) => q.skor - p.skor || p.detik - q.detik); };
       const sn = seninStr(0), snl = seninStr(-7);
-      return { tanggal: tgl, harian, level: d.Koas.filter(x => x.gelombangId === b.gelombangId).map(x => { const kz = all.filter(k => sameNim(k.nim, x.nim)); return { nim: x.nim, nama: x.nama, xp: x.xp || 0, dpk: x.dpk, avatar: x.avatar || "", ach: Object.keys(x.ach || {}), hari: kz.length, skor: kz.reduce((p, k) => p + k.skor, 0), streak: kz.length ? 1 : 0, w: 0, l: 0, seri: 0, tepuk: (d.Tepuk || []).filter(t => sameNim(t.ke, x.nim)).length }; }).sort((p, q) => q.xp - p.xp), total: agg(all), mingguan: agg(all.filter(x => x.tanggal >= sn)), juaraMingguLalu: agg(all.filter(x => x.tanggal >= snl && x.tanggal < sn))[0] || null, sudah: harian.some(x => x.nim === b.nim) };
+      return { tanggal: tgl, harian, level: d.Koas.filter(x => x.gelombangId === b.gelombangId).map(x => { const kz = all.filter(k => sameNim(k.nim, x.nim)); return { nim: x.nim, nama: x.nama, xp: x.xp || 0, dpk: x.dpk, avatar: x.avatar || "", ach: Object.keys(x.ach || {}), pf: { g: (x.pf || {}).gelar || "", p: (x.pf || {}).pajang || [], b: (x.pf || {}).bingkai || "", n: (x.pf || {}).achN || {} }, hari: kz.length, skor: kz.reduce((p, k) => p + k.skor, 0), streak: kz.length ? 1 : 0, w: 0, l: 0, seri: 0, tepuk: (d.Tepuk || []).filter(t => sameNim(t.ke, x.nim)).length }; }).sort((p, q) => q.xp - p.xp), total: agg(all), mingguan: agg(all.filter(x => x.tanggal >= sn)), juaraMingguLalu: agg(all.filter(x => x.tanggal >= snl && x.tanggal < sn))[0] || null, juaraMinggu: {}, sudah: harian.some(x => x.nim === b.nim) };
     },
     ajukanPresentasi: b => { const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))); if (d.Presentasi.some(mil)) return true; const k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, kat: b.kat, status: "Diajukan", waktu: new Date().toISOString(), oleh: "" }); save(d); return true; },
     batalAjukan: b => { const d = db(); d.Presentasi = (d.Presentasi || []).filter(x => !(x.gelombangId === b.gelombangId && x.kat === b.kat && x.status === "Diajukan" && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))))); save(d); return true; },
@@ -170,6 +170,7 @@ const MOCK = (() => {
     battleSkor: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (sameNim(x.penantang, b.nim) && x.status === "Main") Object.assign(x, { skorP: b.skor, detikP: b.detik, status: "Menunggu" }); else if (sameNim(x.lawan, b.nim) && x.status === "Menunggu") Object.assign(x, { skorL: b.skor, detikL: b.detik, status: "Selesai", selesai: new Date().toISOString() }); else throw new Error("Battle ini sudah tidak bisa dimainkan"); save(d); return mBersih(x, b.nim); },
     battleTolak: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (x && x.status === "Menunggu") x.status = "Ditolak"; save(d); return true; },
     hallOfFame: b => { const d = db(); return d.Gelombang.map(g => { const kz = (d.Kuis || []).filter(x => x.gelombangId === g.id), tot = {}; kz.forEach(x => { const t = tot[x.nim] = tot[x.nim] || { nama: x.nama, skor: 0, hari: 0 }; t.skor += x.skor; t.hari++; }); const lv = d.Koas.filter(x => x.gelombangId === g.id).map(x => ({ nama: x.nama, xp: x.xp || 0 })).sort((p, q) => q.xp - p.xp)[0]; return { id: g.id, nama: g.nama, aktif: g.aktif, juara: Object.values(tot).sort((p, q) => q.skor - p.skor)[0] || null, level: lv && lv.xp ? lv : null, raja: null, sempurna: kz.filter(x => x.skor >= 100).length, peserta: Object.keys(tot).length }; }); },
+    setProfil: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (!k) return {}; k.pf = Object.assign(k.pf || {}, b.pf || {}); save(d); return k.pf; },
     setAch: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (!k) return {}; k.ach = k.ach || {}; (b.ids || []).forEach(id => { if (!k.ach[id]) k.ach[id] = hariIni(); }); save(d); return k.ach; },
     setAvatar: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (k) k.avatar = b.avatar || ""; save(d); return true; },
     setXP: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (k) k.xp = b.xp; save(d); return true; },
@@ -238,8 +239,10 @@ async function bukaFile(id, unduh) {
 const AV_W = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#059669", "#0891b2", "#4f46e5", "#b45309", "#0d9488", "#9333ea"];
 function inisial(n) { const w = String(n || "?").replace(/^(dr|drg|hj|h|i)\.?\s+/ig, "").replace(/,.*$/, "").trim().split(/\s+/); return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase(); }
 let AVMAP = store.get("avmap", {});
-function catatAvatar(list) { let ubah = false; (list || []).forEach(x => { if (x && x.nim !== undefined && x.avatar !== undefined) { const k = normNim(x.nim), v = String(x.avatar || ""); if (AVMAP[k] !== v) { AVMAP[k] = v; ubah = true; } } }); if (ubah) store.set("avmap", AVMAP); }
-function avatar(n, sz = 38, nim) {
+var BKMAP = store.get("bkmap", {});
+function catatAvatar(list) { let ubah = false, ub2 = false; (list || []).forEach(x => { if (x && x.nim !== undefined && x.pf) { const k = normNim(x.nim), v = String(x.pf.b || ""); if ((BKMAP[k] || "") !== v) { BKMAP[k] = v; ub2 = true; } } }); if (ub2) store.set("bkmap", BKMAP); (list || []).forEach(x => { if (x && x.nim !== undefined && x.avatar !== undefined) { const k = normNim(x.nim), v = String(x.avatar || ""); if (AVMAP[k] !== v) { AVMAP[k] = v; ubah = true; } } }); if (ubah) store.set("avmap", AVMAP); }
+function avatar(n, sz = 38, nim) { return typeof bingkai === "function" ? bingkai(avatarInti(n, sz, nim), nim, sz) : avatarInti(n, sz, nim); }
+function avatarInti(n, sz = 38, nim) {
   const av = nim !== undefined ? (S && S.role === "koas" && sameNim(nim, S.nim) && S.avatar !== undefined ? S.avatar : AVMAP[normNim(nim)]) : "";
   if (av) return `<img class="av avimg" src="av${av}.webp" alt="" style="width:${sz}px;height:${sz}px">`; let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="av" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .38)}px;background:${AV_W[h % AV_W.length]}">${esc(inisial(n))}</span>`; }
 function konfeti(n = 110) {
@@ -258,8 +261,9 @@ const ILLU = {
   kosong: `<svg viewBox="0 0 120 90" class="illu"><rect x="30" y="14" width="60" height="70" rx="6" class="i-bd"/><rect x="42" y="8" width="36" height="12" rx="4" class="i-scr"/><line x1="42" y1="38" x2="78" y2="38" class="i-ln"/><line x1="42" y1="50" x2="72" y2="50" class="i-ln"/><line x1="42" y1="62" x2="66" y2="62" class="i-ln"/><circle cx="88" cy="70" r="13" class="i-dot2"/><path d="M82 70 l4 4 8 -8" class="i-ok"/></svg>`
 };
 function kosong(judul, sub, ill = "kosong") { return `<div class="card center empty">${ILLU[ill]}<p><b>${judul}</b></p>${sub ? `<p class="small muted">${sub}</p>` : ""}</div>`; }
+function perisaiTgl(kuis) { try { return S && S.role === "koas" && typeof pfGet === "function" && (kuis || []).every(k => sameNim(k.nim, S.nim)) ? pfGet().perisaiPakai || [] : []; } catch { return []; } }
 function streakKuis(kuis) {
-  const set = new Set((kuis || []).map(k => String(k.tanggal).slice(0, 10)));
+  const set = new Set([...(kuis || []).map(k => String(k.tanggal).slice(0, 10)), ...perisaiTgl(kuis)]);
   const d = new Date(); let n = 0; const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
   if (!set.has(f(d))) d.setDate(d.getDate() - 1);
   while (set.has(f(d))) { n++; d.setDate(d.getDate() - 1); }
@@ -511,7 +515,9 @@ ROUTES.home = async () => {
     <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div>${SK(1)}</div>
     <div id="kbcard"></div>
     <div id="pgcard"></div>
+    <div id="kotak"></div>
     <div id="lbcard" class="lbcard">${SK(2)}</div>
+    <div id="rival"></div>
     <div id="misi"></div>
     <div id="lenc"></div>
     <div id="ffbox">${faktaCard()}</div>
@@ -520,7 +526,8 @@ ROUTES.home = async () => {
     let sekali = false;
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb);
+      PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); kotakCard(lb); rivalCard(lb, dk);
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<button class="lnk" onclick="go('ach')">Koleksi achievement ›</button></div>`;
@@ -653,7 +660,7 @@ ROUTES.akun = () => {
   const perluIzin = NATIVE ? !NATIVE.notifEnabled() : ("Notification" in window && Notification.permission !== "granted");
   shell("Akun", `<div class="card prof">${avatar(koas || isDpk() ? S.nama : "Admin Sekretariat", 56, koas ? S.nim : undefined)}<div><b>${esc(koas ? S.nama : (isDpk() ? S.nama : "Admin / Sekretariat"))}</b>
     <span class="small muted">${koas ? "Koas · NIM " + esc(S.nim) + "<br>" + esc(S.gelombang.nama) : isDpk() ? "Dokter Pembimbing Klinik" : "Admin / Sekretariat"}</span></div></div>
-  ${koas ? `<button class="row" onclick="go('ach')"><span class="ic">🏅</span><div><b>Achievement Saya</b><span class="small muted">Koleksi 21 lencana — ada yang rahasia</span></div><span class="go">›</span></button>` : ""}
+  ${koas ? `<button class="row" onclick="go('ach')"><span class="ic">🏅</span><div><b>Achievement Saya</b><span class="small muted">Koleksi lencana — ada yang rahasia</span></div><span class="go">›</span></button><button class="row" onclick="etalase()"><span class="ic">✨</span><div><b>Etalase & bingkai</b><span class="small muted">Pajang lencana, gelar, dan bingkai avatar</span></div><span class="go">›</span></button><button class="row" onclick="go('album')"><span class="ic">📜</span><div><b>Album koleksi</b><span class="small muted">Kartu Legenda Anestesi & Clinical Pearl</span></div><span class="go">›</span></button>` : ""}
   ${koas ? `<button class="row" onclick="pilihAvatar()"><span class="ic">🧑‍⚕️</span><div><b>Avatar Saya</b><span class="small muted">Pilih karakter yang tampil di peringkat & battle</span></div><span class="go">›</span></button>
   <button class="row" onclick="go('profil')"><span class="ic">👤</span><div><b>Profil Saya</b><span class="small muted">Perbaiki nama / NIM</span></div><span class="go">›</span></button>
   <button class="row" onclick="go('dpk')"><span class="ic">👨‍⚕️</span><div><b>DPK Saya</b><span class="small muted">${esc(S.dpk || "Belum dipilih")}</span></div><span class="go">›</span></button>
@@ -829,7 +836,7 @@ function drawLb(lb, tab) {
   const xm = xpMap(lb), emb = nim => lb.level ? emblem(xm[normNim(nim)] || 0, 22) : "";
   if (tab === "level") {
     if (!lb.level) { el.innerHTML = `<p class="muted">Peringkat level aktif setelah server diperbarui.</p>`; return; }
-    el.innerHTML = `<p class="small muted">Level teman-teman satu gelombang. XP diperbarui saat masing-masing membuka aplikasi. <button class="lnk" onclick="infoLevel()">Lihat tingkatan ›</button></p>` + lb.level.map((x, i) => { const li = levelDari(x.xp); return `<div class="row lbrow ${sameNim(x.nim, S.nim) ? "me" : ""}" onclick="profilTeman('${esc(x.nim)}')"><span class="md">${medal(i)}</span>${emblem(x.xp, 46)}<div><b>${esc(x.nama)}</b><span class="small muted">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}</span></div><span class="sk">${x.xp}<small> XP</small></span></div>`; }).join("");
+    el.innerHTML = `<p class="small muted">Level teman-teman satu gelombang. XP diperbarui saat masing-masing membuka aplikasi. <button class="lnk" onclick="infoLevel()">Lihat tingkatan ›</button></p>` + lb.level.map((x, i) => { const li = levelDari(x.xp); return `<div class="row lbrow ${sameNim(x.nim, S.nim) ? "me" : ""}" onclick="profilTeman('${esc(x.nim)}')"><span class="md">${medal(i)}</span>${emblem(x.xp, 46)}<div><b>${esc(x.nama)}</b>${gelarTeks(x, x.nim) ? `<span class="gelar kecil">${esc(gelarTeks(x, x.nim))}</span>` : ""}<span class="small muted">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}</span></div><span class="sk">${x.xp}<small> XP</small></span></div>`; }).join("");
     return;
   }
   const list = lb[tab] || [];
@@ -917,7 +924,7 @@ const LEVEL = [[0, "🐣", "Koas Baru", "Perunggu"], [150, "🫁", "Penjaga Airw
 function levelDari(xp) { let i = LEVEL.length - 1; while (xp < LEVEL[i][0]) i--; return i; }
 function emblem(xp, sz = 24, i) { i = i ?? levelDari(Number(xp) || 0); return `<img class="emb" src="lv${i + 1}.webp" alt="${LEVEL[i][2]}" title="Lv ${i + 1} · ${LEVEL[i][2]} (${LEVEL[i][3]})" style="width:${sz}px;height:${sz}px">`; }
 function streakTerpanjang(kuis) {
-  const t = [...new Set((kuis || []).map(k => String(k.tanggal).slice(0, 10)))].sort();
+  const t = [...new Set([...(kuis || []).map(k => String(k.tanggal).slice(0, 10)), ...perisaiTgl(kuis)])].sort();
   let best = 0, cur = 0, prev = null;
   t.forEach(d => { const x = new Date(d + "T12:00:00"); cur = prev && (x - prev) / 864e5 === 1 ? cur + 1 : 1; best = Math.max(best, cur); prev = x; });
   return best;
@@ -946,22 +953,25 @@ const ACH = [
   ["king", "King of the Week", "l", "Jadi juara kuis mingguan", "Seminggu penuh, kamulah rajanya."],
   ["marathon", "Marathoner", "l", "Kerjakan kuis 21 hari selama stase", "Perjalanan panjang, langkah tak terhenti."],
   ["mythic", "Mythic Ascension", "l", "Capai Level 7 · Legenda Anestesi", "Dari koas baru menjadi mitos. Legenda telah bangkit."],
+  ["historian", "Historian", "e", "Kumpulkan semua 20 Kartu Legenda Anestesi dari kotak misteri", "Sejarah anestesi kini ada di genggamanmu."],
   ["immortal", "Immortal", "l", "Jadi juara gelombang yang tercatat di Hall of Fame", "Namamu kini terukir abadi di Hall of Fame.", "Namamu, abadi selamanya…"]
 ];
 const ACHMAP = Object.fromEntries(ACH.map(a => [a[0], a]));
 const achKey = () => "ach_" + normNim(S.nim);
 const fcbKey = () => "fcb_" + normNim(S.nim);
 function achMilik(dk) { return Object.assign({}, (dk && dk.ach) || {}, store.get(achKey(), {})); }
-function achXP(dk) { return Object.keys(achMilik(dk)).reduce((a, id) => a + (ACHMAP[id] ? RAR[ACHMAP[id][2]][2] : 0), 0); }
+function achXP(dk) { const n = (pfGet(dk).achN) || {}; return Object.keys(achMilik(dk)).reduce((a, id) => a + (ACHMAP[id] ? achXPsatu(id, n[id]) : 0), 0); }
 function jamKuis(k) { const d = new Date(k.waktu); return isNaN(d) ? -1 : d.getHours(); }
 function achSyarat(dk, lb) {
   const kz = (dk.kuis || []).filter(x => sameNim(x.nim, S.nim)).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
   const skor = kz.map(k => Number(k.skor)), seratus = skor.filter(s => s >= 100).length;
   const bersih = kz.filter(k => { try { return !JSON.parse(k.detail || "[]").some(x => x.x); } catch { return true; } }).length;
   const bt = (dk.battle || []).filter(b => b.status === "Selesai").sort((a, b) => String(a.selesai || a.waktu).localeCompare(String(b.selesai || b.waktu)));
-  let run = 0, maxRun = 0; bt.forEach(b => { run = hasilBattle(b) === "menang" ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
+  let run = 0, maxRun = 0, run5 = 0; bt.forEach(b => { run = hasilBattle(b) === "menang" ? run + 1 : 0; maxRun = Math.max(maxRun, run); if (run && run % 5 === 0) run5++; });
   const lv = (lb && lb.level) || [], xpOf = n => (lv.find(x => sameNim(x.nim, n)) || {}).xp || 0, xpSaya = hitungXP(dk).xp;
-  const giant = bt.some(b => hasilBattle(b) === "menang" && xpOf(sameNim(b.penantang, S.nim) ? b.lawan : b.penantang) > xpSaya);
+  const giantN = bt.filter(b => hasilBattle(b) === "menang" && xpOf(sameNim(b.penantang, S.nim) ? b.lawan : b.penantang) > xpSaya).length, giant = giantN > 0;
+  const kilatN = kz.filter(k => Number(k.skor) >= 80 && Number(k.detik) > 0 && Number(k.detik) < 120).length, comebackN = skor.filter((s, i) => i && s - skor[i - 1] >= 30).length;
+  const kingN = Math.max((lb && lb.juaraMinggu && lb.juaraMinggu[normNim(S.nim)]) || 0, lb && lb.juaraMingguLalu && sameNim(lb.juaraMingguLalu.nim, S.nim) ? 1 : 0);
   const pres = dk.presentasi || [], g = S.gelombang || {};
   const akhir = g.selesai && Date.now() >= new Date(g.selesai + "T00:00:00").getTime() - 2 * 864e5;
   const rajaBt = lv.slice().sort((a, b) => (b.w || 0) - (a.w || 0))[0];
@@ -974,8 +984,9 @@ function achSyarat(dk, lb) {
     honor: [bersih, 10], comeback: [skor.some((s, i) => i && s - skor[i - 1] >= 30) ? 1 : 0, 1], crowd: [tpTerima, 10], team: [tpKirim, 20],
     unbreakable: [st, 7], hattrick: [seratus, 3], unstoppable: [maxRun, 5], giant: [giant ? 1 : 0, 1], formulary: [fcb, 100], mission: [syarat ? 1 : 0, 1],
     night: [kz.some(k => { const h = jamKuis(k); return h >= 23 || (h >= 0 && h < 4); }) ? 1 : 0, 1], early: [kz.some(k => { const h = jamKuis(k); return h >= 4 && h < 6; }) ? 1 : 0, 1],
-    king: [lb && lb.juaraMingguLalu && sameNim(lb.juaraMingguLalu.nim, S.nim) ? 1 : 0, 1], marathon: [kz.length, 21], mythic: [hitungXP(dk).lv >= 7 ? 1 : 0, 1],
-    immortal: [akhir && juaraGel ? 1 : 0, 1]
+    king: [kingN ? 1 : 0, 1], marathon: [kz.length, 21], mythic: [hitungXP(dk).lv >= 7 ? 1 : 0, 1],
+    immortal: [akhir && juaraGel ? 1 : 0, 1], historian: [pfGet(dk).kartu.length, LEGENDA.length],
+    _n: { flawless: seratus, lightning: kilatN, comeback: comebackN, giant: giantN, unstoppable: run5, king: kingN }
   };
 }
 function achStrip(dk) {
@@ -986,44 +997,247 @@ let ACHQ = [];
 function achCek(dk, lb) {
   if (!S || S.role !== "koas") return;
   const milik = achMilik(dk), sy = achSyarat(dk, lb), tgl = hariIni(), baru = [];
+  PF_DK = dk;
   ACH.forEach(([id]) => { const [c, m] = sy[id] || [0, 1]; if (c >= m && !milik[id]) { milik[id] = tgl; baru.push(id); } });
   store.set(achKey(), milik);
+  const n0 = pfGet(dk).achN || {}, nBaru = Object.assign({}, n0), naik = [], tambah = [];
+  Object.keys(STACK).forEach(id => { if (!milik[id]) return; const lama = baru.includes(id) ? 1 : (n0[id] || 1), c = Math.max(1, sy._n[id] || 1);
+    if (c > lama) { nBaru[id] = c; (achTier(id, c) > achTier(id, lama) ? naik : tambah).push({ id, n: c }); } else if (!n0[id]) nBaru[id] = lama; });
+  if (JSON.stringify(nBaru) !== JSON.stringify(n0)) pfSet({ achN: nBaru });
+  tambah.forEach((x, i) => setTimeout(() => toast(`🔁 ${achNama(x.id, x.n)} ×${x.n} · +${Math.floor(RAR[ACHMAP[x.id][2]][2] / 2)} XP`), 1200 + i * 3000));
+  baru.push(...naik);
   const sp = $(".achstrip"); if (sp) sp.outerHTML = achStrip(dk);
   const server = (dk && dk.ach) || {};
   if (dk.server >= 12 && Object.keys(milik).some(id => !server[id])) api("setAch", { ids: Object.keys(milik) }).then(r => { if (r) { dk.ach = r; } }).catch(() => {});
   if (baru.length) { ACHQ.push(...baru); if (!$("#modal").classList.contains("open")) achNext(); }
 }
 function achNext() {
-  const id = ACHQ.shift(); if (!id) return closeModal();
-  const [, nama, r, , kata] = ACHMAP[id], [rn, warna, xp] = RAR[r];
+  const q = ACHQ.shift(); if (!q) return closeModal();
+  if (typeof q === "object") {
+    const { id, n } = q, t = achTier(id, n), [, , r] = ACHMAP[id], [, nm, kt] = STACK[id][t - 2], warna = RAR[r][1];
+    modal(`<div class="achpop up r-${r} t${t}"><div class="aburst"></div><small class="aun">ACHIEVEMENT UPGRADED!</small><span class="arar" style="color:${warna}">${"★".repeat(t)} TINGKAT ${t}${t === 3 ? " · MAX" : ""}</span>
+    <span class="aimgw t${t}"><img class="aimg" src="ach-${id}.webp" alt=""><em>×${n}</em></span><h2>${esc(nm)}</h2><p class="aq">“${esc(kt)}”</p><b class="axp">+${achXPsatu(id, n) - achXPsatu(id, n - 1)} XP</b>
+    <div class="two"><button class="btn ghost" onclick="ACHQ=[];closeModal();go('ach')">Lihat koleksi</button><button class="btn" onclick="achNext()">Mantap! 🔥</button></div></div>`);
+    konfeti(t === 3 ? 260 : 170); try { navigator.vibrate && navigator.vibrate([100, 50, 100, 50, 300]); } catch {}
+    return;
+  }
+  const id = q, [, nama, r, , kata] = ACHMAP[id], [rn, warna, xp] = RAR[r];
   modal(`<div class="achpop r-${r}"><div class="aburst"></div><small class="aun">ACHIEVEMENT UNLOCKED</small><span class="arar" style="color:${warna}">${rn.toUpperCase()}</span>
   <img class="aimg" src="ach-${id}.webp" alt=""><h2>${nama}</h2><p class="aq">“${esc(kata)}”</p><b class="axp">+${xp} XP</b>
   <div class="two"><button class="btn ghost" onclick="ACHQ=[];closeModal();go('ach')">Lihat koleksi</button><button class="btn" onclick="achNext()">Mantap! 🔥</button></div></div>`);
   konfeti(r === "l" ? 220 : r === "e" ? 150 : 90); try { navigator.vibrate && navigator.vibrate(r === "l" ? [120, 60, 120, 60, 240] : [80, 40, 120]); } catch {}
 }
-function achGrid(ids, kecil, rar) {
-  const own = new Set(ids || []);
+function achGrid(ids, kecil, rar, nmap) {
+  const own = new Set(ids || []); nmap = nmap || {};
   return `<div class="achg ${kecil ? "kecil" : ""}">${ACH.filter(a => (!kecil || own.has(a[0])) && (!rar || a[2] === rar)).map(([id, nama, r, , , rahasia]) => { const ok = own.has(id);
-    return `<button class="ab ${ok ? "on" : rahasia ? "sec" : ""} r-${r}" onclick="achInfo('${id}',${ok ? 1 : 0})"><img src="ach-${id}.webp" alt="">${!ok ? `<i>🔒</i>` : ""}${kecil ? "" : `<small>${ok || !rahasia ? nama : "???"}</small>`}</button>`; }).join("")}</div>`;
+    const n = nmap[id] || 1, t = ok && STACK[id] ? achTier(id, n) : 1;
+    return `<button class="ab ${ok ? "on" : rahasia ? "sec" : ""} r-${r} t${t}" onclick="achInfo('${id}',${ok ? 1 : 0},null,${n})">${t > 1 ? `<span class="aura"></span>` : ""}<img src="ach-${id}.webp" alt="">${!ok ? `<i>🔒</i>` : ""}${ok && n > 1 ? `<em>×${n}</em>` : ""}${t === 3 ? `<u>MAX</u>` : ""}${kecil ? "" : `${t > 1 ? `<span class="stars">${"★".repeat(t)}</span>` : ""}<small>${ok ? esc(achNama(id, n)) : !rahasia ? nama : "???"}</small>`}</button>`; }).join("")}</div>`;
 }
-function achInfo(id, ok, prog) {
-  const [, nama, r, syarat, kata, rahasia] = ACHMAP[id], [rn, warna, xp] = RAR[r];
+function achInfo(id, ok, prog, n) {
+  const [, nama0, r, syarat, kata0, rahasia] = ACHMAP[id], [rn, warna] = RAR[r]; n = n || 1;
+  const t = ok && STACK[id] ? achTier(id, n) : 1, nama = ok ? achNama(id, n) : nama0, kata = t > 1 ? STACK[id][t - 2][2] : kata0, xp = ok ? achXPsatu(id, n) : RAR[r][2];
+  const tangga = STACK[id] ? `<div class="tangga">${[[1, nama0], ...STACK[id].map(([m, nm]) => [m, nm])].map(([m, nm], i) => `<span class="${ok && n >= m ? "on" : ""}">${"★".repeat(i + 1)} ${esc(nm)}<small>×${m}</small></span>`).join("")}</div><p class="small muted">🔁 Bisa didapat berulang kali${ok ? ` · kamu: ×${n}` : ""}</p>` : "";
   const tutup = !ok && rahasia, p = prog || (achInfo.sy && achInfo.sy[id]);
-  modal(`<div class="center"><img class="ainf ${ok ? "" : "lk"} ${tutup ? "sec" : ""}" src="ach-${id}.webp" alt=""><div class="arar" style="color:${warna}">${rn.toUpperCase()} · +${xp} XP</div><h3>${tutup ? "???" : nama}</h3>
+  modal(`<div class="center"><span class="aimgw t${t}"><img class="ainf ${ok ? "" : "lk"} ${tutup ? "sec" : ""}" src="ach-${id}.webp" alt="">${ok && n > 1 ? `<em>×${n}</em>` : ""}</span><div class="arar" style="color:${warna}">${rn.toUpperCase()} · +${xp} XP</div><h3>${tutup ? "???" : nama}</h3>
   <p class="${ok ? "" : "muted"}">${tutup ? `🔒 Achievement rahasia<br><i>${esc(rahasia)}</i>` : ok ? `“${esc(kata)}”` : esc(syarat)}</p>
   ${!ok && !tutup && p && p[1] > 1 ? `<div class="xpbar"><div style="width:${Math.min(100, Math.round(p[0] / p[1] * 100))}%"></div><span>${Math.min(p[0], p[1])} / ${p[1]}</span></div>` : ""}
-  ${ok && !rahasia ? `<p class="small muted">${esc(syarat)}</p>` : ok && rahasia ? `<p class="small muted">${esc(syarat)}</p>` : ""}<button class="btn ghost" onclick="closeModal()">Tutup</button></div>`);
+  ${ok ? `<p class="small muted">${esc(syarat)}</p>` : ""}${tutup ? "" : tangga}<button class="btn ghost" onclick="closeModal()">Tutup</button></div>`);
 }
 ROUTES.ach = async () => {
   shell("Achievement", `<div id="achw">${SK(3)}</div>`);
   const draw = dk => {
-    const milik = achMilik(dk), ids = Object.keys(milik); achInfo.sy = achSyarat(dk, dk.lb);
+    PF_DK = dk; const milik = achMilik(dk), ids = Object.keys(milik), nm = pfGet(dk).achN || {}; achInfo.sy = achSyarat(dk, dk.lb);
     const per = r => ACH.filter(a => a[2] === r);
-    $("#achw").innerHTML = `<div class="card achhd"><b>${ids.length}<small>/${ACH.length}</small></b><div><span>Achievement terbuka</span><small>+${achXP(dk)} XP dari achievement · 3 di antaranya rahasia 🤫</small></div></div>
-    ${["l", "e", "r", "c"].map(r => `<div class="sec achsec" style="--rc:${RAR[r][1]}">${RAR[r][0]} · +${RAR[r][2]} XP</div>${achGrid(ids, false, r)}`).join("")}`;
+    $("#achw").innerHTML = `<div class="card achhd"><b>${ids.length}<small>/${ACH.length}</small></b><div><span>Achievement terbuka</span><small>+${achXP(dk)} XP dari achievement · 3 di antaranya rahasia 🤫</small></div></div><div class="two"><button class="btn" onclick="etalase()">✨ Atur etalase</button><button class="btn ghost" onclick="go('album')">📜 Album koleksi</button></div>
+    ${["l", "e", "r", "c"].map(r => `<div class="sec achsec" style="--rc:${RAR[r][1]}">${RAR[r][0]} · +${RAR[r][2]} XP</div>${achGrid(ids, false, r, nm)}`).join("")}`;
   };
   await live("dashboardKoas", {}, dk => draw(dk));
 };
+// ---------------- ACHIEVEMENT BERTINGKAT ----------------
+const STACK = {
+  king: [[2, "Reigning King", "Sang raja mempertahankan takhtanya."], [3, "Emperor", "Tiga minggu bertakhta. Seorang kaisar telah lahir."]],
+  unstoppable: [[2, "Rampage", "Sepuluh kemenangan beruntun. Arena mulai gemetar."], [3, "Godlike", "Tak terkalahkan berkali-kali. Arena tunduk padamu."]],
+  flawless: [[3, "Perfectionist", "Sempurna bukan kebetulan — itu kebiasaanmu."], [5, "Untouchable", "Lima kali sempurna. Tak tersentuh."]],
+  lightning: [[3, "Speed Demon", "Secepat kilat, setepat panah."], [5, "The Flash", "Bahkan waktu pun tertinggal di belakangmu."]],
+  comeback: [[3, "Phoenix Heart", "Berkali-kali jatuh, berkali-kali bangkit lebih tinggi."], [5, "Never Say Die", "Kata menyerah tak ada dalam kamusmu."]],
+  giant: [[3, "Titan Hunter", "Para raksasa mulai menghindarimu."], [5, "Godslayer", "Tak ada level yang terlalu tinggi untukmu."]]
+};
+function achTier(id, n) { let t = 1; (STACK[id] || []).forEach(([m], i) => { if (n >= m) t = i + 2; }); return t; }
+function achNama(id, n) { const t = achTier(id, n || 1); return t > 1 ? STACK[id][t - 2][1] : ACHMAP[id][1]; }
+function achXPsatu(id, n) {
+  const b = RAR[ACHMAP[id][2]][2]; if (!STACK[id]) return b;
+  n = Math.max(1, n || 1); const t = achTier(id, n);
+  return b + (n - 1) * Math.floor(b / 2) + (t >= 2 ? Math.floor(b / 2) : 0) + (t >= 3 ? b : 0);
+}
+// ---------------- PROFIL KOAS: etalase, gelar, bingkai, kotak misteri ----------------
+let PF_DK = null;
+const pfKey = () => "pf_" + normNim(S.nim);
+function pfGet(dk) {
+  const a = (dk || PF_DK || {}).pf || {}, b = store.get(pfKey(), {}), o = Object.assign({}, a, b);
+  const uni = k => Array.from(new Set([...(a[k] || []), ...(b[k] || [])]));
+  ["kartu", "pearl", "bkMilik", "perisaiPakai"].forEach(k => o[k] = uni(k));
+  o.achN = Object.assign({}, a.achN || {}); Object.entries(b.achN || {}).forEach(([k, v]) => { if (v > (o.achN[k] || 0)) o.achN[k] = v; });
+  o.kotakXP = Math.max(a.kotakXP || 0, b.kotakXP || 0); o.kotak = Object.assign({}, a.kotak || {}, b.kotak || {});
+  if (b.perisai === undefined && a.perisai !== undefined) o.perisai = a.perisai;
+  return o;
+}
+function pfSet(patch) {
+  const pf = Object.assign(pfGet(), patch); store.set(pfKey(), pf);
+  clearTimeout(pfSet.t); pfSet.t = setTimeout(() => { if ((PF_DK || {}).server >= 13) api("setProfil", { pf }).then(r => { if (r && PF_DK) PF_DK.pf = r; }).catch(() => {}); }, 700);
+  return pf;
+}
+const BINGKAI = [
+  ["", "Tanpa bingkai", "Polos"],
+  ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mitos"],
+  ["mahkota", "Mahkota", "Jadi juara mingguan"], ["aurora", "Aurora", "Super langka — hanya dari kotak misteri"], ["galaxy", "Galaxy", "Super langka — hanya dari kotak misteri"]
+];
+function bkMilikSaya(dk) {
+  const lv = hitungXP(dk || PF_DK || {}).lv, pf = pfGet(dk), own = new Set([""]);
+  if (lv >= 3) own.add("perak"); if (lv >= 5) own.add("amethyst"); if (lv >= 7) own.add("inferno");
+  if (achMilik(dk || PF_DK)["king"]) own.add("mahkota"); (pf.bkMilik || []).forEach(x => own.add(x));
+  return own;
+}
+function bkOf(nim) {
+  if (S && S.role === "koas" && sameNim(nim, S.nim)) { const b = pfGet().bingkai; if (!b) return ""; if (bkOf.dk !== PF_DK) { bkOf.dk = PF_DK; try { bkOf.own = PF_DK ? bkMilikSaya(PF_DK) : null; } catch { bkOf.own = null; } } return !bkOf.own || bkOf.own.has(b) ? b : ""; }
+  return BKMAP[normNim(nim)] || "";
+}
+function bingkai(html, nim, sz) { const b = nim !== undefined ? bkOf(nim) : ""; return b ? `<span class="bkw bk-${b}" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}</span>` : html; }
+// ---------------- KARTU LEGENDA & CLINICAL PEARL ----------------
+const LEGENDA = [
+  ["William T.G. Morton", "1846", "Mendemonstrasikan anestesi eter di depan publik di Massachusetts General Hospital, 16 Oktober 1846 — kini dikenang sebagai Ether Day."],
+  ["Crawford Long", "1842", "Dokter Georgia yang lebih dulu memakai eter untuk operasi pada 1842, namun baru mempublikasikannya tahun 1849."],
+  ["Horace Wells", "1844", "Dokter gigi yang memakai nitrous oxide untuk mencabut gigi tanpa nyeri. Demonstrasi publiknya gagal, tapi idenya mengubah dunia."],
+  ["James Young Simpson", "1847", "Dokter kandungan Skotlandia yang memperkenalkan kloroform untuk meredakan nyeri persalinan."],
+  ["John Snow", "1853", "Memberikan kloroform pada Ratu Victoria saat melahirkan Pangeran Leopold. Juga dikenal sebagai bapak epidemiologi modern."],
+  ["Carl Koller", "1884", "Menemukan kokain sebagai anestesi topikal mata — awal mula anestesi lokal."],
+  ["August Bier", "1898", "Melakukan anestesi spinal pertama dengan kokain. Tahun 1908 ia juga memperkenalkan blok intravena (Bier block)."],
+  ["Harold Griffith", "1942", "Anestesiolog Kanada yang pertama memakai curare sebagai pelumpuh otot saat operasi — revolusi anestesi umum."],
+  ["Virginia Apgar", "1952", "Menciptakan skor APGAR untuk menilai bayi baru lahir dalam hitungan menit — dipakai di seluruh dunia hingga kini."],
+  ["Robert Macintosh", "1943", "Memperkenalkan laringoskop bilah lengkung yang namanya masih kita pakai setiap hari: bilah Macintosh."],
+  ["Alfred Kirstein", "1895", "Dokter Jerman yang pertama melakukan laringoskopi langsung untuk melihat pita suara."],
+  ["Ivan Magill", "1920-an", "Pelopor intubasi endotrakeal. Namanya abadi lewat forceps Magill dan teknik intubasi nasal."],
+  ["Archie Brain", "1981", "Menciptakan laryngeal mask airway (LMA), mengubah cara kita mengamankan jalan napas."],
+  ["Joseph Priestley", "1772", "Ilmuwan Inggris yang pertama kali menemukan gas nitrous oxide."],
+  ["Humphry Davy", "1800", "Menulis bahwa nitrous oxide bisa meredakan nyeri saat operasi dan menjulukinya 'laughing gas'."],
+  ["Friedrich Sertürner", "1804", "Apoteker muda Jerman yang mengisolasi morfin dari opium — alkaloid pertama yang berhasil dimurnikan."],
+  ["Paul Janssen", "1960", "Ahli farmakologi Belgia yang menemukan fentanil, opioid yang ratusan kali lebih kuat dari morfin."],
+  ["John Lundy", "1926", "Memperkenalkan istilah 'balanced anesthesia' dan ikut mempopulerkan tiopental intravena."],
+  ["Bjørn Ibsen", "1952", "Menyelamatkan pasien polio Kopenhagen dengan ventilasi tekanan positif — awal lahirnya ICU modern."],
+  ["John B. Glen", "1977", "Ilmuwan yang mengembangkan propofol, obat induksi yang kini paling banyak dipakai di dunia."]
+];
+const PEARL = [
+  "Sulit ventilasi sungkup? Ingat MOANS: Mask seal, Obesity/Obstruction, Age > 55, No teeth, Stiff lungs.",
+  "Desaturasi saat intubasi? Berhenti dan oksigenasi dulu. Pasien meninggal karena hipoksia, bukan karena gagal intubasi.",
+  "EtCO₂ yang menetap adalah konfirmasi terbaik bahwa ETT berada di trakea.",
+  "Hipotensi setelah spinal: cairan + vasopresor. Pada ibu hamil, geser uterus ke kiri.",
+  "Hiperkalemia dengan gangguan irama: kalsium dulu untuk menstabilkan membran jantung.",
+  "Laringospasme: CPAP O₂ 100% dan dalamkan anestesi. Bila tak membaik, suksinilkolin dosis kecil.",
+  "Ukuran ETT anak tanpa cuff ≈ (umur/4) + 4.",
+  "Hipertermia maligna: tanda paling awal sering kenaikan EtCO₂ yang tak terjelaskan. Terapinya dantrolen 2,5 mg/kg.",
+  "Toksisitas anestesi lokal (LAST): hentikan injeksi, amankan airway, berikan emulsi lipid 20% 1,5 mL/kg.",
+  "Puasa praoperasi: makanan berat 8 jam, makanan ringan 6 jam, ASI 4 jam, cairan jernih 2 jam.",
+  "Pasien syok: kurangi dosis induksi. Ketamin atau etomidat lebih stabil untuk hemodinamik.",
+  "Nyeri pascabedah itu multimodal: parasetamol + NSAID + regional, opioid sebagai penyelamat.",
+  "Saturasi turun setelah ekstubasi? Curigai sisa pelumpuh otot. Target TOF ratio ≥ 0,9 sebelum ekstubasi.",
+  "Bradikardia mendadak saat insuflasi laparoskopi sering refleks vagal: hentikan insuflasi, beri atropin bila perlu.",
+  "Suksinilkolin dihindari pada luka bakar luas setelah 24–48 jam, cedera saraf, dan hiperkalemia."
+];
+function lgImg(i, cls) { return `<span class="lgw ${cls || ""}"><img src="lg-${i + 1}.webp" alt="" onerror="this.remove()"><b>${esc(inisial(LEGENDA[i][0]))}</b></span>`; }
+// ---------------- KOTAK MISTERI ----------------
+const KOTAK_PELUANG = { b: [["xp", 55], ["kartu", 25], ["pearl", 12], ["perisai", 6], ["bingkai", 2]], g: [["xp", 38], ["kartu", 30], ["pearl", 16], ["perisai", 12], ["bingkai", 4]] };
+function kotakSyarat(lb) {
+  const kuis = (lb && lb.sudah) || selesaiHariIni("kuis"), fl = selesaiHariIni("flash") || fcDueHariIni() === 0;
+  const buka = (pfGet().kotak || {})[hariIni()] || {};
+  return { b: !!kuis, g: !!(kuis && fl), sudahB: !!buka.b, sudahG: !!buka.g };
+}
+function kotakCard(lb) {
+  const el = $("#kotak"); if (!el) return; const k = kotakSyarat(lb);
+  const item = (j, nama, img, ok, sudah, syarat) => `<button class="kotakb ${j} ${ok && !sudah ? "siap" : ""}" ${ok && !sudah ? `onclick="bukaKotak('${j}')"` : `onclick="go('album')"`}><span class="kimg"><img src="${img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${j === "g" ? "🎁" : "🎁"}'}))"></span><div><b>${nama}</b><small>${sudah ? "Sudah dibuka hari ini ✓" : ok ? "Siap dibuka — ketuk!" : syarat}</small></div></button>`;
+  el.innerHTML = `<div class="card kotakc"><div class="lbh"><b>🎁 Kotak misteri</b><button class="lnk" onclick="go('album')">Album ›</button></div><div class="kotakg">${item("b", "Kotak Biasa", "kotak-biasa.webp", k.b, k.sudahB, "Selesaikan kuis hari ini")}${item("g", "Kotak Emas", "kotak-emas.webp", k.g, k.sudahG, "Kuis + flashcard hari ini")}</div></div>`;
+}
+function kotakAcak(j) {
+  const pf = pfGet(), tab = KOTAK_PELUANG[j], tot = tab.reduce((a, x) => a + x[1], 0);
+  let r = Math.random() * tot, jenis = "xp"; for (const [k, w] of tab) { if ((r -= w) < 0) { jenis = k; break; } }
+  const xpAcak = () => j === "g" ? [15, 20, 25, 30][Math.floor(Math.random() * 4)] : [5, 10, 10, 15, 15, 20][Math.floor(Math.random() * 6)];
+  if (jenis === "kartu") { const b = LEGENDA.map((_, i) => i).filter(i => !pf.kartu.includes(String(i))); if (b.length) return { jenis, i: b[Math.floor(Math.random() * b.length)], r: "r" }; return { jenis: "xp", xp: 10, dup: "Semua kartu legenda sudah terkumpul", r: "c" }; }
+  if (jenis === "pearl") { const b = PEARL.map((_, i) => i).filter(i => !pf.pearl.includes(String(i))); if (b.length) return { jenis, i: b[Math.floor(Math.random() * b.length)], r: "e" }; return { jenis: "xp", xp: 15, dup: "Semua clinical pearl sudah terkumpul", r: "c" }; }
+  if (jenis === "perisai") return (pf.perisai || 0) >= 1 ? { jenis: "xp", xp: 20, dup: "Perisai streak-mu masih ada", r: "c" } : { jenis, r: "l" };
+  if (jenis === "bingkai") { const b = ["aurora", "galaxy"].filter(x => !pf.bkMilik.includes(x)); return b.length ? { jenis, id: b[Math.floor(Math.random() * b.length)], r: "m" } : { jenis: "xp", xp: 30, dup: "Semua bingkai langka sudah kamu punya", r: "c" }; }
+  return { jenis: "xp", xp: xpAcak(), r: "c" };
+}
+function bukaKotak(j) {
+  const k = kotakSyarat(CACHE.lbHome); if (!(j === "b" ? k.b && !k.sudahB : k.g && !k.sudahG)) return toast("Kotak belum bisa dibuka", true);
+  const h = kotakAcak(j), pf = pfGet(), kt = Object.assign({}, pf.kotak); kt[hariIni()] = Object.assign({}, kt[hariIni()], { [j]: 1 });
+  const patch = { kotak: kt };
+  if (h.jenis === "xp") patch.kotakXP = (pf.kotakXP || 0) + h.xp;
+  if (h.jenis === "kartu") patch.kartu = [...pf.kartu, String(h.i)];
+  if (h.jenis === "pearl") patch.pearl = [...pf.pearl, String(h.i)];
+  if (h.jenis === "perisai") patch.perisai = 1;
+  if (h.jenis === "bingkai") patch.bkMilik = [...pf.bkMilik, h.id];
+  pfSet(patch);
+  const dur = { c: 900, r: 1300, e: 1700, l: 2300, m: 3200 }[h.r];
+  modal(`<div class="kbox r-${h.r} ${j}"><div class="kburst"></div><div class="kdim"></div><small class="kun">${j === "g" ? "KOTAK EMAS" : "KOTAK MISTERI"}</small>
+  <div class="kchest shake" style="--d:${dur}ms"><img src="kotak-${j === "g" ? "emas" : "biasa"}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'🎁'}))"></div><div class="kisi"></div></div>`);
+  try { navigator.vibrate && navigator.vibrate(h.r === "m" ? [60, 60, 60, 60, 80, 60, 120, 60, 400] : h.r === "l" ? [60, 50, 80, 50, 250] : [40, 40, 60]); } catch {}
+  setTimeout(() => kotakReveal(h, j), dur);
+}
+function kotakReveal(h, j) {
+  const box = $(".kbox"); if (!box) return; box.classList.add("open");
+  const total = pfGet(); let isi = "";
+  if (h.jenis === "xp") isi = `<div class="kxp">+${h.xp} XP</div><p class="kket">${h.dup ? esc(h.dup) + " — diganti XP" : "XP tambahan untuk naik level!"}</p>`;
+  if (h.jenis === "kartu") isi = `<span class="ktag" style="color:#60a5fa">KARTU LEGENDA · RARE</span><div class="lgcard flip">${lgImg(h.i, "big")}<b>${esc(LEGENDA[h.i][0])}</b><small>${LEGENDA[h.i][1]}</small><p>${esc(LEGENDA[h.i][2])}</p></div><p class="kket">${total.kartu.length}/${LEGENDA.length} kartu terkumpul</p>`;
+  if (h.jenis === "pearl") isi = `<span class="ktag" style="color:#c084fc">CLINICAL PEARL · EPIC</span><div class="pearlc">💎<p>${esc(PEARL[h.i])}</p></div><p class="kket">${total.pearl.length}/${PEARL.length} pearl terkumpul</p>`;
+  if (h.jenis === "perisai") isi = `<span class="ktag" style="color:#fbbf24">LEGENDARY</span><div class="kshield"><img src="perisai.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'🛡️'}))"></div><h3>Perisai Streak!</h3><p class="kket">Kalau suatu hari lupa kuis, streak-mu otomatis terlindungi sekali.</p>`;
+  if (h.jenis === "bingkai") { const nm = BINGKAI.find(b => b[0] === h.id)[1]; isi = `<div class="ksuper">✨ SUPER RARE! ✨</div><div class="kbk"><span class="bkw bk-${h.id}" style="--bs:5px">${avatarInti(S.nama, 110, S.nim)}</span></div><h3>Bingkai ${nm}</h3><p class="kket">Bingkai super langka! Pasang di menu Etalase supaya semua teman melihatnya.</p>`; }
+  box.querySelector(".kisi").innerHTML = isi + `<div class="two"><button class="btn ghost" onclick="closeModal();go('album')">Album</button><button class="btn" onclick="closeModal();goReplace('home')">Mantap! 🔥</button></div>`;
+  konfeti({ c: 60, r: 100, e: 140, l: 200, m: 320 }[h.r]);
+  if (h.r === "m") setTimeout(() => konfeti(260), 700);
+}
+ROUTES.album = async () => {
+  if (S.role !== "koas") return go("home");
+  const pf = pfGet(), kt = pf.kartu.map(Number), pr = pf.pearl.map(Number);
+  shell("Album Koleksi", `<div class="card achhd"><b>${kt.length}<small>/${LEGENDA.length}</small></b><div><span>Kartu Legenda Anestesi</span><small>Kumpulkan semua dari kotak misteri untuk membuka achievement Historian 📜 · 🛡️ Perisai: ${pf.perisai ? "1 siap" : "belum ada"} · 🎁 XP kotak: +${pf.kotakXP || 0}</small></div></div>
+  <div class="lggrid">${LEGENDA.map((l, i) => kt.includes(i) ? `<button class="lgcell on" onclick="lgInfo(${i})">${lgImg(i)}<small>${esc(l[0])}</small></button>` : `<div class="lgcell"><span class="lgw lk"><b>?</b></span><small>#${i + 1}</small></div>`).join("")}</div>
+  <div class="sec">💎 Clinical Pearl · ${pr.length}/${PEARL.length}</div>${pr.length ? pr.map(i => `<div class="pearlc kecil">💎<p>${esc(PEARL[i])}</p></div>`).join("") : `<p class="small muted">Belum ada. Pearl didapat dari kotak misteri.</p>`}
+  <div class="sec">🎁 Peluang kotak</div><div class="card small"><table class="kpel"><tr><th></th><th>Biasa</th><th>Emas</th></tr>${[["XP", "xp"], ["Kartu Legenda", "kartu"], ["Clinical Pearl", "pearl"], ["Perisai Streak", "perisai"], ["Bingkai super langka", "bingkai"]].map(([n, k]) => `<tr><td>${n}</td><td>${KOTAK_PELUANG.b.find(x => x[0] === k)[1]}%</td><td>${KOTAK_PELUANG.g.find(x => x[0] === k)[1]}%</td></tr>`).join("")}</table></div>`);
+};
+function lgInfo(i) { modal(`<div class="center"><div class="lgcard">${lgImg(i, "big")}<b>${esc(LEGENDA[i][0])}</b><small>${LEGENDA[i][1]}</small><p>${esc(LEGENDA[i][2])}</p></div><button class="btn ghost" onclick="closeModal()">Tutup</button></div>`); }
+// ---------------- PERISAI STREAK ----------------
+function perisaiCek(dk) {
+  const pf = pfGet(dk); if (!(pf.perisai >= 1)) return;
+  const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const set = new Set([...(dk.kuis || []).filter(k => sameNim(k.nim, S.nim)).map(k => String(k.tanggal).slice(0, 10)), ...pf.perisaiPakai]);
+  const d1 = new Date(); d1.setDate(d1.getDate() - 1); const d2 = new Date(); d2.setDate(d2.getDate() - 2);
+  const g = S.gelombang || {}; if (g.mulai && f(d1) < g.mulai) return;
+  if (!set.has(f(d1)) && set.has(f(d2))) { pfSet({ perisai: 0, perisaiPakai: [...pf.perisaiPakai, f(d1)] }); setTimeout(() => toast("🛡️ Perisai streak melindungi streak-mu kemarin!"), 1500); }
+}
+// ---------------- ETALASE: 3 lencana + gelar + bingkai ----------------
+function etalase() {
+  const dk = PF_DK || {}, milik = achMilik(dk), pf = pfGet(dk), n = pf.achN || {}, ids = Object.keys(milik), own = bkMilikSaya(dk);
+  ETA = { p: (pf.pajang || []).filter(x => milik[x]), g: pf.gelar || "", b: pf.bingkai || "" };
+  const draw = () => {
+    $("#etab").innerHTML = `<div class="sec">🎖️ Pajang 3 lencana (${ETA.p.length}/3)</div>${ids.length ? `<div class="achg kecil eta">${ids.map(id => `<button class="ab on r-${ACHMAP[id][2]} ${ETA.p.includes(id) ? "pilih" : ""}" onclick="etaP('${id}')"><img src="ach-${id}.webp" alt=""></button>`).join("")}</div>` : `<p class="small muted">Belum punya achievement.</p>`}
+    <div class="sec">🏷️ Gelar</div><div class="chips">${[["", "Tanpa gelar"], ...ids.map(id => [id, achNama(id, n[id])])].map(([id, t]) => `<button class="chip ${ETA.g === id ? "on" : ""}" onclick="ETA.g='${id}';etaDraw()">${esc(t)}</button>`).join("")}</div>
+    <div class="sec">🖼️ Bingkai avatar</div><div class="bkpil">${BINGKAI.map(([id, nm, sy]) => { const ok = own.has(id); return `<button class="${ETA.b === id ? "on" : ""} ${ok ? "" : "lk"}" ${ok ? `onclick="ETA.b='${id}';etaDraw()"` : `onclick="toast('🔒 ${esc(sy)}')"`}>${id ? `<span class="bkw bk-${id}" style="--bs:3px">${avatarInti(S.nama, 46, S.nim)}</span>` : avatarInti(S.nama, 46, S.nim)}<small>${ok ? nm : "🔒 " + nm}</small></button>`; }).join("")}</div>`;
+  };
+  window.etaDraw = draw;
+  modal(`<h3>✨ Atur etalase</h3><p class="small muted">Lencana, gelar, dan bingkai ini terlihat oleh teman dan dokter.</p><div id="etab"></div><div class="two"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="etaSimpan()">Simpan</button></div>`); draw();
+}
+let ETA = null;
+function etaP(id) { const i = ETA.p.indexOf(id); if (i >= 0) ETA.p.splice(i, 1); else if (ETA.p.length < 3) ETA.p.push(id); else return toast("Maksimal 3 lencana", true); etaDraw(); }
+function etaSimpan() { pfSet({ pajang: ETA.p, gelar: ETA.g, bingkai: ETA.b }); closeModal(); toast("Etalase tersimpan ✨"); const r = location.hash.slice(1) || "home"; goReplace(r); }
+function gelarTeks(p, nim) {
+  if (S && S.role === "koas" && sameNim(nim, S.nim)) { const pf = pfGet(); return pf.gelar && achMilik(PF_DK)[pf.gelar] ? achNama(pf.gelar, (pf.achN || {})[pf.gelar]) : ""; }
+  const g = p && p.pf && p.pf.g; return g && ACHMAP[g] ? achNama(g, (p.pf.n || {})[g]) : "";
+}
+// ---------------- RIVAL ----------------
+function rivalCard(lb, dk) {
+  const el = $("#rival"); if (!el || !lb || !lb.level || lb.level.length < 2) return;
+  const saya = hitungXP(dk).xp, lain = lb.level.filter(x => !sameNim(x.nim, S.nim)).map(x => ({ ...x, xp: Number(x.xp) || 0 })).sort((a, b) => b.xp - a.xp);
+  const atas = lain.filter(x => x.xp >= saya).pop(), bawah = lain.find(x => x.xp < saya);
+  el.innerHTML = atas ? `<button class="next rival" onclick="profilTeman('${esc(atas.nim)}')">${avatar(atas.nama, 40, atas.nim)}<div><small>🎯 Rivalmu</small><b>Kejar ${esc(atas.nama.split(" ")[0])}!</b><span>Selisih ${atas.xp - saya + 1} XP lagi untuk menyalip · kuis, flashcard & battle</span></div><span class="go">›</span></button>`
+    : `<div class="next rival top"><span class="ic">👑</span><div><small>Puncak peringkat level</small><b>Kamu di posisi #1!</b><span>${bawah ? `${esc(bawah.nama.split(" ")[0])} mengejar, selisih ${saya - bawah.xp} XP` : "Pertahankan!"}</span></div></div>`;
+}
 function hitungXP(dk) {
   const kz = (dk.kuis || []).filter(x => sameNim(x.nim, S.nim)), pres = dk.server ? dk.presentasi || [] : [];
   const st = fcState(), hafal = DOSIS.filter((_, i) => st[i] && st[i].box >= 4).length;
@@ -1040,7 +1254,8 @@ function hitungXP(dk) {
     ["⚔️", "Battle (main/menang)", bt.length * 5 + menang * 25],
     ["👏", "Tepuk tangan diterima", (dk.tepukTotal || 0) * 5],
     ["🎯", "Misi mingguan selesai", xpMisi(dk).xp],
-    ["🏅", "Achievement", S && S.role === "koas" ? achXP(dk) : 0]];
+    ["🏅", "Achievement", S && S.role === "koas" ? achXP(dk) : 0],
+    ["🎁", "Kotak misteri", S && S.role === "koas" ? pfGet(dk).kotakXP || 0 : 0]];
   const xp = rincian.reduce((a, r) => a + r[2], 0), i = levelDari(xp), nx = LEVEL[i + 1];
   return { xp, rincian, i, lv: i + 1, ic: LEVEL[i][1], nama: LEVEL[i][2], tier: LEVEL[i][3], next: nx, pct: nx ? (xp - LEVEL[i][0]) / (nx[0] - LEVEL[i][0]) : 1 };
 }
@@ -1243,10 +1458,12 @@ function profilTeman(nim) {
   const nama = p ? p.nama : (h || t || {}).nama || "Koas";
   const xp = p ? p.xp : 0, li = levelDari(xp), rank = p ? lb.level.indexOf(p) : -1, nx = LEVEL[li + 1];
   const bisa = S.role === "koas" && !sameNim(nim, S.nim);
-  modal(`<div class="center prof2"><div class="pav2">${avatar(nama, 88, nim)}${emblem(xp, 52, li)}</div><h3 style="margin:6px 0 0">${esc(nama)}</h3><p class="small muted" style="margin:2px 0 8px">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}${rank >= 0 ? ` · peringkat #${rank + 1}` : ""}</p>
+  modal(`<div class="center prof2"><div class="pav2">${avatar(nama, 88, nim)}${emblem(xp, 52, li)}</div><h3 style="margin:6px 0 0">${esc(nama)}</h3>${gelarTeks(p, nim) ? `<div class="gelar">${esc(gelarTeks(p, nim))}</div>` : ""}<p class="small muted" style="margin:2px 0 8px">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}${rank >= 0 ? ` · peringkat #${rank + 1}` : ""}</p>
   <div class="xpbar"><div style="width:${Math.round((nx ? (xp - LEVEL[li][0]) / (nx[0] - LEVEL[li][0]) : 1) * 100)}%"></div><span>${xp}${nx ? " / " + nx[0] : ""} XP</span></div></div>
   ${p && p.hari !== undefined ? `<div class="pgrid"><div><b>${p.hari}</b>hari kuis</div><div><b>${p.skor}</b>total skor</div><div><b>🔥 ${p.streak}</b>streak terbaik</div><div><b>${p.w}-${p.l}${p.seri ? "-" + p.seri : ""}</b>battle M-K${p.seri ? "-S" : ""}</div><div><b>👏 ${p.tepuk}</b>tepuk diterima</div><div><b>${h ? h.skor : "–"}</b>skor hari ini</div></div>` : `<p class="small muted center">Statistik lengkap tampil setelah server diperbarui.</p>`}
-  ${p && p.ach ? `<div class="sec" style="margin-top:10px">🏅 Achievement · ${p.ach.length}/${ACH.length}</div>${p.ach.length ? achGrid(p.ach, true) : `<p class="small muted center">Belum ada achievement.</p>`}` : ""}
+  ${(() => { const me = S.role === "koas" && sameNim(nim, S.nim), pj = me ? (pfGet().pajang || []) : ((p && p.pf && p.pf.p) || []), nn = me ? (pfGet().achN || {}) : ((p && p.pf && p.pf.n) || {}), ach = me ? Object.keys(achMilik(PF_DK)) : (p && p.ach) || [];
+    return (pj.length ? `<div class="etl">${pj.filter(id => ACHMAP[id]).map(id => `<span class="aimgw t${STACK[id] ? achTier(id, nn[id] || 1) : 1}"><img src="ach-${id}.webp" alt=""><small>${esc(achNama(id, nn[id]))}</small></span>`).join("")}</div>` : "")
+      + (p && p.ach !== undefined || me ? `<div class="sec" style="margin-top:10px">🏅 Achievement · ${ach.length}/${ACH.length}</div>${ach.length ? achGrid(ach, true, null, nn) : `<p class="small muted center">Belum ada achievement.</p>`}` : ""); })()}
   ${p && p.dpk ? `<p class="small muted center">🎓 DPK: ${esc(String(p.dpk).replace(/,.*$/, ""))}</p>` : ""}
   ${bisa ? `<button class="btn" onclick="closeModal();buatBattle('${esc(nim)}')">⚔️ Tantang battle</button>` : ""}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
 }
@@ -1265,6 +1482,12 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.21.0", "7 Des 2026", [
+    ["koas", "🎁", "Kotak misteri harian", "Selesai kuis = Kotak Biasa, plus flashcard = Kotak Emas. Isinya XP, Kartu Legenda, Clinical Pearl, Perisai Streak, sampai bingkai super langka!"],
+    ["koas", "⭐", "Achievement bertingkat", "King of the Week, Flawless, Unstoppable & lainnya bisa naik tingkat: Reigning King, Emperor, Godlike…"],
+    ["koas", "✨", "Etalase & bingkai", "Pajang 3 lencana favorit, pilih gelar, dan pasang bingkai avatar."],
+    ["koas", "🎯", "Rival", "Kartu rival di beranda dan notifikasi saat ada yang menyalipmu."],
+    ["staf", "✨", "Profil koas makin lengkap", "Ketuk nama koas untuk melihat etalase lencana, gelar, dan bingkainya."]]],
   ["1.20.0", "6 Des 2026", [
     ["koas", "🏅", "Achievement!", "21 lencana dari Common sampai Legendary — 3 di antaranya rahasia. Buka di menu Achievement."],
     ["koas", "🃏", "Flashcard tebak dosis", "Sekarang pilih dosis yang benar dari 4 pilihan. Hanya jawaban benar yang dihitung hafal."],
