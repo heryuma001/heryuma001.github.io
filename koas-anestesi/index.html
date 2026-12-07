@@ -417,6 +417,13 @@ body.hofpg main .muted,body.hofpg main .kosong{color:#d9c79d}
 .achpop.starpop .aimg{filter:drop-shadow(0 0 34px rgba(251,191,36,.9))}
 .apby{margin:2px 0 10px;font-size:12px;color:#e2e8f0;line-height:1.8}.apby .nstaf{color:#fff;font-size:14px}
 .kotakb.hadiah{width:100%;margin-top:8px}
+.tur{position:fixed;inset:0;z-index:60}.turhole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(8,10,30,.72),0 0 0 3px #fbbf24,0 0 24px 6px rgba(251,191,36,.6);transition:all .3s;pointer-events:none;animation:turp 1.6s ease-in-out infinite}
+@keyframes turp{50%{box-shadow:0 0 0 9999px rgba(8,10,30,.72),0 0 0 3px #fbbf24,0 0 34px 10px rgba(251,191,36,.8)}}
+.turbox{position:fixed;left:14px;right:14px;background:var(--card);color:var(--tx);border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4);animation:hofin2 .35s both}.turbox small{color:var(--mu);font-weight:700}.turbox b{display:block;font-size:17px;margin:2px 0 4px}.turbox p{margin:0 0 10px;font-size:14px;line-height:1.45}.turbox .two{margin:0}
+.saran{border:1.5px solid rgba(245,158,11,.5);background:linear-gradient(160deg,rgba(254,243,199,.6),var(--card) 60%)}[data-theme=dark] .saran{background:linear-gradient(160deg,rgba(120,53,15,.35),var(--card) 60%)}.tpk.star{background:linear-gradient(135deg,#fde68a,#f59e0b);border:0;font-size:18px}
+.ptp.hero{position:relative;overflow:hidden;margin:-14px -14px 12px;padding:28px 18px 22px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 30%,#3b1d6e,#0f0a1f 75%)}.ptp.hero .aburst{position:absolute;left:50%;top:55%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(rgba(253,224,71,.16) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);animation:hputar 40s linear infinite}
+.ptp.hero>*{position:relative}.ptp.hero small{letter-spacing:2px;font-weight:800;color:#e9d5ff}.ptp.hero h1{margin:6px 0;font-size:26px;background:linear-gradient(180deg,#fff,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}.ptp.hero p{color:#ddd3f5;margin:0 0 12px}.ptlv{display:block;margin-top:6px;color:#fde68a}
+.kesan p{margin:0 0 6px;font-style:italic;font-size:15px}.hofwin{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#2a1546,#5b3a0e);color:#fde68a}.hofwin img{width:64px}.hofwin b{display:block;color:#fff}.ptpend p{font-size:15px;line-height:1.5}
 .hof.aktif{border-color:#f59e0b}.hrow2{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}.hrow2>div{flex:1}.hrow2 small{display:block;color:var(--mu);font-size:11px;text-transform:uppercase}.hic{font-size:28px;width:36px;text-align:center}
 .soro .sorow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--bd)}.soro .sorow>div{flex:1;font-size:14px}.soro .ic{font-size:22px}
 .sorow.baru{background:linear-gradient(90deg,rgba(245,158,11,.12),transparent);border-radius:10px;padding-left:6px}
@@ -435,7 +442,7 @@ body.hofpg main .muted,body.hofpg main .kosong{color:#d9c79d}
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.22.0"></script>
-<script src="app.js?v=1.22.0"></script>
+<script src="content.js?v=1.23.0"></script>
+<script src="app.js?v=1.23.0"></script>
 </body>
 </html>

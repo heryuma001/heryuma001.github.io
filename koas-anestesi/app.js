@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.22.0";
+const APP_VERSION = "1.23.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -539,11 +539,13 @@ ROUTES.home = async () => {
         store.set(lvKey, xp.lv);
         if (dk.server >= 8 && store.get("xpKirim_" + S.nim) !== xp.xp) api("setXP", { xp: xp.xp }).then(() => store.set("xpKirim_" + S.nim, xp.xp)).catch(() => {});
         setTimeout(() => { achCek(dk, lb); apCek(dk); }, 600);
+        if (!turMulai.st) { turMulai.st = 1; setTimeout(() => { if (!$("#modal").classList.contains("open")) turMulai("koas"); else turMulai.tunda = 1; }, 2500); }
       }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
       const bc = $("#btc"); if (bc) bc.innerHTML = masuk.length ? `<button class="next battle" onclick="mainBattle('${masuk[0].id}')"><img class="bthumb" src="battle.webp" alt=""><div><small>Tantangan battle!</small><b>${esc(masuk[0].namaP)} menantangmu</b><span>${masuk.length > 1 ? `+${masuk.length - 1} tantangan lain · ` : ""}5 soal · ketuk untuk terima</span></div><span class="go">›</span></button>` : "";
       const bb = $("#btBadge"); if (bb) { bb.textContent = masuk.length || ""; bb.style.display = masuk.length ? "" : "none"; }
-      const wc = $("#wrc"); if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
+      const wc = $("#wrc"); if (wc && stasePenutupan(S.gelombang)) wc.innerHTML = `<button class="next wrapped" onclick="go('penutupan')"><span class="ic">🎬</span><div><small>Stase selesai</small><b>Penutupan stase-mu sudah siap</b><span>Lencana terbaik, keterampilan, dan kesan dari dokter</span></div><span class="go">›</span></button>`;
+      else if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
       if (!dariCache) { kabarCard(dk); }
       pgCard(dk.pengumuman);
       if (!dariCache && !sekali) { sekali = true; pengingatHarian(lb, dk); }
@@ -560,6 +562,7 @@ ROUTES.home = async () => {
       <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>siap ujian</div></div>
       <div id="soro"></div>
       <div id="aksi">${S.gid ? SK(1) : ""}</div>
+      <div id="saran"></div>
       <div id="colek"></div>
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
@@ -575,7 +578,7 @@ ROUTES.home = async () => {
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
         soroStaf(d);
-        lbCard(S.gid, d.lb); colekCard(d); if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
+        lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 1200); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
       });
     };
     if (gl.length) gambar();
@@ -663,7 +666,7 @@ ROUTES.akun = () => {
   const perluIzin = NATIVE ? !NATIVE.notifEnabled() : ("Notification" in window && Notification.permission !== "granted");
   shell("Akun", `<div class="card prof">${avatar(koas || isDpk() ? S.nama : "Admin Sekretariat", 56, koas ? S.nim : undefined)}<div><b>${esc(koas ? S.nama : (isDpk() ? S.nama : "Admin / Sekretariat"))}</b>
     <span class="small muted">${koas ? "Koas · NIM " + esc(S.nim) + "<br>" + esc(S.gelombang.nama) : isDpk() ? "Dokter Pembimbing Klinik" : "Admin / Sekretariat"}</span></div></div>
-  ${koas ? `<button class="row" onclick="go('ach')"><span class="ic">🏅</span><div><b>Achievement Saya</b><span class="small muted">Koleksi lencana — ada yang rahasia</span></div><span class="go">›</span></button><button class="row" onclick="etalase()"><span class="ic">✨</span><div><b>Etalase & bingkai</b><span class="small muted">Pajang lencana, gelar, dan bingkai avatar</span></div><span class="go">›</span></button><button class="row" onclick="go('album')"><span class="ic">📜</span><div><b>Album koleksi</b><span class="small muted">Kartu Legenda Anestesi & Clinical Pearl</span></div><span class="go">›</span></button>` : ""}
+  ${koas ? `<button class="row" onclick="go('ach')"><span class="ic">🏅</span><div><b>Achievement Saya</b><span class="small muted">Koleksi lencana — ada yang rahasia</span></div><span class="go">›</span></button><button class="row" onclick="etalase()"><span class="ic">✨</span><div><b>Etalase & bingkai</b><span class="small muted">Pajang lencana, gelar, dan bingkai avatar</span></div><span class="go">›</span></button><button class="row" onclick="go('home');setTimeout(()=>turMulai('koas',1),1800)"><span class="ic">🧭</span><div><b>Ulangi tur fitur</b><span class="small muted">Kenalan lagi dengan fitur-fitur aplikasi</span></div><span class="go">›</span></button><button class="row" onclick="go('album')"><span class="ic">📜</span><div><b>Album koleksi</b><span class="small muted">Kartu Legenda Anestesi & Clinical Pearl</span></div><span class="go">›</span></button>` : ""}
   ${koas ? `<button class="row" onclick="pilihAvatar()"><span class="ic">🧑‍⚕️</span><div><b>Avatar Saya</b><span class="small muted">Pilih karakter yang tampil di peringkat & battle</span></div><span class="go">›</span></button>
   <button class="row" onclick="go('profil')"><span class="ic">👤</span><div><b>Profil Saya</b><span class="small muted">Perbaiki nama / NIM</span></div><span class="go">›</span></button>
   <button class="row" onclick="go('dpk')"><span class="ic">👨‍⚕️</span><div><b>DPK Saya</b><span class="small muted">${esc(S.dpk || "Belum dipilih")}</span></div><span class="go">›</span></button>
@@ -1016,7 +1019,7 @@ function achCek(dk, lb) {
   if (baru.length) { ACHQ.push(...baru); if (!$("#modal").classList.contains("open")) achNext(); }
 }
 function achNext() {
-  const q = ACHQ.shift(); if (!q) return closeModal();
+  const q = ACHQ.shift(); if (!q) { closeModal(); if (turMulai.tunda) { turMulai.tunda = 0; setTimeout(() => turMulai("koas"), 500); } return; }
   if (q.ap) { const [h, kf] = apPopup(q.ap); if (!h) return achNext(); modal(h); konfeti(kf); try { navigator.vibrate && navigator.vibrate([80, 40, 120, 40, 200]); } catch {} return; }
   if (typeof q === "object") {
     const { id, n } = q, t = achTier(id, n), [, , r] = ACHMAP[id], [, nm, kt] = STACK[id][t - 2], warna = RAR[r][1];
@@ -1303,10 +1306,10 @@ async function kirimAp(jenis, nim, kunci, catatan) {
   toast({ bintang: "🌟 Bintang Dokter terkirim!", skill: "🩺 Lencana keterampilan disahkan!", kotak: "🎁 Kotak Emas terkirim!", colek: "👋 Colek terkirim" }[jenis]);
   return r;
 }
-function beriBintang(nim, nama) {
+function beriBintang(nim, nama, isi) {
   const q = apKuota("bintang");
   modal(`<div class="center"><img src="ach-favorite.webp" alt="" style="width:110px"><h3>Beri Bintang Dokter</h3><p class="small muted">untuk <b>${esc(nama)}</b>${q !== null ? ` · sisa jatah minggu ini: <b>${q}</b>/3` : ""}</p></div>
-  <label>Catatan singkat (opsional)</label><textarea id="apc" rows="2" maxlength="140" placeholder="mis. Presentasi CR-nya mantap!"></textarea>
+  <label>Catatan singkat (opsional)</label><textarea id="apc" rows="2" maxlength="140" placeholder="mis. Presentasi CR-nya mantap!">${esc(isi || "")}</textarea>
   <div class="two"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="kirimAp('bintang','${esc(nim)}','',$('#apc').value).then(()=>closeModal())">🌟 Kirim bintang</button></div>`);
 }
 function beriSkill(nim, nama) {
@@ -1330,6 +1333,72 @@ function colekCard(d) {
   el.innerHTML = `<div class="card"><div class="lbh"><b>👋 Belum kuis hari ini (${belum.length})</b></div><p class="small muted" style="margin:0 0 6px">Colek untuk mengingatkan — koas menerima notifikasi dari Anda.</p>
   ${belum.slice(0, 20).map(x => `<div class="row lbrow">${avatar(x.nama, 34, x.nim)}<div><b>${esc(x.nama)}</b><span class="small muted">${x.terakhir ? "terakhir kuis " + tgl(new Date(x.terakhir + "T12:00:00")) : "belum pernah kuis"}</span></div>${sudah.has(normNim(x.nim)) ? `<button class="tpk" disabled>✓</button>` : `<button class="tpk" onclick="event.stopPropagation();colek('${esc(x.nim)}',this)">👋</button>`}</div>`).join("")}</div>`;
 }
+// ---------------- TUR SINGKAT FITUR ----------------
+const TUR = {
+  koas: [["#next", "🧭 Langkah berikutmu", "Kartu ini selalu memberi tahu satu hal terpenting yang perlu kamu kerjakan hari ini."],
+    ["#kotak", "🎁 Kotak misteri", "Selesai kuis = Kotak Biasa. Kuis + flashcard = Kotak Emas. Isinya XP, Kartu Legenda, sampai bingkai super langka!"],
+    ["#rival", "🎯 Rival", "Teman yang tepat di atasmu. Kejar XP-nya — kamu juga dapat notifikasi kalau ada yang menyalip."],
+    ["#lenc", "🏅 Level & achievement", "Kumpulkan XP untuk naik level, buka 23 lencana, dan pajang yang terbaik di etalase."],
+    [".grid.g4", "⚡ Menu cepat", "Kuis harian, Battle dengan teman, Flashcard dosis, Peringkat, dan koleksi Achievement ada di sini."]],
+  staf: [[".welcome", "🌙 Selamat datang", "Identitas Anda tampil di setiap apresiasi yang Anda berikan kepada koas."],
+    ["#colek", "👋 Colek koas", "Daftar koas yang belum kuis hari ini. Satu ketukan untuk mengingatkan mereka."],
+    ["#saran", "💡 Saran bintang", "Rekomendasi koas yang layak diapresiasi. Hanya saran — bintang terkirim setelah Anda menekan Kirim."],
+    [".grid", "🏅 Peringkat & Level", "Ketuk nama koas di Peringkat untuk memberi Bintang, lencana keterampilan, Kotak Emas, atau colek."]]
+};
+function turMulai(jenis, paksa) {
+  const key = "tur1_" + jenis + "_" + (S.nim || S.nama || ""); if (!paksa && store.get(key)) return; store.set(key, 1);
+  const langkah = TUR[jenis].filter(([sel]) => { const e = $(sel); return e && e.offsetHeight > 0; }); if (!langkah.length) return;
+  let i = 0; const ov = document.createElement("div"); ov.className = "tur"; document.body.appendChild(ov);
+  const tampil = () => {
+    const [sel, j, t] = langkah[i], e = $(sel); e.scrollIntoView({ block: "center" });
+    setTimeout(() => { const r = e.getBoundingClientRect(), bawah = r.top < innerHeight / 2;
+      ov.innerHTML = `<div class="turhole" style="top:${r.top - 6}px;left:${r.left - 6}px;width:${r.width + 12}px;height:${r.height + 12}px"></div><div class="turbox" style="${bawah ? `top:${Math.min(r.bottom + 14, innerHeight - 190)}px` : `bottom:${Math.min(innerHeight - r.top + 14, innerHeight - 190)}px`}"><small>${i + 1}/${langkah.length}</small><b>${j}</b><p>${t}</p><div class="two"><button class="btn ghost" id="turx">Lewati</button><button class="btn" id="turn">${i < langkah.length - 1 ? "Lanjut ›" : "Mengerti 👍"}</button></div></div>`;
+      $("#turx").onclick = () => ov.remove(); $("#turn").onclick = () => { if (++i >= langkah.length) { ov.remove(); scrollTo(0, 0); } else tampil(); };
+    }, 350);
+  };
+  tampil();
+}
+// ---------------- SARAN BINTANG UNTUK DOKTER (hanya saran) ----------------
+function saranBintang(d) {
+  const el = $("#saran"); if (!el || !isDpk() || !d.kuis || !d.koas) return;
+  const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const sn = new Date(); sn.setDate(sn.getDate() - (sn.getDay() + 6) % 7); const snl = new Date(sn); snl.setDate(snl.getDate() - 7);
+  const s0 = f(sn), s1 = f(snl), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "bintang" && a.dari === S.nama && a.tanggal >= s0).map(a => normNim(a.nim)));
+  const kand = d.koas.filter(k => !sudah.has(normNim(k.nim))).map(k => {
+    const kz = d.kuis.filter(x => sameNim(x.nim, k.nim)), ini = kz.filter(x => x.tanggal >= s0), lalu = kz.filter(x => x.tanggal >= s1 && x.tanggal < s0);
+    const rata = a => a.length ? a.reduce((p, x) => p + Number(x.skor), 0) / a.length : 0, naik = ini.length && lalu.length ? Math.round(rata(ini) - rata(lalu)) : 0;
+    const sempurna = ini.filter(x => Number(x.skor) >= 100).length, st = streakKuis(kz), acc = JENIS.filter(j => j.koreksi && latest(d.tugas, k.nim, j.id)?.status === "ACC" && String(latest(d.tugas, k.nim, j.id).waktu || "").slice(0, 10) >= s0).length;
+    const alasan = []; let skor = 0;
+    if (naik >= 20) { alasan.push(`rata-rata kuis naik ${naik} poin dari minggu lalu`); skor += naik; }
+    if (sempurna) { alasan.push(`${sempurna}× skor sempurna minggu ini`); skor += 30 * sempurna; }
+    if (st >= 5) { alasan.push(`kuis ${st} hari berturut-turut`); skor += st * 4; }
+    if (acc) { alasan.push(`makalah ACC minggu ini`); skor += 25; }
+    return { k, alasan, skor };
+  }).filter(x => x.skor > 0).sort((a, b) => b.skor - a.skor).slice(0, 3);
+  if (!kand.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="card saran"><div class="lbh"><b>💡 Layak dapat bintang?</b><span class="small muted">hanya saran</span></div>${kand.map(({ k, alasan }) => `<div class="row lbrow">${avatar(k.nama, 36, k.nim)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(alasan.join(" · "))}</span></div><button class="tpk star" onclick="beriBintang('${esc(k.nim)}','${esc(k.nama)}','${esc(alasan[0].replace(/^./, c => c.toUpperCase()))}! 👏')">🌟</button></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk 🌟 untuk membuka jendela Beri Bintang — bintang baru terkirim setelah Anda menekan Kirim.</p></div>`;
+}
+// ---------------- PENUTUPAN STASE ----------------
+function stasePenutupan(g) { return g && g.selesai && hariIni() >= g.selesai; }
+ROUTES.penutupan = async () => {
+  if (S.role !== "koas") return go("home");
+  shell("Penutupan Stase", `<div id="ptp">${SK(3)}</div>`);
+  await live("dashboardKoas", {}, dk => {
+    PF_DK = dk; const g = S.gelombang, xp = hitungXP(dk), kz = (dk.kuis || []).filter(x => sameNim(x.nim, S.nim)), milik = Object.keys(achMilik(dk)), nn = pfGet(dk).achN || {};
+    const urut = { l: 0, e: 1, r: 2, c: 3 }, top = milik.filter(id => ACHMAP[id]).sort((a, b) => urut[ACHMAP[a][2]] - urut[ACHMAP[b][2]]).slice(0, 3);
+    const kesan = apSaya(dk).filter(a => (a.jenis === "bintang" || a.jenis === "skill") && a.catatan), sk = skillSaya(dk), bt = bintangN(dk);
+    const lb = dk.lb || {}, juara = (lb.total || [])[0], lvTop = (lb.level || [])[0], hof = (juara && sameNim(juara.nim, S.nim)) || (lvTop && sameNim(lvTop.nim, S.nim));
+    $("#ptp").innerHTML = `<div class="ptp hero"><div class="aburst"></div><small>STASE ANESTESI · ${esc(g.nama.replace("Gelombang ", ""))}</small><h1>Terima kasih, ${esc(S.nama.split(" ")[0])}!</h1><p>Lima minggu belajar di kamar operasi, ICU, dan IGD telah selesai. Inilah jejakmu.</p>${avatar(S.nama, 96, S.nim)}${emblem(xp.xp, 64, xp.i)}<b class="ptlv">${xp.nama} · ${xp.xp} XP</b></div>
+    <div class="pgrid"><div><b>${kz.length}</b>hari kuis</div><div><b>🔥 ${streakTerpanjang(kz)}</b>streak terbaik</div><div><b>${milik.length}</b>achievement</div><div><b>🩺 ${sk.length}</b>keterampilan</div><div><b>🌟 ${bt}</b>bintang dokter</div><div><b>📜 ${pfGet(dk).kartu.length}</b>kartu legenda</div></div>
+    ${top.length ? `<div class="sec">🏅 Lencana terbaikmu</div><div class="etl">${top.map(id => `<span class="aimgw t${STACK[id] ? achTier(id, nn[id] || 1) : 1}"><img src="ach-${id}.webp" alt=""><small>${esc(achNama(id, nn[id]))}</small></span>`).join("")}</div>` : ""}
+    ${sk.length ? `<div class="sec">🩺 Keterampilan klinis</div>${skillGrid(sk.map(a => ({ k: a.kunci, dari: a.dari, tanggal: a.tanggal })))}` : ""}
+    ${kesan.length ? `<div class="sec">💬 Kesan dari dokter</div>${kesan.map(a => `<div class="card kesan"><p>“${esc(a.catatan)}”</p><span class="small">${namaStaf(a.dari)}</span></div>`).join("")}` : ""}
+    ${hof ? `<div class="card hofwin" onclick="go('hof')"><img src="hof.webp" alt=""><div><b>Namamu tercatat di Hall of Fame! 🏛️</b><span class="small">Abadi untuk gelombang-gelombang berikutnya.</span></div></div>` : ""}
+    <div class="card center ptpend"><p>Semoga ilmu airway, obat, dan kegawatan dari stase ini menemanimu di mana pun nanti bertugas. Sampai jumpa, dokter muda! 💙</p><small class="muted">— SMF Anestesiologi & Terapi Intensif RSUD H. Moh. Ruslan</small></div>
+    <button class="btn" onclick="go('wrapped')">🎞️ Lihat Stase Wrapped</button><button class="btn ghost" onclick="go('hof')">🏛️ Hall of Fame</button>`;
+    if (!store.get("ptp_konf_" + S.nim)) { store.set("ptp_konf_" + S.nim, 1); konfeti(200); }
+  });
+};
 function hitungXP(dk) {
   const kz = (dk.kuis || []).filter(x => sameNim(x.nim, S.nim)), pres = dk.server ? dk.presentasi || [] : [];
   const st = fcState(), hafal = DOSIS.filter((_, i) => st[i] && st[i].box >= 4).length;
@@ -1579,6 +1648,10 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.23.0", "7 Des 2026", [
+    ["semua", "🧭", "Tur singkat fitur", "Pengenalan fitur-fitur utama saat pertama membuka aplikasi. Bisa diulang dari menu Akun (koas)."],
+    ["staf", "💡", "Saran Bintang Dokter", "Rekomendasi koas yang layak diapresiasi di beranda. Hanya saran — Anda tetap yang memutuskan."],
+    ["koas", "🎬", "Penutupan stase", "Di hari terakhir stase, ada halaman kenangan: lencana terbaik, keterampilan klinis, dan kesan dari dokter."]]],
   ["1.22.0", "7 Des 2026", [
     ["koas", "🌟", "Bintang Dokter", "Dokter anestesi kini bisa memberimu bintang langsung — kumpulkan untuk Doctor's Favorite → Rising Star → Chosen One."],
     ["koas", "🩺", "Lencana keterampilan klinis", "First Intubation, Airway Guardian, LMA Rookie, IV Line Master, Code Blue Hero — disahkan langsung oleh dokter."],
