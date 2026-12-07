@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.21.0";
+const APP_VERSION = "1.21.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1482,7 +1482,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
-  ["1.21.0", "7 Des 2026", [
+  ["1.21.1", "7 Des 2026", [
     ["koas", "🎁", "Kotak misteri harian", "Selesai kuis = Kotak Biasa, plus flashcard = Kotak Emas. Isinya XP, Kartu Legenda, Clinical Pearl, Perisai Streak, sampai bingkai super langka!"],
     ["koas", "⭐", "Achievement bertingkat", "King of the Week, Flawless, Unstoppable & lainnya bisa naik tingkat: Reigning King, Emperor, Godlike…"],
     ["koas", "✨", "Etalase & bingkai", "Pajang 3 lencana favorit, pilih gelar, dan pasang bingkai avatar."],
