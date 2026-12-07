@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.0";
+const APP_VERSION = "1.23.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -539,7 +539,7 @@ ROUTES.home = async () => {
         store.set(lvKey, xp.lv);
         if (dk.server >= 8 && store.get("xpKirim_" + S.nim) !== xp.xp) api("setXP", { xp: xp.xp }).then(() => store.set("xpKirim_" + S.nim, xp.xp)).catch(() => {});
         setTimeout(() => { achCek(dk, lb); apCek(dk); }, 600);
-        if (!turMulai.st) { turMulai.st = 1; setTimeout(() => { if (!$("#modal").classList.contains("open")) turMulai("koas"); else turMulai.tunda = 1; }, 2500); }
+        if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("koas"), 2500); }
       }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
       const bc = $("#btc"); if (bc) bc.innerHTML = masuk.length ? `<button class="next battle" onclick="mainBattle('${masuk[0].id}')"><img class="bthumb" src="battle.webp" alt=""><div><small>Tantangan battle!</small><b>${esc(masuk[0].namaP)} menantangmu</b><span>${masuk.length > 1 ? `+${masuk.length - 1} tantangan lain · ` : ""}5 soal · ketuk untuk terima</span></div><span class="go">›</span></button>` : "";
@@ -578,7 +578,7 @@ ROUTES.home = async () => {
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
         soroStaf(d);
-        lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 1200); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
+        lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 2500); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
       });
     };
     if (gl.length) gambar();
@@ -1016,10 +1016,10 @@ function achCek(dk, lb) {
   const sp = $(".achstrip"); if (sp) sp.outerHTML = achStrip(dk);
   const server = (dk && dk.ach) || {};
   if (dk.server >= 12 && Object.keys(milik).some(id => !server[id])) api("setAch", { ids: Object.keys(milik) }).then(r => { if (r) { dk.ach = r; } }).catch(() => {});
-  if (baru.length) { ACHQ.push(...baru); if (!$("#modal").classList.contains("open")) achNext(); }
+  if (baru.length) { const kosong = !ACHQ.length; ACHQ.push(...baru); if (kosong) setelahModal(achNext); }
 }
 function achNext() {
-  const q = ACHQ.shift(); if (!q) { closeModal(); if (turMulai.tunda) { turMulai.tunda = 0; setTimeout(() => turMulai("koas"), 500); } return; }
+  const q = ACHQ.shift(); if (!q) return closeModal();
   if (q.ap) { const [h, kf] = apPopup(q.ap); if (!h) return achNext(); modal(h); konfeti(kf); try { navigator.vibrate && navigator.vibrate([80, 40, 120, 40, 200]); } catch {} return; }
   if (typeof q === "object") {
     const { id, n } = q, t = achTier(id, n), [, , r] = ACHMAP[id], [, nm, kt] = STACK[id][t - 2], warna = RAR[r][1];
@@ -1274,7 +1274,7 @@ function apCek(dk) {
   if (seen === null) { store.set(key, list.filter(a => Date.now() - new Date(a.waktu) > 3 * 864e5).map(a => a.id)); return apCek(dk); }
   const baru = list.filter(a => !seen.includes(a.id) && a.jenis !== "colek");
   if (!baru.length) return; store.set(key, [...seen, ...baru.map(a => a.id)].slice(-300));
-  baru.forEach(a => ACHQ.push({ ap: a })); if (!$("#modal").classList.contains("open")) achNext();
+  const kosong = !ACHQ.length; baru.forEach(a => ACHQ.push({ ap: a })); if (kosong) setelahModal(achNext);
 }
 function apPopup(a) {
   const dr = String(a.dari || "").replace(/,.*$/, "");
@@ -1345,7 +1345,13 @@ const TUR = {
     ["#saran", "💡 Saran bintang", "Rekomendasi koas yang layak diapresiasi. Hanya saran — bintang terkirim setelah Anda menekan Kirim."],
     [".grid", "🏅 Peringkat & Level", "Ketuk nama koas di Peringkat untuk memberi Bintang, lencana keterampilan, Kotak Emas, atau colek."]]
 };
+function setelahModal(fn, cekQ, n = 0) {           // tunggu sampai tidak ada jendela/pop-up yang terbuka
+  const sibuk = $("#modal").classList.contains("open") || (cekQ && ACHQ.length) || $(".tur");
+  if (sibuk && n < 300) return setTimeout(() => setelahModal(fn, cekQ, n + 1), 700);
+  if (!sibuk) fn();
+}
 function turMulai(jenis, paksa) {
+  if (!paksa && ($("#modal").classList.contains("open") || ACHQ.length)) return setelahModal(() => turMulai(jenis, paksa), true);
   const key = "tur1_" + jenis + "_" + (S.nim || S.nama || ""); if (!paksa && store.get(key)) return; store.set(key, 1);
   const langkah = TUR[jenis].filter(([sel]) => { const e = $(sel); return e && e.offsetHeight > 0; }); if (!langkah.length) return;
   let i = 0; const ov = document.createElement("div"); ov.className = "tur"; document.body.appendChild(ov);
@@ -1648,7 +1654,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
-  ["1.23.0", "7 Des 2026", [
+  ["1.23.1", "7 Des 2026", [
     ["semua", "🧭", "Tur singkat fitur", "Pengenalan fitur-fitur utama saat pertama membuka aplikasi. Bisa diulang dari menu Akun (koas)."],
     ["staf", "💡", "Saran Bintang Dokter", "Rekomendasi koas yang layak diapresiasi di beranda. Hanya saran — Anda tetap yang memutuskan."],
     ["koas", "🎬", "Penutupan stase", "Di hari terakhir stase, ada halaman kenangan: lencana terbaik, keterampilan klinis, dan kesan dari dokter."]]],
@@ -1699,7 +1705,7 @@ function cekYangBaru() {
   if (!rilis.length) return;
   let coba = 0;
   const tampil = () => {
-    if ($("#modal.open")) { if (++coba < 8) setTimeout(tampil, 2500); return; }
+    if ($("#modal.open") || $(".tur")) { if (++coba < 20) setTimeout(tampil, 2000); return; }
     store.set(key, APP_VERSION);
     modal(`<div class="center"><div style="font-size:40px">✨</div><h3 style="margin:4px 0 2px">Yang baru di aplikasi</h3><p class="small muted" style="margin:0 0 8px">Versi ${APP_VERSION}</p></div>
     ${rilis.map(([v, tgl, it]) => `<div class="ybv"><small>v${v} · ${tgl}</small>${it.map(([, ic, t, s]) => `<div class="ybi"><span>${ic}</span><div><b>${esc(t)}</b><p>${esc(s)}</p></div></div>`).join("")}</div>`).join("")}
