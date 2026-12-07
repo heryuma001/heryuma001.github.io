@@ -262,6 +262,10 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 .resimg{width:190px;max-width:65%;display:block;margin:0 auto -6px}
 .next .bthumb{width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
 .emb{vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.nxemb{flex:none;position:relative;width:46px;text-align:center;margin-left:auto}.nxemb img{width:46px;height:46px;filter:grayscale(1) brightness(.35);opacity:.55}.nxemb span{position:absolute;top:10px;left:0;right:0;font-size:18px}.nxemb small{display:block;font-size:10px;color:#94a3b8;font-weight:700}
+.lvrow.kunci .emb{filter:grayscale(1) brightness(.35);opacity:.55}.lvrow.kunci{position:relative}.lvrow.kunci::after{content:"🔒";position:absolute;left:32px;top:50%;transform:translateY(-50%);font-size:20px}
+.lvlnk{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.aktif{font-weight:600;color:#64748b}.aktif.on{color:#059669}.aktif.lama{color:#dc2626}
 .lvl{cursor:pointer}.lvl .emb{flex:none;animation:melayang 3s ease-in-out infinite}@keyframes melayang{50%{transform:translateY(-4px)}}
 .xpbar{position:relative;height:18px;border-radius:9px;background:var(--bd);overflow:hidden;margin:5px 0 3px}.xpbar div{height:100%;border-radius:9px;background:linear-gradient(90deg,#f59e0b,#f97316,#ef4444);box-shadow:0 0 10px rgba(249,115,22,.5)}
 .xpbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
@@ -444,7 +448,7 @@ body.hofpg main .muted,body.hofpg main .kosong{color:#d9c79d}
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.23.6"></script>
-<script src="app.js?v=1.23.6"></script>
+<script src="content.js?v=1.24.0"></script>
+<script src="app.js?v=1.24.0"></script>
 </body>
 </html>

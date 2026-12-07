@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.6";
+const APP_VERSION = "1.24.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -536,10 +536,10 @@ ROUTES.home = async () => {
       lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); kotakCard(lb); rivalCard(lb, dk);
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
-      const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<button class="lnk" onclick="go('ach')">Koleksi achievement ›</button></div>`;
+      const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
       const lvKey = "lv_" + S.nim, lvLama = store.get(lvKey, 0);
       if (!dariCache) {
-        if (lvLama && xp.lv > lvLama) { konfeti(); modal(`<div class="center"><div class="lvup">${emblem(0, 170, xp.i)}</div><small class="muted">NAIK LEVEL!</small><h2 style="margin:4px 0">${xp.nama}</h2><p>Level ${xp.lv} · ${xp.tier}</p><button class="btn" onclick="closeModal()">Mantap! 🔥</button></div>`); }
+        if (lvLama && xp.lv > lvLama) { konfeti(); modal(`<div class="center"><div class="lvup">${emblem(0, 170, xp.i)}</div><small class="muted">NAIK LEVEL!</small><h2 style="margin:4px 0">${xp.nama}</h2><p>Level ${xp.lv} · ${xp.tier}</p><button class="btn" onclick="bagikanLevel()">📤 Bagikan ke Story / WA</button><button class="btn ghost" onclick="closeModal()">Mantap! 🔥</button></div>`); }
         store.set(lvKey, xp.lv);
         if (dk.server >= 8 && store.get("xpKirim_" + S.nim) !== xp.xp) api("setXP", { xp: xp.xp }).then(() => store.set("xpKirim_" + S.nim, xp.xp)).catch(() => {});
         setTimeout(() => { achCek(dk, lb); apCek(dk); }, 600);
@@ -938,7 +938,8 @@ async function selesaiKuis() {
 }
 
 // ---------------- XP & LEVEL ----------------
-const LEVEL = [[0, "🐣", "Rookie Intern", "Bronze"], [150, "🫁", "Airway Keeper", "Silver"], [400, "💧", "Fluid Alchemist", "Gold"], [750, "💉", "Induction Master", "Platinum"], [1200, "🌬️", "Ventilator Tamer", "Diamond"], [1800, "🦁", "Shock Conqueror", "Epic"], [2600, "🐉", "Anesthesia Legend", "Mythic"]];
+const LEVEL = [[0, "🐣", "Scrub Rookie", "Bronze"], [150, "🫁", "Airway Keeper", "Silver"], [400, "💧", "Fluid Alchemist", "Gold"], [750, "💉", "Induction Commander", "Platinum"], [1200, "🌬️", "Ventilator Tamer", "Diamond"], [1800, "🦁", "Shock Slayer", "Epic"], [2600, "🐉", "Anesthesia Legend", "Mythic"]];
+function lvKunci(i) { if (!S || S.role !== "koas" || !PF_DK) return false; try { return i > hitungXP(PF_DK).i; } catch (e) { return false; } }
 function levelDari(xp) { let i = LEVEL.length - 1; while (xp < LEVEL[i][0]) i--; return i; }
 function emblem(xp, sz = 24, i) { i = i ?? levelDari(Number(xp) || 0); return `<img class="emb" src="lv${i + 1}.webp" alt="${LEVEL[i][2]}" title="Lv ${i + 1} · ${LEVEL[i][2]} (${LEVEL[i][3]})" style="width:${sz}px;height:${sz}px">`; }
 function streakTerpanjang(kuis) {
@@ -1451,11 +1452,48 @@ function hitungXP(dk) {
   return { xp, rincian, i, lv: i + 1, ic: LEVEL[i][1], nama: LEVEL[i][2], tier: LEVEL[i][3], next: nx, pct: nx ? (xp - LEVEL[i][0]) / (nx[0] - LEVEL[i][0]) : 1 };
 }
 function htmlLevel(x, ringkas) {
-  return `<div class="lvl" onclick="event.stopPropagation();infoLevel()">${emblem(0, ringkas ? 72 : 88, x.i)}<div class="lvt"><small>Level ${x.lv} · ${x.tier}</small><b>${x.nama}</b><div class="xpbar"><div style="width:${Math.round(x.pct * 100)}%"></div><span>${x.xp}${x.next ? " / " + x.next[0] : ""} XP</span></div><span class="small muted">${x.next ? `${x.next[0] - x.xp} XP lagi menuju <span class="nx">${x.next[2]}</span>` : "Level tertinggi! 🐉🔥"}</span></div></div>
+  return `<div class="lvl" onclick="event.stopPropagation();infoLevel()">${emblem(0, ringkas ? 72 : 88, x.i)}<div class="lvt"><small>Level ${x.lv} · ${x.tier}</small><b>${x.nama}</b><div class="xpbar"><div style="width:${Math.round(x.pct * 100)}%"></div><span>${x.xp}${x.next ? " / " + x.next[0] : ""} XP</span></div><span class="small muted">${x.next ? `${x.next[0] - x.xp} XP lagi menuju <span class="nx">${x.next[2]}</span>` : "Level tertinggi! 🐉🔥"}</span></div>${x.next ? `<div class="nxemb" title="Terbuka di ${x.next[0]} XP"><img src="lv${x.i + 2}.webp" alt=""><span>🔒</span><small>Lv ${x.lv + 1}</small></div>` : ""}</div>
   ${ringkas ? "" : `<details class="hist"><summary>Dari mana XP-ku?</summary>${x.rincian.map(([ic, t, v]) => `<div class="hrow"><span>${ic} ${t}</span><b>${v}</b></div>`).join("")}</details>`}`;
 }
 function infoLevel() {
-  modal(`<h3>🏅 Tingkatan level</h3><p class="small muted">XP didapat dari kuis, streak, flashcard, upload tugas, ACC, presentasi, battle, dan tepuk tangan.</p>${LEVEL.map((l, i) => `<div class="row lvrow">${emblem(0, 52, i)}<div><b>Lv ${i + 1} · ${l[2]}</b><span class="small muted">${l[3]} · mulai ${l[0]} XP</span></div></div>`).join("")}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
+  modal(`<h3>🏅 Tingkatan level</h3><p class="small muted">XP didapat dari kuis, streak, flashcard, upload tugas, ACC, presentasi, battle, dan tepuk tangan.</p>${LEVEL.map((l, i) => `<div class="row lvrow${lvKunci(i) ? " kunci" : ""}">${emblem(0, 52, i)}<div><b>Lv ${i + 1} · ${l[2]}</b><span class="small muted">${l[3]} · mulai ${l[0]} XP</span></div></div>`).join("")}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
+}
+// ---------------- KARTU LEVEL (untuk dibagikan) ----------------
+const LV_WARNA = [["#3b2412", "#b8733a"], ["#1e293b", "#94a3b8"], ["#3a2a06", "#eab308"], ["#06303a", "#2dd4bf"], ["#0b1f4d", "#38bdf8"], ["#2a0b4d", "#a855f7"], ["#3d0707", "#f97316"]];
+function gambar(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
+async function bagikanLevel() {
+  if (!PF_DK) return toast("Tunggu sebentar, data sedang dimuat");
+  const x = hitungXP(PF_DK), [c1, c2] = LV_WARNA[x.i], W = 1080, Hh = 1920;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = Hh; const g = cv.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, 0, Hh); bg.addColorStop(0, "#05070f"); bg.addColorStop(.45, c1); bg.addColorStop(1, "#05070f"); g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+  const rg = g.createRadialGradient(W / 2, 820, 40, W / 2, 820, 620); rg.addColorStop(0, c2 + "cc"); rg.addColorStop(1, c2 + "00"); g.fillStyle = rg; g.fillRect(0, 0, W, Hh);
+  g.save(); g.translate(W / 2, 820); g.strokeStyle = c2 + "55"; g.lineWidth = 6; for (let k = 0; k < 24; k++) { g.rotate(Math.PI / 12); g.beginPath(); g.moveTo(0, 340); g.lineTo(0, 450); g.stroke(); } g.restore();
+  for (let k = 0; k < 70; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .6})`; g.beginPath(); g.arc(Math.random() * W, Math.random() * Hh, Math.random() * 3 + 1, 0, 7); g.fill(); }
+  try { const em = await gambar(`lv${x.i + 1}.webp`); g.shadowColor = c2; g.shadowBlur = 80; g.drawImage(em, W / 2 - 330, 490, 660, 660); g.shadowBlur = 0; } catch (e) {}
+  const teks = (t, y, sz, w, col, ls) => { g.font = `${w} ${sz}px system-ui, -apple-system, Roboto, sans-serif`; g.fillStyle = col; g.textAlign = "center"; if (ls && "letterSpacing" in g) g.letterSpacing = ls + "px"; g.fillText(t, W / 2, y); if ("letterSpacing" in g) g.letterSpacing = "0px"; };
+  teks("KOAS ANESTESI · RSUD H. MOH. RUSLAN", 190, 34, 700, "rgba(255,255,255,.75)", 6);
+  teks("LEVEL UP!", 330, 120, 900, "#fff", 4);
+  teks(`LEVEL ${x.lv} · ${x.tier.toUpperCase()}`, 1290, 46, 800, c2, 8);
+  let sz = 112; g.font = `900 ${sz}px system-ui, sans-serif`; while (g.measureText(x.nama).width > W - 120 && sz > 60) { sz -= 4; g.font = `900 ${sz}px system-ui, sans-serif`; }
+  g.shadowColor = c2; g.shadowBlur = 40; teks(x.nama, 1420, sz, 900, "#fff"); g.shadowBlur = 0;
+  teks(S.nama, 1540, 52, 700, "rgba(255,255,255,.92)");
+  teks(`${x.xp} XP`, 1615, 44, 700, "rgba(255,255,255,.7)");
+  g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(140, 1670, W - 280, 16); g.fillStyle = c2; g.fillRect(140, 1670, (W - 280) * Math.min(1, x.pct), 16);
+  teks(x.next ? `${x.next[0] - x.xp} XP lagi menuju ${x.next[2]}` : "Level tertinggi tercapai 🐉", 1745, 34, 600, "rgba(255,255,255,.65)");
+  teks("Stase Anestesi · " + new Date().getFullYear(), 1850, 30, 600, "rgba(255,255,255,.45)", 4);
+  const blob = await new Promise(r => cv.toBlob(r, "image/png")), nama = `Level ${x.lv} ${x.nama}.png`, file = new File([blob], nama, { type: "image/png" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `Aku naik ke Level ${x.lv} · ${x.nama} di stase Anestesi! 🔥` }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  const url = URL.createObjectURL(blob);
+  modal(`<div class="center"><h3>📤 Kartu level kamu</h3><img src="${url}" style="width:100%;max-width:300px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3)"><p class="small muted">Tekan lama gambar untuk menyimpan, atau unduh lalu unggah ke Story IG / status WA.</p><a class="btn" href="${url}" download="${nama}">⬇️ Unduh gambar</a><button class="btn ghost" onclick="closeModal()">Tutup</button></div>`);
+}
+// ---------------- TERAKHIR AKTIF (untuk dokter & admin) ----------------
+function aktifTeks(k, kuis) {
+  let t = k && k.aktif ? new Date(k.aktif).getTime() : 0;
+  if (!t && kuis) { const d = kuis.filter(x => sameNim(x.nim, k.nim)).reduce((m, x) => String(x.tanggal) > m ? String(x.tanggal) : m, ""); if (d) t = new Date(d + "T12:00:00+08:00").getTime(); }
+  if (!t || isNaN(t)) return `<span class="aktif lama">⚪ belum pernah aktif</span>`;
+  const mnt = (Date.now() - t) / 60000, hr = Math.floor(mnt / 1440);
+  const s = mnt < 60 ? "aktif baru saja" : mnt < 1440 ? `aktif ${Math.floor(mnt / 60)} jam lalu` : hr === 1 ? "aktif kemarin" : `aktif ${hr} hari lalu`;
+  return `<span class="aktif ${mnt < 1440 ? "on" : hr <= 2 ? "" : "lama"}">${mnt < 1440 ? "🟢" : hr <= 2 ? "🟡" : "🔴"} ${s}</span>`;
 }
 // ---------------- FUN FACT ----------------
 function idxFakta() { const n = Math.floor((new Date(hariIni()) - new Date("2026-01-01")) / 864e5); return ((n * 7) % FUNFACT.length + FUNFACT.length) % FUNFACT.length; }
@@ -1649,7 +1687,7 @@ function profilTeman(nim) {
   const nama = p ? p.nama : (h || t || {}).nama || "Koas";
   const xp = p ? p.xp : 0, li = levelDari(xp), rank = p ? lb.level.indexOf(p) : -1, nx = LEVEL[li + 1];
   const bisa = S.role === "koas" && !sameNim(nim, S.nim);
-  modal(`<div class="center prof2"><div class="pav2">${avatar(nama, 88, nim)}${emblem(xp, 52, li)}</div><h3 style="margin:6px 0 0">${esc(nama)}</h3>${gelarTeks(p, nim) ? `<div class="gelar">${esc(gelarTeks(p, nim))}</div>` : ""}<p class="small muted" style="margin:2px 0 8px">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}${rank >= 0 ? ` · peringkat #${rank + 1}` : ""}</p>
+  modal(`<div class="center prof2"><div class="pav2">${avatar(nama, 88, nim)}${emblem(xp, 52, li)}</div><h3 style="margin:6px 0 0">${esc(nama)}</h3>${gelarTeks(p, nim) ? `<div class="gelar">${esc(gelarTeks(p, nim))}</div>` : ""}<p class="small muted" style="margin:2px 0 8px">Lv ${li + 1} · ${LEVEL[li][2]} · ${LEVEL[li][3]}${rank >= 0 ? ` · peringkat #${rank + 1}` : ""}</p>${S.role !== "koas" && p ? `<p class="small" style="margin:-4px 0 8px">${aktifTeks(p, null)}</p>` : ""}
   <div class="xpbar"><div style="width:${Math.round((nx ? (xp - LEVEL[li][0]) / (nx[0] - LEVEL[li][0]) : 1) * 100)}%"></div><span>${xp}${nx ? " / " + nx[0] : ""} XP</span></div></div>
   ${p && p.hari !== undefined ? `<div class="pgrid"><div><b>${p.hari}</b>hari kuis</div><div><b>${p.skor}</b>total skor</div><div><b>🔥 ${p.streak}</b>streak terbaik</div><div><b>${p.w}-${p.l}${p.seri ? "-" + p.seri : ""}</b>battle M-K${p.seri ? "-S" : ""}</div><div><b>👏 ${p.tepuk}</b>tepuk diterima</div><div><b>${h ? h.skor : "–"}</b>skor hari ini</div></div>` : `<p class="small muted center">Statistik lengkap tampil setelah server diperbarui.</p>`}
   ${(() => { const me = S.role === "koas" && sameNim(nim, S.nim), pj = me ? (pfGet().pajang || []) : ((p && p.pf && p.pf.p) || []), nn = me ? (pfGet().achN || {}) : ((p && p.pf && p.pf.n) || {}), ach = me ? Object.keys(achMilik(PF_DK)) : (p && p.ach) || [];
@@ -1676,6 +1714,11 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.24.0", "7 Des 2026", [
+    ["semua", "🐉", "Nama level baru", "Scrub Rookie → Airway Keeper → Fluid Alchemist → Induction Commander → Ventilator Tamer → Shock Slayer → Anesthesia Legend."],
+    ["koas", "📤", "Kartu Level Up", "Saat naik level, bagikan kartu level kerenmu ke Story IG atau status WA. Bisa juga kapan saja lewat tombol \"Bagikan level\" di beranda."],
+    ["koas", "🔒", "Intip level berikutnya", "Emblem level selanjutnya tampil terkunci di samping bar XP. Kumpulkan XP untuk membukanya!"],
+    ["staf", "🟢", "Terakhir aktif", "Di daftar koas kini terlihat kapan tiap koas terakhir membuka aplikasi: 🟢 hari ini, 🟡 1–2 hari lalu, 🔴 lebih lama. Cocok untuk tahu siapa yang perlu dicolek."]]],
   ["1.23.6", "7 Des 2026", [
     ["semua", "🐉", "Nama level kini berbahasa Inggris", "Rookie Intern → Airway Keeper → Fluid Alchemist → Induction Master → Ventilator Tamer → Shock Conqueror → Anesthesia Legend. Tingkatannya: Bronze, Silver, Gold, Platinum, Diamond, Epic, Mythic."]]],
   ["1.23.5", "7 Des 2026", [
@@ -1836,7 +1879,7 @@ function htmlRingkasan(k, d, lbTotal, extra = "") {
   const pres = d.server ? d.presentasi : undefined, kuis = d.kuis || [];
   const kz = kuis.filter(x => sameNim(x.nim, k.nim)), rata = kz.length ? (kz.reduce((a, b) => a + Number(b.skor), 0) / kz.length).toFixed(0) : "–";
   const rank = lbTotal ? lbTotal.findIndex(x => sameNim(x.nim, k.nim)) : -1, sy = syaratUjian(d.tugas, d.pembagian, k.nim, pres), st = streakKuis(kz);
-  return `<div class="card"><div class="th kh">${avatar(k.nama, 46, k.nim)}<div><b style="font-size:17px">${esc(k.nama)}</b><span class="small muted">NIM ${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum dipilih")}</span></div></div></div>
+  return `<div class="card"><div class="th kh">${avatar(k.nama, 46, k.nim)}<div><b style="font-size:17px">${esc(k.nama)}</b><span class="small muted">NIM ${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum dipilih")}${S.role !== "koas" ? "<br>" + aktifTeks(k, kuis) : ""}</span></div></div></div>
   <div class="stat"><div><b>${sy.done}/${sy.total}</b>syarat ujian</div><div><b>${rata}</b>rata² kuis</div><div><b>${rank >= 0 ? medal(rank) : "–"}</b>peringkat kuis</div></div>
   ${S.role === "koas" && sameNim(S.nim, k.nim) ? `<div class="card"><b>⭐ Level</b>${htmlLevel(hitungXP(d))}</div>` : ""}
   <div class="card"><div class="lbh"><b>🏅 Pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLencana(lencana(k, d.tugas, kuis, pres, d.pembagian))}</div>
@@ -2091,7 +2134,7 @@ function drawMonitor(d, f) {
     const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim, pres) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
     el.innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
     <p class="small muted">Syarat ujian lisan: tiap tugas makalah ACC, slide terupload${pres ? ", dan sudah presentasi" : ""}.</p>
-    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · ${aktifTeks(k, d.kuis)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
     <div class="prog"><div style="width:${sy.done / sy.total * 100}%"></div></div>
     ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
     <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
@@ -2106,7 +2149,7 @@ function drawMonitor(d, f) {
   const perlu = list.reduce((a, x) => a + jenisDi(x).filter(j => { const t = latest(d.tugas, x.k.nim, j.id); return j.koreksi && t && t.status === "Terupload"; }).length, 0);
   const ajuan = pres ? list.reduce((a, x) => a + x.kats.filter(k => presOf(pres, x.k.nim, k.id)?.status === "Diajukan").length, 0) : 0;
   el.innerHTML = `<div class="stat"><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>
-  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
+  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}<br>${aktifTeks(k, d.kuis)}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
   ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
     const pr = pres ? presOf(pres, k.nim, kat.id) : null, siapMaju = !!pr || siapPresentasi(d.tugas, k.nim, kat.id);
     const bolehTandai = isDpk() && siapMaju && (pb.includes(saya) || !pb.length || f === "semua");
