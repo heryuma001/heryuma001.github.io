@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.1";
+const APP_VERSION = "1.23.2";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1296,13 +1296,13 @@ function skillGrid(list, staf, nim) {
     return `<div class="skc ${s ? "on" : ""}"><img src="skill-${id}.webp" alt=""><b>${nm}</b>${s ? `<small>${esc(String(s.dari).replace(/,.*$/, ""))} · ${tgl(new Date(s.tanggal + "T12:00:00"))}</small>${bisaBatal ? `<button class="lnk" onclick="batalAp('${s.id}','${esc(nim)}')">Batalkan</button>` : ""}` : `<small>belum</small>`}</div>`; }).join("")}</div>`;
 }
 function apKuota(jenis) { const d = CACHE.dash; if (!d || !d.apresiasi) return null; const sn = (() => { const x = new Date(); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; })(); return 3 - d.apresiasi.filter(a => a.jenis === jenis && a.dari === S.nama && a.tanggal >= sn).length; }
-async function kirimAp(jenis, nim, kunci, catatan) {
+async function kirimAp(jenis, nim, kunci, catatan, diam) {
   const r = await run(() => api("beriApresiasi", { gelombangId: S.gid, jenis, nim, kunci: kunci || "", catatan: catatan || "" }));
   if (CACHE.dash && CACHE.dash.apresiasi) CACHE.dash.apresiasi.push(r);
   const p = ((CACHE.lbData || {}).level || []).find(x => sameNim(x.nim, nim));
   if (p && jenis === "skill") (p.skills = p.skills || []).push({ id: r.id, k: kunci, dari: r.dari, tanggal: r.tanggal, waktu: r.waktu, catatan: r.catatan });
   if (p && jenis === "bintang") p.bintang = (p.bintang || 0) + 1;
-  dcClear(); konfeti(jenis === "colek" ? 30 : 90);
+  dcClear(); if (diam) return r; konfeti(jenis === "colek" ? 30 : 90);
   toast({ bintang: "🌟 Bintang Dokter terkirim!", skill: "🩺 Lencana keterampilan disahkan!", kotak: "🎁 Kotak Emas terkirim!", colek: "👋 Colek terkirim" }[jenis]);
   return r;
 }
@@ -1326,12 +1326,22 @@ function beriKotak(nim, nama) {
 async function colek(nim, el) { await kirimAp("colek", nim); if (el) { el.disabled = true; el.textContent = "✓ dicolek"; } }
 async function batalAp(id, nim) { if (!(await ask("Batalkan lencana ini?"))) return; await run(() => api("batalApresiasi", { id })); const p = ((CACHE.lbData || {}).level || []).find(x => sameNim(x.nim, nim)); if (p) p.skills = (p.skills || []).filter(s => s.id !== id); dcClear(); toast("Dibatalkan"); profilTeman(nim); }
 function colekCard(d) {
-  const el = $("#colek"); if (!el || !d.lb || !d.lb.level) return;
+  const el = $("#colek"); if (!el || !d.lb || !d.lb.level) return; CACHE.colekD = d;
   const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
   const belum = d.lb.level.filter(x => (x.terakhir || "") !== t && !(d.lb.harian || []).some(h => sameNim(h.nim, x.nim)));
   if (!belum.length) { el.innerHTML = `<div class="card small center">✅ Semua koas sudah kuis hari ini</div>`; return; }
-  el.innerHTML = `<div class="card"><div class="lbh"><b>👋 Belum kuis hari ini (${belum.length})</b></div><p class="small muted" style="margin:0 0 6px">Colek untuk mengingatkan — koas menerima notifikasi dari Anda.</p>
-  ${belum.slice(0, 20).map(x => `<div class="row lbrow">${avatar(x.nama, 34, x.nim)}<div><b>${esc(x.nama)}</b><span class="small muted">${x.terakhir ? "terakhir kuis " + tgl(new Date(x.terakhir + "T12:00:00")) : "belum pernah kuis"}</span></div>${sudah.has(normNim(x.nim)) ? `<button class="tpk" disabled>✓</button>` : `<button class="tpk" onclick="event.stopPropagation();colek('${esc(x.nim)}',this)">👋</button>`}</div>`).join("")}</div>`;
+  const sisa = belum.filter(x => !sudah.has(normNim(x.nim))), buka = colekCard.buka;
+  el.innerHTML = `<div class="card colekc"><div class="ckh"><div class="ckt"><b>👋 ${belum.length} koas belum kuis hari ini</b><div class="avstack">${belum.slice(0, 7).map(x => avatar(x.nama, 30, x.nim)).join("")}${belum.length > 7 ? `<span class="avmore">+${belum.length - 7}</span>` : ""}</div></div></div>
+  <div class="two ckb">${sisa.length ? `<button class="btn" onclick="colekSemua(this)">👋 Colek semua (${sisa.length})</button>` : `<button class="btn ghost" disabled>✓ Semua sudah dicolek</button>`}<button class="btn ghost" onclick="colekCard.buka=!colekCard.buka;colekCard(CACHE.colekD)">${buka ? "Tutup daftar" : "Lihat daftar ›"}</button></div>
+  ${buka ? `<p class="small muted" style="margin:8px 0 4px">Koas yang dicolek menerima notifikasi dari Anda.</p>${belum.map(x => `<div class="row lbrow">${avatar(x.nama, 34, x.nim)}<div><b>${esc(x.nama)}</b><span class="small muted">${x.terakhir ? "terakhir kuis " + tgl(new Date(x.terakhir + "T12:00:00")) : "belum pernah kuis"}</span></div>${sudah.has(normNim(x.nim)) ? `<button class="tpk" disabled>✓</button>` : `<button class="tpk" onclick="event.stopPropagation();colek('${esc(x.nim)}',this)">👋</button>`}</div>`).join("")}` : ""}</div>`;
+}
+async function colekSemua(btn) {
+  const d = CACHE.colekD; if (!d) return; const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
+  const sisa = d.lb.level.filter(x => (x.terakhir || "") !== t && !(d.lb.harian || []).some(h => sameNim(h.nim, x.nim)) && !sudah.has(normNim(x.nim)));
+  if (!sisa.length) return; if (!(await ask(`Colek ${sisa.length} koas yang belum kuis hari ini?`))) return;
+  btn.disabled = true; let ok = 0;
+  for (const x of sisa) { btn.textContent = `Mengirim… ${ok + 1}/${sisa.length}`; try { const r = await api("beriApresiasi", { gelombangId: S.gid, jenis: "colek", nim: x.nim }); (d.apresiasi = d.apresiasi || []).push(r); ok++; } catch (e) {} }
+  dcClear(); konfeti(40); toast(`👋 ${ok} koas dicolek`); colekCard(d);
 }
 // ---------------- TUR SINGKAT FITUR ----------------
 const TUR = {
@@ -1382,7 +1392,7 @@ function saranBintang(d) {
     return { k, alasan, skor };
   }).filter(x => x.skor > 0).sort((a, b) => b.skor - a.skor).slice(0, 3);
   if (!kand.length) { el.innerHTML = ""; return; }
-  el.innerHTML = `<div class="card saran"><div class="lbh"><b>💡 Layak dapat bintang?</b><span class="small muted">hanya saran</span></div>${kand.map(({ k, alasan }) => `<div class="row lbrow">${avatar(k.nama, 36, k.nim)}<div><b>${esc(k.nama)}</b><span class="small muted">${esc(alasan.join(" · "))}</span></div><button class="tpk star" onclick="beriBintang('${esc(k.nim)}','${esc(k.nama)}','${esc(alasan[0].replace(/^./, c => c.toUpperCase()))}! 👏')">🌟</button></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk 🌟 untuk membuka jendela Beri Bintang — bintang baru terkirim setelah Anda menekan Kirim.</p></div>`;
+  el.innerHTML = `<div class="card saran"><div class="lbh"><b>💡 Layak dapat bintang?</b><span class="small muted">hanya saran</span></div><div class="srg">${kand.map(({ k, alasan }) => `<div class="src">${avatar(k.nama, 40, k.nim)}<b>${esc(k.nama)}</b><p>${esc(alasan.map(a => a.replace(/^./, c => c.toUpperCase())).join(". "))}</p><button class="btn star" onclick="beriBintang('${esc(k.nim)}','${esc(k.nama)}','${esc(alasan[0].replace(/^./, c => c.toUpperCase()))}! 👏')">🌟 Beri bintang</button></div>`).join("")}</div><p class="small muted" style="margin:6px 0 0">Bintang baru terkirim setelah Anda menekan Kirim di jendela berikutnya.</p></div>`;
 }
 // ---------------- PENUTUPAN STASE ----------------
 function stasePenutupan(g) { return g && g.selesai && hariIni() >= g.selesai; }
@@ -1654,7 +1664,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
-  ["1.23.1", "7 Des 2026", [
+  ["1.23.2", "7 Des 2026", [
     ["semua", "🧭", "Tur singkat fitur", "Pengenalan fitur-fitur utama saat pertama membuka aplikasi. Bisa diulang dari menu Akun (koas)."],
     ["staf", "💡", "Saran Bintang Dokter", "Rekomendasi koas yang layak diapresiasi di beranda. Hanya saran — Anda tetap yang memutuskan."],
     ["koas", "🎬", "Penutupan stase", "Di hari terakhir stase, ada halaman kenangan: lencana terbaik, keterampilan klinis, dan kesan dari dokter."]]],
