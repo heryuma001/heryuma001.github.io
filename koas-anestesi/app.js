@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.23.4";
+const APP_VERSION = "1.23.5";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -44,6 +44,9 @@ const NATIVE = window.Android; // tersedia bila dibuka dari APK Android
 let CACHE = {};
 
 // ---------------- API ----------------
+// XP minimal dari data server: supaya teman yang belum membuka aplikasi lagi tidak tampil 0 XP
+function xpLantai(x) { if (x.hari === undefined) return 0; const bt = (+x.w || 0) + (+x.l || 0) + (+x.seri || 0);
+  return (+x.skor || 0) + (+x.streak || 0) * 15 + (+x.tepuk || 0) * 5 + bt * 5 + (+x.w || 0) * 25 + (+x.bintang || 0) * 30 + ((x.skills || []).length) * 50; }
 async function api(action, payload = {}) {
   const body = Object.assign({ action }, payload);
   if (S) { if (S.token) body.token = S.token; if (S.role === "koas") { body.nim ??= S.nim; body.gelombangId ??= S.gelombangId; } }
@@ -56,6 +59,7 @@ async function api(action, payload = {}) {
     data = j.data;
   }
   if (data && Array.isArray(data.pembagian)) setGrup(data.pembagian);
+  try { [data && data.level, data && data.lb && data.lb.level].forEach(lv => { if (Array.isArray(lv)) { lv.forEach(x => { x.xp = Math.max(Number(x.xp) || 0, xpLantai(x)); }); lv.sort((a, b) => b.xp - a.xp); } }); } catch {}
   try { if (data && data.level) catatAvatar(data.level); if (data && data.lb && data.lb.level) catatAvatar(data.lb.level); if (data && Array.isArray(data.koas)) catatAvatar(data.koas); if (action === "listKoasPublik") catatAvatar(data); } catch {}
   if (BACA.includes(action)) dcSet(action, payload, data); else if (!TANPA_EFEK.includes(action)) dcClear();
   return data;
@@ -1672,6 +1676,8 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.23.5", "7 Des 2026", [
+    ["semua", "📈", "XP teman langsung terlihat", "XP dari kuis, streak, battle, tepuk tangan, bintang, dan lencana skill kini langsung terhitung di leaderboard, walau temannya belum membuka aplikasi lagi."]]],
   ["1.23.4", "7 Des 2026", [
     ["semua", "🧭", "Tur singkat fitur", "Pengenalan fitur-fitur utama saat pertama membuka aplikasi. Bisa diulang dari menu Akun (koas)."],
     ["staf", "💡", "Saran Bintang Dokter", "Rekomendasi koas yang layak diapresiasi di beranda. Hanya saran — Anda tetap yang memutuskan."],
