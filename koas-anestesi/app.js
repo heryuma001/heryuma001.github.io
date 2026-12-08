@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.25.0";
+const APP_VERSION = "1.25.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1800,21 +1800,33 @@ ROUTES.battle = async () => {
     ${!masuk.length && !tunggu.length && !selesai.length && !main.length ? kosong("Belum ada battle", "Tantang teman pertamamu — siapa paling jago dosis?", "kosong") : ""}`;
   });
 };
+const BATTLE_MAKS = 10;
+function battleHariIni(d) { const t = hariIni(); return ((d || {}).battle || []).filter(b => sameNim(b.penantang, S.nim) && String(b.tanggal).slice(0, 10) === t).length; }
+function battleBatas() {
+  modal(`<div class="center"><div style="font-size:56px">⛔</div><h3>Batas harian tercapai</h3><p>Kamu sudah membuat <b>${BATTLE_MAKS} tantangan</b> hari ini. Istirahatkan pedangmu dulu — besok bisa menantang lagi! ⚔️</p><p class="small muted">Kamu tetap bisa menerima tantangan dari teman.</p><button class="btn" onclick="closeModal()">Oke, siap!</button></div>`);
+}
 async function pilihLawan() {
+  const d0 = dcGet("dashboardKoas", {}); let n = battleHariIni(d0);
+  try { const d1 = await run(() => api("dashboardKoas", {})); n = battleHariIni(d1); } catch {}
+  if (n >= BATTLE_MAKS) return battleBatas();
   let l = store.get("koasPub_" + S.gelombangId, []);
   try { l = await run(() => api("listKoasPublik", { gelombangId: S.gelombangId })); store.set("koasPub_" + S.gelombangId, l); } catch {}
   l = l.filter(k => !sameNim(k.nim, S.nim));
-  modal(`<h3>⚔️ Pilih lawan</h3><div class="lawan">${l.map(k => `<button class="row" onclick="buatBattle('${esc(k.nim)}')">${avatar(k.nama, 34, k.nim)}<div><b>${esc(k.nama)}</b></div><span class="go">⚔️</span></button>`).join("") || `<p class="muted">Belum ada teman terdaftar.</p>`}</div><button class="btn ghost" onclick="closeModal()">Batal</button>`);
+  modal(`<h3>⚔️ Pilih lawan</h3><p class="small muted" style="margin-top:-4px">Sisa tantangan hari ini: <b>${BATTLE_MAKS - n}/${BATTLE_MAKS}</b></p><div class="lawan">${l.map(k => `<button class="row" onclick="buatBattle('${esc(k.nim)}')">${avatar(k.nama, 34, k.nim)}<div><b>${esc(k.nama)}</b></div><span class="go">⚔️</span></button>`).join("") || `<p class="muted">Belum ada teman terdaftar.</p>`}</div><button class="btn ghost" onclick="closeModal()">Batal</button>`);
 }
 async function buatBattle(nim) {
   closeModal();
-  const b = await run(() => api("battleBuat", { lawan: nim }));
+  let b; loading(true);
+  try { b = await api("battleBuat", { lawan: nim }); }
+  catch (e) { if (/batas|maksimal/i.test(e.message)) battleBatas(); else toast(e.message, true); return; }
+  finally { loading(false); }
   mainBattle(b.id, b);
 }
 async function tolakBattle(id) { if (await ask("Tolak tantangan ini?")) { await run(() => api("battleTolak", { id })); render(); } }
 let BZ = null;
 async function mainBattle(id, b) {
-  if (!b) { const d = dcGet("dashboardKoas", {}) || await run(() => api("dashboardKoas")); b = (d.battle || []).find(x => x.id === id); }
+  if (!b) { const d = dcGet("dashboardKoas", {}); b = d && (d.battle || []).find(x => x.id === id); }
+  if (!b) { try { const d = await run(() => api("dashboardKoas", {})); b = (d.battle || []).find(x => x.id === id); } catch (e) { return; } }
   if (!b) return toast("Battle tidak ditemukan", true);
   const lawan = sameNim(b.penantang, S.nim) ? b.namaL : b.namaP;
   BZ = { b, soal: soalBattle(b.seed), i: 0, benar: 0, mulai: 0, jawab: [], timer: null, lawan };
@@ -1984,6 +1996,8 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.25.1", "8 Des 2026", [
+    ["koas", "⚔️", "Battle: 10 tantangan per hari", "Batas tantangan naik jadi 10 per hari. Sisa tantanganmu terlihat saat memilih lawan, dan ada pemberitahuan jelas kalau batasnya sudah habis. Membuka tantangan dari teman juga kini lebih lancar."]]],
   ["1.25.0", "7 Des 2026", [
     ["koas", "⚔️", "BOSS MINGGUAN!", "Setiap Jumat–Minggu satu boss bangkit: Inferno King, CICO Phantom, Anaphylaxis Hydra, LAST Serpent, dan boss terakhir Shock Leviathan. Jawab benar untuk menyerang, jawab salah dan kamu kehilangan ❤️. Hanya sekali per minggu!"],
     ["koas", "🏷️", "Rampasan langka", "Tumbangkan boss untuk title langka khusus boss itu, Kotak Emas, +150 XP, dan achievement Boss Slayer. Kalahkan semuanya untuk Boss Annihilator + bingkai eksklusif."],
