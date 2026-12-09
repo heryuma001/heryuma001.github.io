@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.26.0";
+const APP_VERSION = "1.27.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -16,22 +16,25 @@ const JENIS = [
   { id: "Penyuluhan-PPT", nama: "Penyuluhan — Slide", kat: "Penyuluhan", koreksi: false },
 ];
 const KATEGORI = [
-  { id: "JR", nama: "Journal Reading", bagi: "Journal Reading", warna: "#3b82f6", ic: "📰" },
-  { id: "CR", nama: "Case Review", bagi: "Case Review", warna: "#8b5cf6", ic: "🩺" },
-  { id: "Penyuluhan", nama: "Penyuluhan", bagi: "Penyuluhan", warna: "#10b981", ic: "📣" },
+  { id: "JR", nama: "Journal Reading", bagi: "Journal Reading", warna: "#3b82f6", ic: "📰", quest: "Scholar's Review Quest", asli: "Review Article / Journal Reading" },
+  { id: "CR", nama: "Case Review", bagi: "Case Review", warna: "#8b5cf6", ic: "🩺", quest: "Case Chronicle Quest", asli: "Laporan Kasus / Case Review" },
+  { id: "Penyuluhan", nama: "Penyuluhan", bagi: "Penyuluhan", warna: "#10b981", ic: "📣", quest: "Community Outreach Quest", asli: "Penyuluhan" },
 ];
-// Kelompok penyuluhan: koas dalam satu baris pembagian Penyuluhan berbagi file & nilai
+// Party (kelompok) per jenis tugas: koas dalam satu baris pembagian berbagi file, presentasi & status quest
 let GRUP = {};
 const splitNims = s => String(s ?? "").split(/[,;]+/).map(x => x.trim()).filter(Boolean);
 function setGrup(pembagian) {
   GRUP = {};
-  (pembagian || []).filter(x => x.jenis === "Penyuluhan").forEach(x => {
+  (pembagian || []).forEach(x => {
+    const k = KATEGORI.find(c => c.bagi === x.jenis); if (!k) return;
     const list = splitNims(x.nim).map(normNim);
-    list.forEach(n => { GRUP[n] = [...new Set([...(GRUP[n] || []), ...list])]; });
+    list.forEach(n => { const key = k.id + "|" + n; GRUP[key] = [...new Set([...(GRUP[key] || []), ...list])]; });
   });
 }
-function satuKelompok(a, b) { return (GRUP[normNim(a)] || []).includes(normNim(b)); }
-const JENIS_BAGI = ["Materi", "Journal Reading", "Case Review", "Penyuluhan"];
+function katDari(jenis) { return (JENIS.find(j => j.id === jenis) || {}).kat || "Penyuluhan"; }
+function satuKelompok(a, b, kat = "Penyuluhan") { return (GRUP[kat + "|" + normNim(a)] || []).includes(normNim(b)); }
+function anggotaParty(nim, kat) { return (GRUP[kat + "|" + normNim(nim)] || []).filter(n => !sameNim(n, nim)); }
+const JENIS_BAGI = ["Journal Reading", "Case Review", "Penyuluhan", "Materi"];
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
@@ -131,7 +134,7 @@ const MOCK = (() => {
     upload: b => {
       const d = db(); const k = d.Koas.find(x => x.nim === b.nim && x.gelombangId === b.gelombangId);
       setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId));
-      const versi = d.Tugas.filter(x => x.jenis === b.jenis && x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || (b.jenis.startsWith("Penyuluhan") && satuKelompok(b.nim, x.nim)))).length + 1;
+      const versi = d.Tugas.filter(x => x.jenis === b.jenis && x.gelombangId === b.gelombangId && (sameNim(x.nim, b.nim) || satuKelompok(b.nim, x.nim, katDari(b.jenis)))).length + 1;
       const t = { id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, jenis: b.jenis, fileName: `${b.nim}_${k.nama}_${b.jenis}_v${versi}.pdf`, versi, status: "Terupload", koreksi: "", nilai: "", waktu: new Date().toISOString() };
       files.set(t.id, b.base64); d.Tugas.push(t);
       d.Notif.push({ id: uid(), waktu: t.waktu, gelombangId: b.gelombangId, pesan: `${k.nama} (${b.nim}) upload ${namaJenis(b.jenis)} v${versi} — siap presentasi.`, dibaca: false });
@@ -151,7 +154,7 @@ const MOCK = (() => {
     setTugas: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); const t = d.Tugas.find(x => x.id === b.id); ["status", "koreksi", "nilai"].forEach(k => { if (b[k] !== undefined) t[k] = b[k]; }); save(d); return true; },
     addMateri: b => { staff(b); const d = db(); const m = { id: uid(), judul: b.judul, kategori: b.kategori, url: b.url, gelombangId: "semua" }; d.Materi.push(m); save(d); return m; },
     delMateri: b => { staff(b); const d = db(); d.Materi = d.Materi.filter(x => x.id !== b.id); save(d); return true; },
-    addPengumuman: b => { staff(b); const d = db(); d.Pengumuman = d.Pengumuman || []; const p = { id: uid(), gelombangId: b.gelombangId, isi: b.isi, oleh: b.token.includes("dpk") ? (S.nama || "DPK") : "Admin", waktu: new Date().toISOString() }; d.Pengumuman.push(p); save(d); return p; },
+    addPengumuman: b => { staff(b); const d = db(); d.Pengumuman = d.Pengumuman || []; const p = { id: uid(), gelombangId: b.gelombangId, isi: b.isi, oleh: b.token.includes("dpk") ? (S.nama || "DPK") : "Admin", waktu: new Date().toISOString(), untuk: b.guild && b.token.includes("dpk") ? S.nama : "", baca: "" }; d.Pengumuman.push(p); save(d); return p; },
     delPengumuman: b => { staff(b); const d = db(); d.Pengumuman = (d.Pengumuman || []).filter(x => x.id !== b.id); save(d); return true; },
     submitKuis: b => {
       const d = db(); d.Kuis = d.Kuis || []; const tgl = hariIni();
@@ -168,9 +171,9 @@ const MOCK = (() => {
       const sn = seninStr(0), snl = seninStr(-7);
       return { tanggal: tgl, harian, level: d.Koas.filter(x => x.gelombangId === b.gelombangId).map(x => { const kz = all.filter(k => sameNim(k.nim, x.nim)); return { nim: x.nim, nama: x.nama, xp: x.xp || 0, dpk: x.dpk, avatar: x.avatar || "", ach: Object.keys(x.ach || {}), pf: { g: (x.pf || {}).gelar || "", p: (x.pf || {}).pajang || [], b: (x.pf || {}).bingkai || "", n: (x.pf || {}).achN || {} }, skills: (d.Apresiasi || []).filter(a => !a.batal && a.jenis === "skill" && sameNim(a.nim, x.nim)).map(a => ({ id: a.id, k: a.kunci, dari: a.dari, tanggal: a.tanggal, waktu: a.waktu })), bintang: (d.Apresiasi || []).filter(a => !a.batal && a.jenis === "bintang" && sameNim(a.nim, x.nim)).length, terakhir: kz.reduce((m, k) => String(k.tanggal) > m ? String(k.tanggal) : m, ""), hari: kz.length, skor: kz.reduce((p, k) => p + k.skor, 0), streak: kz.length ? 1 : 0, w: 0, l: 0, seri: 0, tepuk: (d.Tepuk || []).filter(t => sameNim(t.ke, x.nim)).length, bossM: (d.Boss || []).filter(t => sameNim(t.nim, x.nim) && t.status === "menang").length, bossK: (d.Boss || []).filter(t => sameNim(t.nim, x.nim) && t.status === "kalah").length }; }).sort((p, q) => q.xp - p.xp), total: agg(all), mingguan: agg(all.filter(x => x.tanggal >= sn)), juaraMingguLalu: agg(all.filter(x => x.tanggal >= snl && x.tanggal < sn))[0] || null, juaraMinggu: {}, sudah: harian.some(x => x.nim === b.nim) };
     },
-    ajukanPresentasi: b => { const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))); if (d.Presentasi.some(mil)) return true; const k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, kat: b.kat, status: "Diajukan", waktu: new Date().toISOString(), oleh: "" }); save(d); return true; },
-    batalAjukan: b => { const d = db(); d.Presentasi = (d.Presentasi || []).filter(x => !(x.gelombangId === b.gelombangId && x.kat === b.kat && x.status === "Diajukan" && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))))); save(d); return true; },
-    setPresentasi: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || (b.kat === "Penyuluhan" && satuKelompok(b.nim, x.nim))); if (b.status === "Batal") d.Presentasi = d.Presentasi.filter(x => !mil(x)); else { const a = d.Presentasi.filter(mil); if (a.length) a.forEach(x => Object.assign(x, { status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama })); else d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).nama, kat: b.kat, status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama }); } save(d); return true; },
+    ajukanPresentasi: b => { const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || satuKelompok(b.nim, x.nim, b.kat)); if (d.Presentasi.some(mil)) return true; const k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, kat: b.kat, status: "Diajukan", waktu: new Date().toISOString(), oleh: "" }); save(d); return true; },
+    batalAjukan: b => { const d = db(); d.Presentasi = (d.Presentasi || []).filter(x => !(x.gelombangId === b.gelombangId && x.kat === b.kat && x.status === "Diajukan" && (sameNim(x.nim, b.nim) || satuKelompok(b.nim, x.nim, b.kat)))); save(d); return true; },
+    setPresentasi: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); d.Presentasi = d.Presentasi || []; setGrup(d.Pembagian.filter(x => x.gelombangId === b.gelombangId)); const mil = x => x.gelombangId === b.gelombangId && x.kat === b.kat && (sameNim(x.nim, b.nim) || satuKelompok(b.nim, x.nim, b.kat)); if (b.status === "Batal") d.Presentasi = d.Presentasi.filter(x => !mil(x)); else { const a = d.Presentasi.filter(mil); if (a.length) a.forEach(x => Object.assign(x, { status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama })); else d.Presentasi.push({ id: uid(), gelombangId: b.gelombangId, nim: b.nim, nama: (d.Koas.find(x => sameNim(x.nim, b.nim)) || {}).nama, kat: b.kat, status: "Selesai", waktu: new Date().toISOString(), oleh: S.nama }); } save(d); return true; },
     battleBuat: b => { const d = db(); const k = d.Koas.find(x => sameNim(x.nim, b.nim)), l = d.Koas.find(x => sameNim(x.nim, b.lawan)); if (!l) throw new Error("Lawan tidak ditemukan"); const x = { id: uid(), gelombangId: b.gelombangId, tanggal: hariIni(), penantang: b.nim, namaP: k.nama, lawan: l.nim, namaL: l.nama, seed: String(Math.floor(Math.random() * 1e9)), skorP: "", detikP: "", skorL: "", detikL: "", status: "Main", waktu: new Date().toISOString(), selesai: "" }; d.Battle.push(x); save(d); return mBersih(x, b.nim); },
     battleSkor: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (sameNim(x.penantang, b.nim) && x.status === "Main") Object.assign(x, { skorP: b.skor, detikP: b.detik, status: "Menunggu" }); else if (sameNim(x.lawan, b.nim) && x.status === "Menunggu") Object.assign(x, { skorL: b.skor, detikL: b.detik, status: "Selesai", selesai: new Date().toISOString() }); else throw new Error("Battle ini sudah tidak bisa dimainkan"); save(d); return mBersih(x, b.nim); },
     battleTolak: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (x && x.status === "Menunggu") x.status = "Ditolak"; save(d); return true; },
@@ -186,9 +189,51 @@ const MOCK = (() => {
     setXP: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (k) k.xp = b.xp; save(d); return true; },
     tepuk: b => { const d = db(), dari = b.token ? "staf:" + S.nama : b.nim; if (!d.Tepuk.some(x => x.tanggal === hariIni() && x.dari === dari && sameNim(x.ke, b.ke))) d.Tepuk.push({ id: uid(), gelombangId: b.gelombangId, tanggal: hariIni(), dari, namaDari: S.nama, ke: b.ke, waktu: new Date().toISOString() }); save(d); return A.leaderboard(b); },
     readNotif: b => { const d = db(); d.Notif.forEach(n => { if (n.gelombangId === b.gelombangId) n.dibaca = true; }); save(d); return true; },
+    voteGuild: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); if (sameNim(b.calon, b.nim)) throw new Error("Tidak bisa memilih diri sendiri"); d.Guild = d.Guild || []; let g = d.Guild.find(x => x.dpk === k.dpk); if (!g) { g = { dpk: k.dpk, votes: {}, waktu: new Date().toISOString(), master: "" }; d.Guild.push(g); } if (g.votes[normNim(b.nim)]) throw new Error("Kamu sudah memberikan suara"); g.votes[normNim(b.nim)] = normNim(b.calon); save(d); return mGuild(d, b.gelombangId, b.nim); },
+    setSambutan: b => { const d = db(); d.Guild = d.Guild || []; let g = d.Guild.find(x => x.dpk === S.nama); if (!g) { g = { dpk: S.nama, votes: {}, waktu: "", master: "" }; d.Guild.push(g); } g.sambutan = b.sambutan; save(d); return true; },
+    kirimScroll: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Scroll = d.Scroll || []; const o = { id: uid(), gelombangId: b.gelombangId, dpk: k.dpk, nim: k.nim, nama: k.nama, isi: b.isi, balasan: "", waktuBalas: "", waktu: new Date().toISOString() }; d.Scroll.push(o); save(d); return o; },
+    balasScroll: b => { const d = db(), s = (d.Scroll || []).find(x => x.id === b.id); s.balasan = b.balasan; s.waktuBalas = new Date().toISOString(); save(d); return true; },
+    bacaPengumuman: b => { const d = db(); (d.Pengumuman || []).forEach(p => { if ((b.ids || []).includes(p.id)) { const l = String(p.baca || "").split(",").filter(Boolean); if (!l.some(n => sameNim(n, b.nim))) l.push(normNim(b.nim)); p.baca = l.join(","); } }); save(d); return true; },
+    laporUjian: b => { const d = db(), k = d.Koas.find(x => sameNim(x.nim, b.nim)); d.Ujian = d.Ujian || []; if (!d.Ujian.some(x => sameNim(x.nim, b.nim))) d.Ujian.push({ id: uid(), gelombangId: b.gelombangId, nim: k.nim, nama: k.nama, dpk: k.dpk, status: "dilaporkan", lapor: new Date().toISOString(), konfirmasi: "", oleh: "" }); save(d); return d.Ujian; },
+    konfirmasiUjian: b => { const d = db(), u = (d.Ujian || []).find(x => sameNim(x.nim, b.nim)); Object.assign(u, { status: "dikonfirmasi", konfirmasi: new Date().toISOString(), oleh: S.nama }); save(d); return d.Ujian; },
   };
+  function mGuild(d, gid, nim) {
+    const ks = d.Koas.filter(x => x.gelombangId === gid && x.dpk), gs = d.Guild || [];
+    return [...new Set(ks.map(x => x.dpk))].map(dpk => { const ang = ks.filter(x => x.dpk === dpk), g = gs.find(x => x.dpk === dpk) || { votes: {} }, v = g.votes || {};
+      const pem = Object.keys(v).filter(p => ang.some(x => sameNim(x.nim, p))); let master = ang.length === 1 ? ang[0].nim : g.master || "";
+      if (!master && pem.length && pem.length >= ang.length) { const n = {}; pem.forEach(p => n[v[p]] = (n[v[p]] || 0) + 1); master = ang.slice().sort((a, b) => (n[normNim(b.nim)] || 0) - (n[normNim(a.nim)] || 0) || (b.xp || 0) - (a.xp || 0))[0].nim; g.master = master; save(d); }
+      const mk = ang.find(x => sameNim(x.nim, master)); return { dpk, n: ang.length, master, masterNama: mk ? mk.nama : "", sudah: pem, pilihanku: nim ? v[normNim(nim)] || "" : "", mulai: g.waktu || "", sambutan: g.sambutan || "" }; });
+  }
+  function mQuest(d, gid, nim) {
+    setGrup(d.Pembagian.filter(x => x.gelombangId === gid));
+    return KATEGORI.map(k => { const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi), m = latest(d.Tugas, nim, mk.id);
+      return !!(m && m.status === "ACC" && latest(d.Tugas, nim, sl.id) && presOf(d.Presentasi || [], nim, k.id)?.status === "Selesai"); });
+  }
+  function mLb(d, gid, lb) {
+    if (!lb || !lb.level) return lb;
+    const kz = (d.Kuis || []).filter(x => x.gelombangId === gid), bs = d.Boss || [];
+    lb.level.forEach(x => { x.tg = kz.filter(k => sameNim(k.nim, x.nim)).map(k => k.tanggal); x.bj = bs.filter(b => sameNim(b.nim, x.nim) && b.status === "menang").map(b => b.jumat); x.q = mQuest(d, gid, x.nim).filter(Boolean).length; x.hari = x.hari ?? x.tg.length; x.skor = x.skor ?? kz.filter(k => sameNim(k.nim, x.nim)).reduce((a, k) => a + k.skor, 0); });
+    const g = d.Gelombang.find(x => x.id === gid) || {}, h = hariIni(), m0 = g.mulai || h, m1 = g.selesai && g.selesai < h ? g.selesai : h, lewat = Math.max(1, Math.round((new Date(m1) - new Date(m0)) / 864e5) + 1), mx = Math.max(1, ...lb.level.map(x => x.xp || 0)), per = {};
+    lb.level.filter(x => x.dpk).forEach(x => (per[x.dpk] = per[x.dpk] || []).push(x));
+    lb.guilds = Object.keys(per).map(dpk => { const a = per[dpk], nil = a.map(x => .4 * (x.hari ? x.skor / x.hari : 0) + .3 * ((x.xp || 0) / mx * 100) + .3 * (x.q / 3 * 100)), rata = nil.reduce((s, v) => s + v, 0) / a.length, st = a.map(x => new Set(x.tg));
+      const kh = [...st[0]].filter(t => st.every(s => s.has(t))).length, kompak = Math.min(5, kh / lewat * 5);
+      return { dpk, n: a.length, rata: Math.round(rata * 10) / 10, kompak: Math.round(kompak * 10) / 10, skor: Math.round((rata + kompak) * 10) / 10, anggota: a.map((x, i) => ({ nim: x.nim, nama: x.nama, nilai: Math.round(nil[i] * 10) / 10 })) }; }).sort((p, q) => q.skor - p.skor);
+    return lb;
+  }
+  function mTambah(action, b, r) {
+    const d = db(), gid = b.gelombangId;
+    if (action === "leaderboard") return mLb(d, gid, r);
+    if (action === "dashboardKoas" || action === "dashboardStaff") {
+      if (r.lb) mLb(d, gid, r.lb); r.server = 19; r.guild = mGuild(d, gid, b.nim); r.ujian = (d.Ujian || []).filter(x => x.gelombangId === gid);
+      const k = action === "dashboardKoas" ? d.Koas.find(x => sameNim(x.nim, b.nim)) : null;
+      r.scroll = (d.Scroll || []).filter(x => x.gelombangId === gid && (k ? x.dpk === k.dpk : !String(b.token).startsWith("demo-dpk") || x.dpk === S.nama)).reverse();
+      if (k && r.pengumuman) r.pengumuman = r.pengumuman.filter(p => !p.untuk || p.untuk === k.dpk);
+    }
+    return r;
+  }
+
   function mBersih(x, nim) { const o = { ...x }; if (o.status !== "Selesai" && sameNim(x.lawan, nim)) { o.skorP = ""; o.detikP = ""; } return o; }
-  return { call: async b => { await new Promise(r => setTimeout(r, 150)); if (!A[b.action]) throw new Error("Aksi tidak dikenal"); return JSON.parse(JSON.stringify(A[b.action](b))); } };
+  return { call: async b => { await new Promise(r => setTimeout(r, 150)); if (!A[b.action]) throw new Error("Aksi tidak dikenal"); return JSON.parse(JSON.stringify(mTambah(b.action, b, A[b.action](b)))); } };
 })();
 
 // ---------------- UTIL ----------------
@@ -205,13 +250,13 @@ function isStaff() { return S && (S.role === "admin" || S.role === "dpk"); }
 function isDpk() { return S && S.role === "dpk"; }
 function normNim(s) { return String(s ?? "").trim().toUpperCase().replace(/^0+(?=.)/, ""); }
 function sameNim(a, b) { return normNim(a) === normNim(b); }
-function latest(tugas, nim, jenis) { return tugas.filter(t => t.jenis === jenis && (sameNim(t.nim, nim) || (jenis.startsWith("Penyuluhan") && satuKelompok(nim, t.nim)))).sort((a, b) => b.versi - a.versi)[0]; }
+function latest(tugas, nim, jenis) { return tugas.filter(t => t.jenis === jenis && (sameNim(t.nim, nim) || satuKelompok(nim, t.nim, katDari(jenis)))).sort((a, b) => b.versi - a.versi)[0]; }
 // Syarat ujian lisan akhir: tiap tugas yang dibagikan ke koas → makalah ACC + slide terupload
 // pres = daftar presentasi (undefined bila server lama → syarat presentasi diabaikan)
-function presOf(pres, nim, kat) { return (pres || []).filter(p => p.kat === kat && (sameNim(p.nim, nim) || (kat === "Penyuluhan" && satuKelompok(nim, p.nim)))).sort((a, b) => (b.status === "Selesai") - (a.status === "Selesai"))[0]; }
+function presOf(pres, nim, kat) { return (pres || []).filter(p => p.kat === kat && (sameNim(p.nim, nim) || satuKelompok(nim, p.nim, kat))).sort((a, b) => (b.status === "Selesai") - (a.status === "Selesai"))[0]; }
 function syaratUjian(tugas, pembagian, nim, pres) {
   const ikut = KATEGORI.filter(k => (pembagian || []).some(x => x.jenis === k.bagi && splitNims(x.nim).some(n => sameNim(n, nim))));
-  const wajib = ikut.length ? ikut : KATEGORI;
+  const wajib = KATEGORI; void ikut; // ketiga Guild Quest wajib untuk tiap koas
   const list = wajib.map(k => {
     const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi);
     const tm = latest(tugas, nim, mk.id), ts = latest(tugas, nim, sl.id), pr = pres ? presOf(pres, nim, k.id) : null;
@@ -286,7 +331,7 @@ function lencana(k, tugas, kuis, pres, pembagian) {
   return [
     ["🎯", "Kuis pertama", kz.length >= 1], ["🔥", "3 hari beruntun", st >= 3], ["⚡", "7 hari beruntun", st >= 7],
     ["💯", "Skor sempurna", kz.some(x => Number(x.skor) >= 100)], ["📝", "Makalah ACC", acc >= 1],
-    ["🎤", "Presentasi pertama", (pres || []).some(p => p.status === "Selesai" && (sameNim(p.nim, k.nim) || (p.kat === "Penyuluhan" && satuKelompok(k.nim, p.nim))))],
+    ["🎤", "Presentasi pertama", (pres || []).some(p => p.status === "Selesai" && (sameNim(p.nim, k.nim) || satuKelompok(k.nim, p.nim, p.kat)))],
     ["🃏", "Hafal 50% dosis", fc >= DOSIS.length / 2], ["🎯", "Pemburu misi", !!(S && S.role === "koas" && sameNim(S.nim, k.nim) && lencana.dk && xpMisi(lencana.dk).penuh)], ["🎓", "Siap ujian", sy.siap]
   ].map(([ic, t, ok]) => ({ ic, t, ok }));
 }
@@ -484,7 +529,7 @@ function ring(pct, ic, label, sub, route, warna) {
 function nextCard(dk, lb) {
   const el = $("#next"); if (!el) return;
   const L = [], sy = syaratUjian(dk.tugas, dk.pembagian, S.nim, dk.server ? dk.presentasi : undefined);
-  if (!S.dpk) L.push(["🎓", "Pilih DPK kamu", "DPK adalah penguji ujian lisan akhir", "dpk"]);
+  if (!S.dpk) L.push(["🎓", "Pilih DPK kamu", "DPK = Guardian Guild-mu & penguji ujian akhir", "dpk"]);
   sy.list.forEach(({ k, pr }) => {
     const mk = JENIS.find(j => j.kat === k.id && j.koreksi), sl = JENIS.find(j => j.kat === k.id && !j.koreksi);
     const tm = latest(dk.tugas, S.nim, mk.id), ts = latest(dk.tugas, S.nim, sl.id);
@@ -496,7 +541,7 @@ function nextCard(dk, lb) {
   L.sort((a, b) => (a[4] ?? -1) - (b[4] ?? -1));
   if (lb && !lb.sudah) L.push(["🏆", "Kerjakan kuis hari ini", "10 soal · 20 detik per soal", "kuis"]);
   if (!L.length) {
-    el.innerHTML = sy.siap ? `<div class="next ok siapu"><img src="siap.webp" alt=""><div><small>Selamat!</small><b>Semua syarat ujian selesai 🎓</b><span>Hubungi DPK ${S.dpk ? esc(S.dpk.replace(/,.*$/, "")) : ""} untuk ujian lisan.</span></div></div>`
+    el.innerHTML = sy.siap ? `<div class="next ok siapu"><img src="siap.webp" alt=""><div><small>Selamat!</small><b>Gerbang Final Judgment terbuka ⚖️</b><span>Hubungi Guardian ${S.dpk ? esc(S.dpk.replace(/,.*$/, "")) : ""} untuk ujian akhir · <u onclick="go('guild')">Markas Guild ›</u></span></div></div>`
       : `<div class="next ok"><span class="ic">⏳</span><div><b>Menunggu pembimbing</b><span>${esc(sy.list.filter(x => !x.ok).map(x => x.k.nama + ": " + x.ket).join(" · ") || "Semua beres untuk hari ini 👍")}</span></div></div>`;
     if (sy.siap && !store.get("konf_siap_" + S.nim)) { store.set("konf_siap_" + S.nim, 1); setTimeout(() => { konfeti(); modal(`<div class="center"><img src="siap.webp" alt="" style="width:200px;max-width:70%"><h3>Selamat, ${esc(S.nama.split(" ")[0])}! 🎉</h3><p>Semua syarat ujian lisan sudah lengkap. Silakan hubungi DPK ${S.dpk ? "<b>" + esc(S.dpk.replace(/,.*$/, "")) + "</b> " : ""}untuk menjadwalkan ujian.</p><button class="btn" onclick="closeModal()">Siap! 💪</button></div>`); }, 400); }
     return;
@@ -521,6 +566,7 @@ ROUTES.home = async () => {
     <div class="card tlc">${timeline(g)}</div>
     <div id="wrc"></div>
     <div id="next">${SK(1)}</div>
+    <div id="guildcard"></div>
     <div id="btc"></div>
     <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div>${SK(1)}</div>
     <div id="kbcard"></div>
@@ -533,12 +579,12 @@ ROUTES.home = async () => {
     <div id="lenc"></div>
     <div id="ffbox">${faktaCard()}</div>
     <div class="sec">Menu cepat</div>
-    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("pembagian", "🗂️", "Pembagian")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
+    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
     let sekali = false;
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
@@ -547,7 +593,7 @@ ROUTES.home = async () => {
         if (lvLama && xp.lv > lvLama) { konfeti(); modal(`<div class="center"><div class="lvup">${emblem(0, 170, xp.i)}</div><small class="muted">NAIK LEVEL!</small><h2 style="margin:4px 0">${xp.nama}</h2><p>Level ${xp.lv} · ${xp.tier}</p><button class="btn" onclick="bagikanLevel()">📤 Bagikan ke Story / WA</button><button class="btn ghost" onclick="closeModal()">Mantap! 🔥</button></div>`); }
         store.set(lvKey, xp.lv);
         if (dk.server >= 8 && store.get("xpKirim_" + S.nim) !== xp.xp) api("setXP", { xp: xp.xp }).then(() => store.set("xpKirim_" + S.nim, xp.xp)).catch(() => {});
-        setTimeout(() => { achCek(dk, lb); apCek(dk); try { bossIntroCek(dk); } catch (e) {} }, 600);
+        setTimeout(() => { try { revealCek(dk); } catch (e) {} achCek(dk, lb); apCek(dk); try { bossIntroCek(dk); } catch (e) {} }, 600);
         if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("koas"), 2500); }
       }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
@@ -576,8 +622,8 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
-        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level")}</div>`, false);
+        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("pembagian", "⚔️", "Quest Party (Pembagian)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
         CACHE.dash = d;
@@ -587,7 +633,7 @@ ROUTES.home = async () => {
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
         soroStaf(d);
-        lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 2500); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
+        lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); bimbinganBadge(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 2500); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
       });
     };
     if (gl.length) gambar();
@@ -957,7 +1003,7 @@ function streakTerpanjang(kuis) {
   return best;
 }
 // ---------------- ACHIEVEMENT (21 lencana, permanen) ----------------
-const RAR = { c: ["Common", "#cbd5e1", 10], r: ["Rare", "#60a5fa", 25], e: ["Epic", "#c084fc", 50], l: ["Legendary", "#fbbf24", 100] };
+const RAR = { c: ["Common", "#cbd5e1", 10], r: ["Rare", "#60a5fa", 25], e: ["Epic", "#c084fc", 50], l: ["Legendary", "#fbbf24", 100], g: ["Guild", "#34d399", 0] };
 // [id, nama, rarity, syarat, kalimat, petunjuk rahasia]
 const ACH = [
   ["first", "First Blood", "c", "Selesaikan kuis harian pertamamu", "Langkah pertama seorang legenda dimulai di sini."],
@@ -984,7 +1030,15 @@ const ACH = [
   ["historian", "Historian", "e", "Kumpulkan semua 20 Kartu Legenda Anestesi dari kotak misteri", "Sejarah anestesi kini ada di genggamanmu."],
   ["slayer", "Boss Slayer", "e", "Tumbangkan satu boss mingguan", "Monster pertama tumbang. Para boss mulai waspada."],
   ["annihilator", "Boss Annihilator", "l", "Tumbangkan semua boss di stasemu, termasuk Shock Leviathan", "Tak satu monster pun tersisa. Kegelapan tunduk padamu."],
-  ["immortal", "Immortal", "l", "Jadi juara gelombang yang tercatat di Hall of Fame", "Namamu kini terukir abadi di Hall of Fame.", "Namamu, abadi selamanya…"]
+  ["immortal", "Immortal", "l", "Jadi juara gelombang yang tercatat di Hall of Fame", "Namamu kini terukir abadi di Hall of Fame.", "Namamu, abadi selamanya…"],
+  ["gfounded", "Guild Founded", "g", "Bergabung dengan Guild — pilih DPK sebagai Guardian", "Panji telah dikibarkan. Guild-mu resmi berdiri."],
+  ["gmaster", "Guild Master", "g", "Terpilih sebagai Guild Master lewat voting anggota", "Mahkota ini bukan hadiah — ini kepercayaan."],
+  ["gscroll", "First Scroll", "g", "Kirim Dragon Scroll pertamamu ke Guardian", "Naga pertama telah terbang membawa pertanyaanmu."],
+  ["gfullparty", "Full Party", "g", "Semua anggota Guild (min. 2) mengerjakan kuis di hari yang sama", "Satu hari, satu tekad, semua hadir."],
+  ["gnoleft", "No One Left Behind", "g", "Seluruh anggota Guild menyelesaikan ketiga Guild Quest", "Tak ada yang tertinggal. Semua tiba di gerbang bersama."],
+  ["gbossparty", "Boss Party", "g", "Semua anggota Guild (min. 2) menumbangkan boss di minggu yang sama", "Bersama-sama, monster pun tak berdaya."],
+  ["glegend", "Legendary Guild", "g", "Guild-mu peringkat 1 di akhir gelombang", "Nama Guild-mu terukir di Hall of Fame."],
+  ["gascended", "Ascended", "g", "Selesaikan The Guardian's Final Judgment", "Gerbang terakhir telah kamu lewati. Kamu telah Ascended."]
 ];
 const ACHMAP = Object.fromEntries(ACH.map(a => [a[0], a]));
 const achKey = () => "ach_" + normNim(S.nim);
@@ -1017,6 +1071,7 @@ function achSyarat(dk, lb) {
     king: [kingN ? 1 : 0, 1], marathon: [kz.length, 21], mythic: [hitungXP(dk).lv >= 7 ? 1 : 0, 1],
     slayer: [bossMenangSaya(dk).length ? 1 : 0, 1], annihilator: [bossSemuaTumbang(dk) ? 1 : 0, 1],
     immortal: [akhir && juaraGel ? 1 : 0, 1], historian: [pfGet(dk).kartu.length, LEGENDA.length], favorite: [bintangN(dk) ? 1 : 0, 1],
+    ...achGuild(dk, lb, akhir),
     _n: { favorite: bintangN(dk), flawless: seratus, lightning: kilatN, comeback: comebackN, giant: giantN, unstoppable: run5, king: kingN, slayer: bossMenangSaya(dk).length }
   };
 }
@@ -1055,7 +1110,7 @@ function achNext() {
   }
   const id = q, [, nama, r, , kata] = ACHMAP[id], [rn, warna, xp] = RAR[r];
   modal(`<div class="achpop r-${r}"><div class="aburst"></div><small class="aun">ACHIEVEMENT UNLOCKED</small><span class="arar" style="color:${warna}">${rn.toUpperCase()}</span>
-  <img class="aimg" src="ach-${id}.webp" alt=""><h2>${nama}</h2><p class="aq">“${esc(kata)}”</p><b class="axp">+${xp} XP</b>
+  <img class="aimg" src="ach-${id}.webp" alt=""><h2>${nama}</h2><p class="aq">“${esc(kata)}”</p>${xp ? `<b class="axp">+${xp} XP</b>` : `<b class="axp">🏰 Achievement Guild</b>`}
   <div class="two"><button class="btn ghost" onclick="ACHQ=[];closeModal();go('ach')">Lihat koleksi</button><button class="btn" onclick="achNext()">Mantap! 🔥</button></div></div>`);
   konfeti(r === "l" ? 220 : r === "e" ? 150 : 90); try { navigator.vibrate && navigator.vibrate(r === "l" ? [120, 60, 120, 60, 240] : [80, 40, 120]); } catch {}
 }
@@ -1070,7 +1125,7 @@ function achInfo(id, ok, prog, n) {
   const t = ok && STACK[id] ? achTier(id, n) : 1, nama = ok ? achNama(id, n) : nama0, kata = t > 1 ? STACK[id][t - 2][2] : kata0, xp = ok ? achXPsatu(id, n) : RAR[r][2];
   const tangga = STACK[id] ? `<div class="tangga">${[[1, nama0], ...STACK[id].map(([m, nm]) => [m, nm])].map(([m, nm], i) => `<span class="${ok && n >= m ? "on" : ""}">${"★".repeat(i + 1)} ${esc(nm)}<small>×${m}</small></span>`).join("")}</div><p class="small muted">🔁 Bisa didapat berulang kali${ok ? ` · kamu: ×${n}` : ""}</p>` : "";
   const tutup = !ok && rahasia, p = prog || (achInfo.sy && achInfo.sy[id]);
-  modal(`<div class="center"><span class="aimgw t${t}"><img class="ainf ${ok ? "" : "lk"} ${tutup ? "sec" : ""}" src="ach-${id}.webp" alt="">${ok && n > 1 ? `<em>×${n}</em>` : ""}</span><div class="arar" style="color:${warna}">${rn.toUpperCase()} · +${xp} XP</div><h3>${tutup ? "???" : nama}</h3>
+  modal(`<div class="center"><span class="aimgw t${t}"><img class="ainf ${ok ? "" : "lk"} ${tutup ? "sec" : ""}" src="ach-${id}.webp" alt="">${ok && n > 1 ? `<em>×${n}</em>` : ""}</span><div class="arar" style="color:${warna}">${rn.toUpperCase()}${xp ? " · +" + xp + " XP" : ""}</div><h3>${tutup ? "???" : nama}</h3>
   <p class="${ok ? "" : "muted"}">${tutup ? `🔒 Achievement rahasia<br><i>${esc(rahasia)}</i>` : ok ? `“${esc(kata)}”` : esc(syarat)}</p>
   ${!ok && !tutup && p && p[1] > 1 ? `<div class="xpbar"><div style="width:${Math.min(100, Math.round(p[0] / p[1] * 100))}%"></div><span>${Math.min(p[0], p[1])} / ${p[1]}</span></div>` : ""}
   ${ok ? `<p class="small muted">${esc(syarat)}</p>` : ""}${tutup ? "" : tangga}<button class="btn ghost" onclick="closeModal()">Tutup</button></div>`);
@@ -1082,7 +1137,7 @@ ROUTES.ach = async () => {
     const per = r => ACH.filter(a => a[2] === r);
     $("#achw").innerHTML = `<div class="card achhd"><b>${ids.length}<small>/${ACH.length}</small></b><div><span>Achievement terbuka</span><small>+${achXP(dk)} XP dari achievement · 3 di antaranya rahasia 🤫</small></div></div><div class="two"><button class="btn" onclick="etalase()">✨ Atur etalase</button><button class="btn ghost" onclick="go('album')">📜 Album koleksi</button></div>
     <div class="sec achsec" style="--rc:#10b981">🩺 Keterampilan klinis · ${skillSaya(dk).length}/${SKILL.length}</div><p class="small muted" style="margin:-4px 0 6px">Hanya bisa diberikan langsung oleh dokter anestesi saat kamu melakukan tindakan.</p>${skillGrid(skillSaya(dk).map(a => ({ k: a.kunci, dari: a.dari, tanggal: a.tanggal })))}
-    ${["l", "e", "r", "c"].map(r => `<div class="sec achsec" style="--rc:${RAR[r][1]}">${RAR[r][0]} · +${RAR[r][2]} XP</div>${achGrid(ids, false, r, nm)}`).join("")}`;
+    ${["g", "l", "e", "r", "c"].map(r => `<div class="sec achsec" style="--rc:${RAR[r][1]}">${r === "g" ? "🏰 Guild · kebanggaan tim (tanpa XP)" : RAR[r][0] + " · +" + RAR[r][2] + " XP"}</div>${achGrid(ids, false, r, nm)}`).join("")}`;
   };
   await live("dashboardKoas", {}, dk => draw(dk));
 };
@@ -1385,12 +1440,12 @@ const TUR = {
     [".grid", "🏅 Peringkat & Level", "Ketuk nama koas di Peringkat untuk memberi Bintang, lencana keterampilan, Kotak Emas, atau colek."]]
 };
 function setelahModal(fn, cekQ, n = 0) {           // tunggu sampai tidak ada jendela/pop-up yang terbuka
-  const sibuk = $("#modal").classList.contains("open") || (cekQ && ACHQ.length) || $(".tur");
+  const sibuk = $("#modal").classList.contains("open") || (cekQ && ACHQ.length) || $(".tur") || $(".gov") || $(".bossov") || revealCek.pending;
   if (sibuk && n < 300) return setTimeout(() => setelahModal(fn, cekQ, n + 1), 700);
   if (!sibuk) fn();
 }
 function turMulai(jenis, paksa) {
-  if (!paksa && ($("#modal").classList.contains("open") || ACHQ.length)) return setelahModal(() => turMulai(jenis, paksa), true);
+  if (!paksa && ($("#modal").classList.contains("open") || ACHQ.length || $(".gov") || $(".bossov"))) return setelahModal(() => turMulai(jenis, paksa), true);
   const key = "tur1_" + jenis + "_" + (S.nim || S.nama || ""); if (!paksa && store.get(key)) return; store.set(key, 1);
   const langkah = TUR[jenis].filter(([sel]) => { const e = $(sel); return e && e.offsetHeight > 0; }); if (!langkah.length) return;
   let i = 0; const ov = document.createElement("div"); ov.className = "tur"; document.body.appendChild(ov);
@@ -1732,6 +1787,252 @@ function bossBahas() {
 }
 
 // ---------------- RAPOR STASE (bahasa formal, dari data aplikasi) ----------------
+// ---------------- GUILD: DPK = Guardian, koas bimbingannya = satu Guild ----------------
+const GWARNA = [["#7c2d12", "#f59e0b"], ["#1e3a8a", "#60a5fa"], ["#14532d", "#34d399"], ["#581c87", "#c084fc"], ["#7f1d1d", "#f87171"], ["#134e4a", "#2dd4bf"], ["#78350f", "#fbbf24"], ["#312e81", "#a5b4fc"]];
+function dpkIdx(nama) { const i = DPK_LIST.findIndex(n => dpkDari(n) === dpkDari(nama)); return i < 0 ? 0 : i; }
+// Lambang monogram DPK: perisai bercahaya berisi inisial, warna khas tiap DPK
+function lambang(nama, sz = 72, cls = "") {
+  const i = dpkIdx(nama), [a, b] = GWARNA[i % GWARNA.length], id = "lb" + i + "_" + Math.random().toString(36).slice(2, 6);
+  return `<svg class="lambang ${cls}" width="${sz}" height="${Math.round(sz * 1.15)}" viewBox="0 0 100 115" aria-label="Lambang ${esc(dpkDari(nama))}">
+  <defs><linearGradient id="${id}a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient>
+  <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f5c451"/><stop offset="1" stop-color="#8a5a12"/></linearGradient>
+  <radialGradient id="${id}r" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <path d="M50 2 L95 17 V55 C95 83 74 101 50 113 C26 101 5 83 5 55 V17 Z" fill="url(#${id}g)"/>
+  <path d="M50 10 L87 22.5 V55 C87 78 70 93 50 104 C30 93 13 78 13 55 V22.5 Z" fill="url(#${id}a)"/>
+  <path d="M50 10 L87 22.5 V55 C87 78 70 93 50 104 C30 93 13 78 13 55 V22.5 Z" fill="url(#${id}r)"/>
+  <path d="M50 16 l3 6 6.5 1 -4.7 4.5 1.1 6.5 -5.9 -3.1 -5.9 3.1 1.1 -6.5 -4.7 -4.5 6.5 -1z" fill="url(#${id}g)"/>
+  <text x="50" y="75" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="34" fill="#fff8dc" stroke="rgba(0,0,0,.35)" stroke-width="1">${esc(inisial(nama))}</text></svg>`;
+}
+function guildNama(dpk) { return "Guild " + dpkDari(dpk); }
+function guildData(d, dpk) {
+  const lb = d.lb || {}, lv = lb.level || [], ang = lv.filter(x => x.dpk === dpk), gs = lb.guilds || [];
+  const row = (d.guild || []).find(g => g.dpk === dpk) || { dpk, n: ang.length, master: ang.length === 1 ? String(ang[0].nim) : "", masterNama: ang.length === 1 ? ang[0].nama : "", sudah: [], pilihanku: "", sambutan: "" };
+  const rank = gs.findIndex(g => g.dpk === dpk);
+  return { dpk, ang, row, rank: rank + 1, gr: gs[rank] || null, total: gs.length };
+}
+function questN(ang) { return ang.reduce((a, x) => a + Math.min(3, x.q || 0), 0); }
+function sambutanDef(dpk) { return `Selamat datang di Guild ${dpkDari(dpk)}. Siapkan diri untuk bimbingan perdana — belajar dengan sungguh-sungguh dan saling bantu sesama anggota!`; }
+function ujianSaya(d) { return (d.ujian || []).find(u => sameNim(u.nim, S.nim)); }
+
+// ---- Kartu DPK terbuka & Guild terbentuk ----
+function revealCek(dk) {
+  if (!S || S.role !== "koas" || !S.dpk || !dk || dk.server < 19) return;
+  const key = "reveal_" + S.gelombangId + "_" + normNim(S.nim);
+  if (store.get(key) === S.dpk || revealCek.pending) return;
+  revealCek.pending = true;                       // achievement & pop-up lain menunggu kartu DPK selesai
+  let n = 0; const coba = () => {
+    if (($("#modal").classList.contains("open") || $(".tur") || $(".gov") || $(".bossov")) && n++ < 200) return setTimeout(coba, 600);
+    store.set(key, S.dpk); dpkReveal(dk);
+  };
+  coba();
+}
+function dpkReveal(dk) {
+  const g = guildData(dk, S.dpk), ov = document.createElement("div"), gelar = (S.dpk.match(/,\s*(.*)$/) || [, ""])[1];
+  ov.className = "gov rvov";
+  ov.innerHTML = `<div class="rv-rays"></div><small class="rv-t1">YOUR GUARDIAN HAS BEEN CHOSEN</small>
+  <div class="rv-card" onclick="rvBalik()"><div class="rv-in"><div class="rv-back"><span>?</span><small>ketuk kartu</small></div>
+  <div class="rv-front">${lambang(S.dpk, 96, "rv-lam")}<small>GUILD GUARDIAN</small><h2>${esc(dpkDari(S.dpk))}</h2>${gelar ? `<span class="rv-gel">${esc(gelar)}</span>` : ""}
+  <p class="rv-q">“${esc(g.row.sambutan || sambutanDef(S.dpk))}”</p></div></div></div>
+  <div class="rv-step2"><h2>GUILD ${esc(dpkDari(S.dpk).toUpperCase())}<br><small>HAS BEEN FORMED!</small></h2>
+  <div class="rv-ang">${(g.ang.length ? g.ang : [{ nim: S.nim, nama: S.nama }]).map((x, i) => `<span style="animation-delay:${.3 + i * .28}s">${avatar(x.nama, 54, x.nim)}<b>${esc(sameNim(x.nim, S.nim) ? "Kamu" : x.nama.split(" ")[0])}</b></span>`).join("")}</div>
+  <p class="rv-sub">${g.ang.length > 1 ? `${g.ang.length} anggota di bawah perlindungan ${esc(dpkDari(S.dpk))}` : `Kamu anggota pertama — teman satu bimbingan akan bergabung di sini`}</p>
+  <div class="two"><button class="btn ghost" onclick="govTutup()">Nanti</button><button class="btn" onclick="govTutup();go('guild')">🏰 Masuk Markas Guild</button></div></div>
+  <button class="btn rv-lanjut" onclick="rvLanjut()">Lanjut ›</button>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add("go"));
+  rvBalik.t = setTimeout(rvBalik, 2200);
+}
+function rvBalik() {
+  clearTimeout(rvBalik.t); const ov = $(".gov.rvov"); if (!ov || ov.classList.contains("gflip")) return;
+  ov.classList.add("gflip"); setTimeout(() => { konfeti(160); try { navigator.vibrate && navigator.vibrate([80, 40, 80, 40, 260]); } catch {} }, 450);
+}
+function rvLanjut() { const ov = $(".gov.rvov"); if (!ov) return; if (!ov.classList.contains("gflip")) return rvBalik(); ov.classList.add("s2"); setTimeout(() => konfeti(120), 900); }
+function govTutup() { const o = $(".gov"); if (o) { o.classList.add("out"); setTimeout(() => { o.remove(); revealCek.pending = false; }, 400); } }
+
+// ---- Guild Master: pengumuman pemenang ----
+function masterCek(d, g) {
+  if (!g || !g.row.master || g.ang.length < 2) return;
+  const key = "gm_" + (S.gid || S.gelombangId) + "_" + dpkIdx(g.dpk) + "_" + normNim(S.nim || S.nama);
+  if (store.get(key) === g.row.master) return;
+  store.set(key, g.row.master);
+  const m = g.ang.find(x => sameNim(x.nim, g.row.master)) || { nama: g.row.masterNama, nim: g.row.master }, ov = document.createElement("div");
+  ov.className = "gov gm";
+  ov.innerHTML = `<div class="rv-rays"></div><small class="rv-t1">THE GUILD HAS SPOKEN</small><div class="gm-crown">👑</div><div class="gm-av">${avatar(m.nama, 110, m.nim)}</div>
+  <h2>${esc(m.nama)}</h2><p class="rv-sub">Guild Master ${esc(guildNama(g.dpk))}${sameNim(m.nim, S.nim) ? " — itu kamu! 🎉" : ""}</p><button class="btn" onclick="govTutup()">Hidup Guild Master! 🔥</button>`;
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add("go"));
+  setTimeout(() => { konfeti(200); try { navigator.vibrate && navigator.vibrate([120, 60, 300]); } catch {} }, 1100);
+}
+function voteBuka() {
+  const d = CACHE.gd, g = d && guildData(d, S.dpk); if (!g) return;
+  modal(`<div class="center"><div style="font-size:44px">👑</div><h3>Choose your Guild Master</h3><p class="small muted">Pilih satu teman sebagai ketua Guild. Tidak bisa memilih diri sendiri. Voting ditutup saat semua anggota memilih atau otomatis 24 jam setelah suara pertama. Suara seri → XP tertinggi.</p></div>
+  ${g.ang.filter(x => !sameNim(x.nim, S.nim)).map(x => `<button class="row sel" onclick="votePilih('${esc(x.nim)}',this.dataset.n)" data-n="${esc(x.nama)}">${avatar(x.nama, 40, x.nim)}<div><b>${esc(x.nama)}</b><span class="small muted">${emblem(x.xp, 16)} ${x.xp || 0} XP · ${Math.min(3, x.q || 0)}/3 quest</span></div><span class="go">›</span></button>`).join("")}
+  <button class="btn ghost" onclick="closeModal()">Nanti saja</button>`);
+}
+async function votePilih(nim, nama) {
+  if (!(await ask(`Pilih ${nama} sebagai Guild Master? Suara tidak bisa diubah.`))) return voteBuka();
+  await run(() => api("voteGuild", { calon: nim })); dcClear(); toast("Suaramu tercatat 🗳️"); render();
+}
+
+// ---- Gerbang Final Judgment ----
+function gateHtml(q, siap) {
+  const k = KATEGORI;
+  return `<div class="gate ${siap ? "open" : ""}"><img src="gate.webp" alt="Gerbang The Guardian's Final Judgment">${[0, 1, 2].map(i => `<i class="sk s${i + 1} ${q[i] ? "on" : ""}" title="${esc(k[i].quest)}">${k[i].ic}</i>`).join("")}<div class="gbeam"></div>${siap ? `<b class="gopen">UNSEALED</b>` : ""}</div>`;
+}
+function questCards(sy) {
+  return sy.list.map(x => `<button class="qrow ${x.ok ? "ok" : ""}" style="--kc:${x.k.warna}" onclick="go('tugas')"><span class="qic">${x.ok ? "✅" : x.k.ic}</span><div><b>${esc(x.k.quest)}</b><small>(${esc(x.k.asli)})</small><span class="small muted">${x.ok ? "Quest Complete" : esc(x.ket)}</span></div><span class="go">›</span></button>`).join("");
+}
+function judgmentHtml(d, siap) {
+  const u = ujianSaya(d), dr = S.dpk ? dpkDari(S.dpk) : "DPK";
+  if (!siap) return `<p class="small muted center">🔒 Gerbang tersegel. Selesaikan ketiga Guild Quest untuk membuka <b>The Guardian's Final Judgment</b>.</p>`;
+  if (!u) return `<div class="fj"><b>⚖️ The Guardian's Final Judgment</b><p class="small">Gerbang terbuka! Hubungi ${esc(dr)} untuk menjadwalkan ujian akhir. Setelah ujian selesai, tekan tombol di bawah.</p><button class="btn" onclick="laporUjian()">⚖️ Saya telah menjalani Final Judgment</button></div>`;
+  if (u.status === "dikonfirmasi") return `<div class="fj ok"><b>✅ ASCENDED</b><p class="small">Final Judgment dikonfirmasi oleh ${esc(dpkDari(u.oleh))} · ${tgl(u.konfirmasi)}</p></div>`;
+  if (u.status === "otomatis") return `<div class="fj ok"><b>✅ Final Judgment selesai</b><p class="small muted">Dilaporkan koas · ${tgl(u.lapor)}</p></div>`;
+  return `<div class="fj wait"><b>⏳ Menunggu konfirmasi Guardian</b><p class="small muted">Dilaporkan ${jam(u.lapor)}. ${esc(dr)} akan mengonfirmasi; bila belum sampai akhir gelombang, status otomatis selesai.</p></div>`;
+}
+async function laporUjian() {
+  if (!(await ask("Kamu sudah menjalani ujian akhir dengan DPK? Laporan ini akan dikirim ke DPK untuk dikonfirmasi."))) return;
+  await run(() => api("laporUjian")); dcClear(); konfeti(140); toast("Laporan terkirim ke Guardian ⚖️"); render();
+}
+
+// ---- Dragon Scroll ----
+function scrollTulis() {
+  modal(`<div class="center"><img src="dragon.webp" alt="" style="width:150px"><h3>🐉 Dragon Scroll</h3></div>
+  <div class="perkamen"><textarea id="scr" rows="5" maxlength="1000" placeholder="Tulis pertanyaanmu untuk Guardian… mis. Dok, untuk case review boleh pakai pasien dari IGD?"></textarea></div>
+  <p class="small muted">📮 Pesan ini akan disampaikan langsung kepada DPK pembimbingmu <b>${esc(dpkDari(S.dpk))}</b>. Pertanyaan & balasannya bisa dibaca seluruh anggota Guild.</p>
+  <div class="two"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="scrollKirim()">🐉 Kirim dengan naga</button></div>`);
+  setTimeout(() => { const t = $("#scr"); if (t) t.focus(); }, 200);
+}
+async function scrollKirim() {
+  const isi = ($("#scr").value || "").trim(); if (!isi) return toast("Tulis pertanyaannya dulu", true);
+  await run(() => api("kirimScroll", { isi })); closeModal(); dcClear();
+  const ov = document.createElement("div"); ov.className = "gov drg";
+  ov.innerHTML = `<div class="drg-scroll"><span>📜</span></div><img class="drg-img" src="dragon.webp" alt=""><p class="drg-t">Suratmu sedang diterbangkan ke ${esc(dpkDari(S.dpk))}…</p>`;
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add("go"));
+  try { navigator.vibrate && navigator.vibrate([60, 60, 60, 60, 200]); } catch {}
+  setTimeout(() => { govTutup(); render(); }, 3600);
+}
+function scrollList(list, bisaBalas) {
+  if (!list.length) return `<p class="small muted center">Belum ada surat. ${S.role === "koas" ? "Kirim pertanyaan pertamamu!" : ""}</p>`;
+  return list.map(s => `<div class="scr ${s.balasan ? "dibalas" : ""}"><div class="scr-q"><span class="small muted">📜 ${esc(s.nama)} · ${jam(s.waktu)}</span><div>${esc(s.isi).replace(/\n/g, "<br>")}</div></div>
+  ${s.balasan ? `<div class="scr-a"><small>${S.role === "koas" ? "🛡️ GUARDIAN'S REPLY" : "Balasan Anda"} · ${jam(s.waktuBalas)}</small><div>${esc(s.balasan).replace(/\n/g, "<br>")}</div></div>`
+    : bisaBalas ? `<div class="scr-b"><textarea id="bl_${s.id}" rows="2" placeholder="Tulis balasan…"></textarea><button class="btn sm" onclick="scrollBalas('${s.id}')">Kirim balasan</button></div>` : `<p class="small muted" style="margin:6px 0 0">⏳ Menunggu balasan Guardian…</p>`}</div>`).join("");
+}
+async function scrollBalas(id) {
+  const t = $("#bl_" + id), isi = t ? t.value.trim() : ""; if (!isi) return toast("Balasan kosong", true);
+  await run(() => api("balasScroll", { id, balasan: isi })); dcClear(); toast("Balasan terkirim ✓"); render();
+}
+
+// ---- Markas Guild ----
+function anggotaHtml(g, tampilNilai) {
+  const nil = {}; ((g.gr && g.gr.anggota) || []).forEach(a => nil[normNim(a.nim)] = a.nilai);
+  return g.ang.slice().sort((a, b) => (nil[normNim(b.nim)] || 0) - (nil[normNim(a.nim)] || 0)).map(x => `<div class="row gm-row ${S.role === "koas" && sameNim(x.nim, S.nim) ? "me" : ""}" onclick="profilTeman('${esc(x.nim)}')">${avatar(x.nama, 40, x.nim)}<div><b>${sameNim(x.nim, g.row.master) ? "👑 " : ""}${esc(x.nama)}</b>
+  <span class="small muted">${emblem(x.xp, 15)} ${x.xp || 0} XP · ${KATEGORI.map((k, i) => `<i class="qd ${(x.qs ? x.qs[i] : i < (x.q || 0)) ? "on" : ""}">${k.ic}</i>`).join("")} ${Math.min(3, x.q || 0)}/3</span></div>${tampilNilai && nil[normNim(x.nim)] !== undefined ? `<span class="gnil">${nil[normNim(x.nim)]}</span>` : ""}</div>`).join("");
+}
+function rankHtml(gs, saya) {
+  if (!gs || !gs.length) return `<p class="small muted">Peringkat muncul setelah koas memilih DPK.</p>`;
+  return gs.map((g, i) => `<button class="row grk ${g.dpk === saya ? "me" : ""}" onclick="go('guild/${dpkIdx(g.dpk)}')"><span class="grn">${["🥇", "🥈", "🥉"][i] || "#" + (i + 1)}</span>${lambang(g.dpk, 30)}<div><b>${esc(guildNama(g.dpk))}</b><span class="small muted">${g.n} anggota · rata-rata ${g.rata} · kompak +${g.kompak}</span></div><span class="gsk">${g.skor}</span></button>`).join("")
+    + `<details class="small muted"><summary>Cara penilaian</summary><p>Nilai tiap koas = 40% rata-rata kuis + 30% XP (dibanding XP tertinggi gelombang) + 30% Guild Quest selesai. Nilai Guild = <b>rata-rata</b> nilai anggota, jadi Guild kecil maupun besar sama-sama adil. Bonus <b>Kekompakan</b> maks +5: semakin sering seluruh anggota mengerjakan kuis di hari yang sama.</p></details>`;
+}
+ROUTES.guild = async (p) => {
+  const staf = isStaff();
+  let dpk = staf ? (p !== undefined && p !== "" ? DPK_LIST[+p] : (isDpk() ? S.nama : "")) : (p !== undefined && p !== "" ? DPK_LIST[+p] : S.dpk);
+  if (!dpk) { if (staf) return go("guilds"); return shell("Markas Guild", kosong("Belum punya Guild", "Pilih DPK dulu — DPK-mu akan menjadi Guardian Guild-mu.", "kosong") + `<button class="btn" onclick="go('dpk')">🎓 Pilih DPK</button>`); }
+  const milik = !staf && dpk === S.dpk;
+  shell("Markas Guild", `<div class="gh"><img class="gh-bg" src="guildhall.webp" alt=""><div class="gh-lam">${lambang(dpk, 92)}</div>
+  <div class="gh-txt"><small>UNDER THE PROTECTION OF</small><h2>${esc(dpkDari(dpk))}</h2><span>🛡️ Guild Guardian</span></div></div><div id="gw">${SK(3)}</div>`);
+  await live(staf ? "dashboardStaff" : "dashboardKoas", staf ? { gelombangId: S.gid } : {}, (d, dariCache) => {
+    const el = $("#gw"); if (!el) return;
+    CACHE.gd = d; const g = guildData(d, dpk), row = g.row, gs = (d.lb || {}).guilds || [];
+    const lama = d.server < 19;
+    const decree = (d.pengumuman || []).filter(x => x.untuk === dpk);
+    const scroll = (d.scroll || []).filter(s => s.dpk === dpk);
+    let qHtml = "";
+    if (milik) {
+      const sy = syaratUjian(d.tugas, d.pembagian, S.nim, d.presentasi), q = sy.list.map(x => x.ok);
+      qHtml = `<div class="card"><div class="lbh"><b>⚔️ Guild Quests</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/3</span></div><p class="small muted" style="margin-top:0">Wajib untuk tiap koas sebelum ujian akhir. Bisa dikerjakan sendiri atau lewat Party (atur di menu <button class="lnk" onclick="go('pembagian')">Quest Party ›</button>).</p>
+      ${gateHtml(q, sy.siap)}${questCards(sy)}${judgmentHtml(d, sy.siap)}</div>`;
+      const gk = "gate_" + S.gelombangId + "_" + normNim(S.nim);
+      if (sy.siap && !dariCache && !store.get(gk)) { store.set(gk, 1); setTimeout(() => { const gt = $(".gate"); if (gt) gt.classList.add("burst"); konfeti(220); try { navigator.vibrate && navigator.vibrate([200, 80, 200, 80, 500]); } catch {} }, 700); }
+    }
+    const belumPilih = milik && g.ang.length > 1 && !row.master && !row.pilihanku;
+    const masterHtml = row.master ? `<div class="gmst"><span class="gmc">👑</span>${avatar(row.masterNama || "?", 44, row.master)}<div><small>GUILD MASTER</small><b>${esc(row.masterNama)}</b></div></div>`
+      : g.ang.length < 2 ? "" : `<div class="gmst vote"><span class="gmc">🗳️</span><div><small>PEMILIHAN GUILD MASTER</small><b>${row.sudah.length}/${g.ang.length} anggota sudah memilih</b><span class="small muted">${row.mulai ? "Ditutup otomatis " + jam(new Date(new Date(row.mulai).getTime() + 864e5)) : "Belum ada suara masuk"}</span></div>${belumPilih ? `<button class="btn sm" onclick="voteBuka()">Pilih</button>` : milik ? `<span class="small muted">✓ sudah memilih</span>` : ""}</div>`;
+    el.innerHTML = (lama ? `<p class="small muted center">Fitur Guild aktif setelah server diperbarui (v19).</p>` : "") + `
+    <div class="card gstat"><div><b>${g.rank ? "#" + g.rank : "–"}</b><small>dari ${g.total || "–"} Guild</small></div><div><b>${g.gr ? g.gr.skor : "–"}</b><small>skor Guild</small></div><div><b>${questN(g.ang)}/${g.ang.length * 3}</b><small>quest selesai</small></div><div><b>+${g.gr ? g.gr.kompak : 0}</b><small>kekompakan</small></div></div>
+    ${masterHtml}
+    ${row.sambutan || milik ? `<div class="card gsam"><small>🛡️ PESAN GUARDIAN</small><p>“${esc(row.sambutan || sambutanDef(dpk))}”</p></div>` : ""}
+    <div class="card"><div class="lbh"><b>🛡️ Anggota Guild · ${g.ang.length}</b></div>${anggotaHtml(g, true) || `<p class="small muted">Belum ada anggota.</p>`}</div>
+    ${qHtml}
+    <div class="card"><div class="lbh"><b>📜 Guardian's Decree</b></div>${decree.length ? decree.slice(0, 5).map(x => `<div class="pgi dec"><div>${esc(x.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${jam(x.waktu)}${staf ? ` · dibaca ${String(x.baca || "").split(",").filter(Boolean).length}/${g.ang.length}` : ""}</span></div>`).join("") : `<p class="small muted">Belum ada titah dari Guardian.</p>`}</div>
+    <div class="card"><div class="lbh"><b>🐉 Papan Dragon Scroll</b>${milik ? `<button class="btn sm" onclick="scrollTulis()">✍️ Tulis</button>` : ""}</div>${scrollList(scroll, isDpk() && dpk === S.nama)}</div>
+    <div class="card"><div class="lbh"><b>🏆 Peringkat Guild</b></div>${rankHtml(gs, dpk)}</div>`;
+    if (milik && !dariCache) {
+      const belum = decree.filter(x => !String(x.baca || "").split(",").some(n => sameNim(n, S.nim))).map(x => x.id);
+      if (belum.length) api("bacaPengumuman", { ids: belum }).catch(() => {});
+      store.set("gseen_" + normNim(S.nim), scroll.filter(s => s.balasan).length + "|" + decree.length);
+      setTimeout(() => { masterCek(d, g); if (belumPilih && !$("#modal").classList.contains("open")) voteBuka(); }, 500);
+    }
+  });
+};
+ROUTES.guilds = async () => {
+  shell("Peringkat Guild", `<div id="gl">${SK(3)}</div>`);
+  const staf = isStaff();
+  await live(staf ? "dashboardStaff" : "dashboardKoas", staf ? { gelombangId: S.gid } : {}, d => {
+    const el = $("#gl"); if (!el) return; const gs = (d.lb || {}).guilds || [];
+    const tanpa = ((d.lb || {}).level || []).filter(x => !x.dpk);
+    el.innerHTML = `<div class="card">${rankHtml(gs, staf ? (isDpk() ? S.nama : "") : S.dpk)}</div>${staf && tanpa.length ? `<div class="card"><b>⚠️ Belum punya Guild (belum memilih DPK)</b><p class="small">${esc(tanpa.map(x => x.nama).join(", "))}</p></div>` : ""}`;
+  });
+};
+// Kartu Guild di beranda koas
+function guildCard(dk) {
+  const el = $("#guildcard"); if (!el) return;
+  if (!S.dpk || !dk || dk.server < 19) { el.innerHTML = ""; return; }
+  const g = guildData(dk, S.dpk), scroll = (dk.scroll || []), decree = (dk.pengumuman || []).filter(x => x.untuk === S.dpk);
+  const [nb, nd] = String(store.get("gseen_" + normNim(S.nim), "0|0")).split("|").map(Number), baru = Math.max(0, scroll.filter(s => s.balasan).length - nb) + Math.max(0, decree.length - nd);
+  const vote = g.ang.length > 1 && !g.row.master && !g.row.pilihanku;
+  el.innerHTML = `<button class="gcard" onclick="go('guild')">${lambang(S.dpk, 46)}<div><small>🏰 MARKAS GUILD</small><b>${esc(guildNama(S.dpk))}</b><span>${g.rank ? `🏆 Peringkat #${g.rank} dari ${g.total}` : "🏆 –"} · ⚔️ Quest ${questN(g.ang)}/${g.ang.length * 3}${vote ? " · 🗳️ <b>Pilih Guild Master!</b>" : g.row.master ? ` · 👑 ${esc(String(g.row.masterNama || "").split(" ")[0])}` : ""}</span></div>${baru ? `<i class="gbadge">${baru}</i>` : `<span class="go">›</span>`}</button>`;
+}
+
+// ---- Sisi DPK: halaman formal "Koas Bimbingan Saya" ----
+ROUTES.bimbingan = async () => {
+  if (!isDpk()) return go("guilds");
+  shell("Koas Bimbingan Saya", `<div id="bw">${SK(3)}</div>`);
+  await live("dashboardStaff", { gelombangId: S.gid }, d => {
+    const el = $("#bw"); if (!el) return;
+    const g = guildData(d, S.nama), uj = (d.ujian || []).filter(u => u.dpk === S.nama), sc = (d.scroll || []).filter(s => s.dpk === S.nama);
+    const pg = (d.pengumuman || []).filter(x => x.untuk === S.nama), belum = sc.filter(s => !s.balasan), tunggu = uj.filter(u => u.status === "dilaporkan");
+    el.innerHTML = `<div class="card bmhd">${lambang(S.nama, 54)}<div><b>${g.ang.length} koas bimbingan</b><span class="small muted">${g.row.master ? "Ketua kelompok (Guild Master): " + esc(g.row.masterNama) : g.ang.length > 1 ? "Ketua kelompok sedang dipilih koas" : ""}</span><button class="lnk" onclick="go('guild/${dpkIdx(S.nama)}')">Lihat tampilan Markas Guild ›</button></div></div>
+    <div class="card"><b>🎓 Konfirmasi Ujian Akhir</b>${tunggu.length ? tunggu.map(u => `<div class="row"><div><b>${esc(u.nama)}</b><span class="small muted">Melaporkan telah ujian · ${jam(u.lapor)}</span></div><button class="btn sm" onclick="konfUjian('${esc(u.nim)}',this.dataset.n)" data-n="${esc(u.nama)}">Konfirmasi</button></div>`).join("") : `<p class="small muted">Tidak ada laporan yang menunggu konfirmasi.</p>`}
+    ${uj.filter(u => u.status !== "dilaporkan").map(u => `<div class="mrow"><span>✅ ${esc(u.nama)}</span><span class="small muted">${u.status === "dikonfirmasi" ? "dikonfirmasi " + tgl(u.konfirmasi) : "selesai otomatis"}</span></div>`).join("")}</div>
+    <div class="card"><b>✉️ Pertanyaan dari Koas Bimbingan</b>${belum.length ? `<span class="bdg amber" style="margin-left:6px">${belum.length} belum dibalas</span>` : ""}<div style="margin-top:8px">${scrollList(sc, true)}</div></div>
+    <div class="card"><b>📢 Pengumuman untuk Koas Bimbingan</b><p class="small muted">Hanya terlihat oleh koas bimbingan Anda.</p><textarea id="pgg" rows="3" placeholder="mis. Bimbingan perdana Senin pukul 13.00 di ruang anestesi"></textarea><button class="btn" onclick="kirimPgGuild()">Kirim pengumuman</button>
+    ${pg.map(x => { const b = String(x.baca || "").split(",").filter(Boolean), nm = g.ang.filter(a => b.some(n => sameNim(n, a.nim))).map(a => a.nama.split(" ")[0]);
+      return `<div class="pgi"><div>${esc(x.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${jam(x.waktu)} · dibaca ${nm.length}/${g.ang.length}${nm.length ? ": " + esc(nm.join(", ")) : ""}</span> <button class="lnk" onclick="hapusPg('${x.id}')">Hapus</button></div>`; }).join("")}</div>
+    <div class="card"><b>📝 Kalimat sambutan</b><p class="small muted">Tampil di kartu perkenalan saat koas memilih Anda sebagai DPK.</p><textarea id="sam" rows="2" maxlength="200">${esc(g.row.sambutan || "")}</textarea><button class="btn ghost" onclick="simpanSambutan()">Simpan</button></div>
+    <div class="card"><b>Daftar koas</b>${anggotaHtml(g, false) || `<p class="small muted">Belum ada koas yang memilih Anda sebagai DPK.</p>`}</div>`;
+  });
+};
+async function konfUjian(nim, nama) { if (!(await ask(`Konfirmasi bahwa ${nama} telah menjalani ujian akhir?`))) return; await run(() => api("konfirmasiUjian", { gelombangId: S.gid, nim })); dcClear(); toast("Ujian dikonfirmasi ✓"); render(); }
+async function kirimPgGuild() { const isi = $("#pgg").value.trim(); if (!isi) return toast("Isi pengumuman kosong", true); await run(() => api("addPengumuman", { gelombangId: S.gid, isi, guild: true })); dcClear(); toast("Pengumuman terkirim ✓"); render(); }
+async function simpanSambutan() { await run(() => api("setSambutan", { gelombangId: S.gid, sambutan: $("#sam").value.trim() })); dcClear(); toast("Sambutan disimpan ✓"); }
+function bimbinganBadge(d) {
+  const b = $("#bmBadge"); if (!b || !isDpk()) return;
+  const n = (d.scroll || []).filter(s => s.dpk === S.nama && !s.balasan).length + (d.ujian || []).filter(u => u.dpk === S.nama && u.status === "dilaporkan").length;
+  b.textContent = n || ""; b.style.display = n ? "" : "none";
+}
+// Syarat achievement Guild (tanpa XP)
+function achGuild(dk, lb, akhir) {
+  const g = S.dpk && dk.server >= 19 ? guildData({ lb: lb || dk.lb, guild: dk.guild }, S.dpk) : null, a = g ? g.ang : [];
+  const tg = a.map(x => new Set(x.tg || [])), bj = a.map(x => new Set(x.bj || [])), u = ujianSaya(dk);
+  return {
+    gfounded: [g ? 1 : 0, 1], gmaster: [g && sameNim(g.row.master, S.nim) ? 1 : 0, 1],
+    gscroll: [(dk.scroll || []).some(s => sameNim(s.nim, S.nim)) ? 1 : 0, 1],
+    gfullparty: [a.length >= 2 && [...tg[0]].some(d => tg.every(s => s.has(d))) ? 1 : 0, 1],
+    gnoleft: [a.length && a.every(x => (x.q || 0) >= 3) ? 1 : 0, 1],
+    gbossparty: [a.length >= 2 && [...bj[0]].some(d => bj.every(s => s.has(d))) ? 1 : 0, 1],
+    glegend: [akhir && g && g.rank === 1 ? 1 : 0, 1], gascended: [u && (u.status === "dikonfirmasi" || u.status === "otomatis") ? 1 : 0, 1]
+  };
+}
 const ACH_FORMAL = {
   first: "Mengikuti kuis harian sejak awal stase", challenger: "Berpartisipasi dalam kuis tanding antar-koas",
   onstage: "Menyelesaikan presentasi ilmiah di hadapan dokter pembimbing", flawless: "Meraih nilai sempurna (100) pada kuis harian",
@@ -1743,7 +2044,9 @@ const ACH_FORMAL = {
   mission: "Melengkapi seluruh syarat ujian lisan", night: "Belajar di luar jam dinas (kuis setelah pukul 23.00)", early: "Belajar di luar jam dinas (kuis sebelum pukul 06.00)",
   king: "Meraih nilai kuis tertinggi mingguan", marathon: "Mengerjakan kuis harian ≥ 21 hari selama stase", mythic: "Mencapai tingkat keaktifan tertinggi di aplikasi",
   favorite: "Menerima apresiasi resmi (Bintang Dokter) dari dokter pembimbing", slayer: "Menyelesaikan tantangan kuis tingkat lanjut mingguan",
-  annihilator: "Menyelesaikan seluruh tantangan kuis tingkat lanjut selama stase", immortal: "Tercatat sebagai peraih prestasi terbaik gelombang (Hall of Fame)"
+  annihilator: "Menyelesaikan seluruh tantangan kuis tingkat lanjut selama stase", immortal: "Tercatat sebagai peraih prestasi terbaik gelombang (Hall of Fame)",
+  gmaster: "Dipilih rekan sekelompok sebagai ketua kelompok bimbingan", gnoleft: "Kelompok bimbingan menyelesaikan seluruh tugas wajib",
+  glegend: "Kelompok bimbingan meraih peringkat pertama antarkelompok", gascended: "Telah menjalani ujian akhir stase"
 };
 function predikat(p) { return p >= 80 ? ["Sangat baik", "ok"] : p >= 65 ? ["Baik", "ok"] : p >= 50 ? ["Cukup", "mid"] : ["Perlu ditingkatkan", "bad"]; }
 function kuasai(p) { return p >= 80 ? ["Dikuasai", "ok"] : p >= 60 ? ["Cukup", "mid"] : ["Perlu penguatan", "bad"]; }
@@ -1861,6 +2164,7 @@ function kinerjaDpk(d, bulan) {
       tunggu: tunggu.length, lama: lama.length, pres: pres.length, jamPres: presJ.length ? presJ.reduce((a, b) => a + b, 0) / presJ.length : null,
       bintang: ap.filter(a => a.jenis === "bintang").length, skill: ap.filter(a => a.jenis === "skill").length, colek: ap.filter(a => a.jenis === "colek").length, kotak: ap.filter(a => a.jenis === "kotak").length,
       aktif: s.aktif || "", hariAktif: hari.filter(h => !bulan || h.slice(0, 7) === bulan).length,
+      tanya: (d.scroll || []).filter(x => x.dpk === nm && !x.balasan).length, ujTunggu: (d.ujian || []).filter(x => x.dpk === nm && x.status === "dilaporkan").length,
       paham: n ? Math.round(rs.reduce((a, r) => a + r.paham, 0) / n) : null, rajin: n ? Math.round(rs.reduce((a, r) => a + r.rajin, 0) / n) : null, siap: rs.filter(r => r.sy.siap).length };
   });
 }
@@ -1876,7 +2180,7 @@ ROUTES.kinerja = async (bulan) => {
     const opsi = [["", "Seluruh gelombang"], [`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, now.toLocaleDateString("id-ID", { month: "long", year: "numeric" })], [`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`, prev.toLocaleDateString("id-ID", { month: "long", year: "numeric" })]];
     const sel = bulan === undefined ? opsi[1][0] : bulan === "semua" ? "" : bulan, K = kinerjaDpk(d, sel);
     const alert = [];
-    K.forEach(k => { if (k.lama) alert.push(`📄 ${k.lama} makalah bimbingan <b>${esc(k.pendek)}</b> menunggu koreksi lebih dari 2 hari`); if (k.aktif && Date.now() - new Date(k.aktif) > 5 * 864e5) alert.push(`💤 <b>${esc(k.pendek)}</b> belum membuka aplikasi selama ${Math.floor((Date.now() - new Date(k.aktif)) / 864e5)} hari`); });
+    K.forEach(k => { if (k.lama) alert.push(`📄 ${k.lama} makalah bimbingan <b>${esc(k.pendek)}</b> menunggu koreksi lebih dari 2 hari`); if (k.tanya) alert.push(`✉️ ${k.tanya} pertanyaan koas untuk <b>${esc(k.pendek)}</b> belum dibalas`); if (k.ujTunggu) alert.push(`🎓 ${k.ujTunggu} laporan ujian akhir menunggu konfirmasi <b>${esc(k.pendek)}</b>`); if (k.aktif && Date.now() - new Date(k.aktif) > 5 * 864e5) alert.push(`💤 <b>${esc(k.pendek)}</b> belum membuka aplikasi selama ${Math.floor((Date.now() - new Date(k.aktif)) / 864e5)} hari`); });
     const tanpa = (d.koas || []).filter(k => !k.dpk); if (tanpa.length) alert.push(`👤 ${tanpa.length} koas belum memilih DPK`);
     const online = (d.staf || []).slice().sort((a, b) => String(b.aktif).localeCompare(String(a.aktif)));
     $("#knw").innerHTML = `<div class="card small">${d.kasmf ? "👑 Akun KaSMF" : "🛡️ Admin"} · data ini hanya terlihat oleh KaSMF dan admin.</div>
@@ -1885,7 +2189,7 @@ ROUTES.kinerja = async (bulan) => {
     <div class="sec">📊 Rapor DPK</div>${K.map(k => `<details class="card kndpk"><summary><b>${esc(k.pendek)}</b><span class="small muted">${k.koas} koas · ${k.aktif ? aktifTeks({ aktif: k.aktif }, null) : "belum tercatat"}</span><span class="bdg ${warnaKor(k.jamKor) === "ok" ? "green" : warnaKor(k.jamKor) === "mid" ? "amber" : warnaKor(k.jamKor) === "bad" ? "red" : ""}">${durasi(k.jamKor)}</span></summary>
       <div class="rpgrid"><div><small>Rata-rata koreksi</small><b>${durasi(k.jamKor)}</b></div><div><small>Makalah dikoreksi</small><b>${k.dikor}</b></div><div><small>Menunggu koreksi</small><b>${k.tunggu}</b></div><div><small>Makalah ACC</small><b>${k.acc}/${k.mk}</b></div>
       <div><small>Presentasi selesai</small><b>${k.pres}</b></div><div><small>Respons presentasi</small><b>${durasi(k.jamPres)}</b></div><div><small>Hari aktif</small><b>${k.hariAktif}</b></div><div><small>Koas siap ujian</small><b>${k.siap}/${k.koas}</b></div>
-      <div><small>Penguasaan koas</small><b>${k.paham === null ? "–" : k.paham + "%"}</b></div><div><small>Kerajinan koas</small><b>${k.rajin === null ? "–" : k.rajin}</b></div></div>
+      <div><small>Penguasaan koas</small><b>${k.paham === null ? "–" : k.paham + "%"}</b></div><div><small>Kerajinan koas</small><b>${k.rajin === null ? "–" : k.rajin}</b></div><div><small>Pertanyaan belum dibalas</small><b>${k.tanya}</b></div><div><small>Ujian belum dikonfirmasi</small><b>${k.ujTunggu}</b></div></div>
       <p class="small muted">Apresiasi: 🌟 ${k.bintang} bintang · 🩺 ${k.skill} lencana · 🎁 ${k.kotak} kotak · 👋 ${k.colek} colek</p></details>`).join("")}
     <div class="sec">🟢 Staf terakhir aktif</div><div class="card">${online.length ? online.map(s => `<div class="row" style="border:0;padding:6px 0"><div><b>${esc(dpkDari(s.nama))}</b></div>${aktifTeks({ aktif: s.aktif }, null)}</div>`).join("") : `<p class="small muted">Belum ada data. Tercatat sejak server v18.</p>`}</div>
     <p class="small muted">Waktu koreksi dan respons presentasi dihitung untuk aktivitas sejak server v18 dipasang.</p>
@@ -2157,12 +2461,20 @@ ROUTES.hof = async () => {
   ${g.level ? `<div class="hrow2">${emblem(g.level.xp, 40)}<div><small>Level tertinggi</small><b>${esc(g.level.nama)}</b></div><span class="hval">${LEVEL[levelDari(g.level.xp)][2]} · ${g.level.xp} XP</span></div>` : ""}
   ${g.raja ? `<div class="hrow2"><span class="hic">⚔️</span><div><small>Raja battle</small><b>${esc(g.raja.nama)}</b></div><span class="hval">${g.raja.n} kemenangan</span></div>` : ""}
   ${g.boss && g.boss.length ? `<div class="hboss"><small>⚔️ Pembantai Boss</small>${BOSS.filter(b => g.boss.some(x => x.boss === b[0])).map(b => `<div class="hbr">${bossImg(b[0])}<div><b>${b[1]}</b><span>${g.boss.filter(x => x.boss === b[0]).map(x => esc(String(x.nama).split(" ").slice(0, 2).join(" "))).join(" · ")}</span></div></div>`).join("")}</div>` : ""}
+  ${g.guild ? `<div class="hrow2">${lambang(g.guild.dpk, 34)}<div><small>${g.aktif ? "Guild teratas sementara" : "🏰 Legendary Guild"}</small><b>${esc(guildNama(g.guild.dpk))}</b><span class="small muted">${esc((g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "))}</span></div><span class="hval">${g.guild.skor} poin</span></div>` : ""}
   ${g.sempurna ? `<p class="hsemp">💯 ${g.sempurna}× skor sempurna di gelombang ini</p>` : ""}</div>`).join("") || kosong("Belum ada juara", "Juara pertama akan tercatat di sini.");
 };
 
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.27.0", "10 Des 2026", [
+    ["koas", "🏰", "Guild & Markas Guild", "DPK-mu kini menjadi Guardian Guild-mu! Buka Markas Guild untuk melihat anggota, peringkat antar-Guild, dan pesan dari Guardian. Pilih Guild Master lewat voting (tidak bisa memilih diri sendiri)."],
+    ["koas", "🐉", "Dragon Scroll", "Kirim pertanyaan ke DPK-mu lewat naga pengantar. Pertanyaan dan balasannya bisa dibaca seluruh anggota Guild."],
+    ["koas", "⚔️", "Guild Quest & Final Judgment", "Review Article, Case Review, dan Penyuluhan kini menjadi 3 Guild Quest. Bisa dikerjakan sendiri atau lewat Quest Party. Selesaikan ketiganya untuk membuka gerbang The Guardian's Final Judgment."],
+    ["koas", "🏅", "8 achievement Guild", "Guild Founded, Guild Master, First Scroll, Full Party, No One Left Behind, Boss Party, Legendary Guild, dan Ascended."],
+    ["staf", "🛡️", "Koas Bimbingan (khusus DPK)", "Satu halaman untuk koas bimbingan Anda: konfirmasi ujian akhir, membalas pertanyaan koas, pengumuman khusus koas bimbingan (terlihat siapa yang sudah membaca), dan kalimat sambutan."],
+    ["staf", "⚔️", "Quest Party", "Pembagian tugas kini berbentuk Party: Review Article, Case Review, dan Penyuluhan bisa berkelompok (1 orang atau lebih). Satu unggahan & presentasi berlaku untuk semua anggota Party."]]],
   ["1.26.0", "9 Des 2026", [
     ["koas", "📄", "Rapor Stase", "Lihat rapor resmimu di Akun → Rapor Stase Saya: kerajinan, penguasaan materi per topik, keterampilan klinis, tugas, dan capaian — dalam bahasa formal, bisa dicetak/PDF."],
     ["staf", "📄", "Rapor koas & kelompok", "Rapor otomatis tiap koas (bisa ditambah catatan dokter) dan rapor kelompok per gelombang: penguasaan per topik, kerajinan rata-rata, dan koas yang perlu perhatian. Buka lewat Akun atau tombol Lihat rapor di profil koas."],
@@ -2234,7 +2546,7 @@ function cekYangBaru() {
   if (!rilis.length) return;
   let coba = 0;
   const tampil = () => {
-    if ($("#modal.open") || $(".tur")) { if (++coba < 20) setTimeout(tampil, 2000); return; }
+    if ($("#modal.open") || $(".tur") || $(".gov") || $(".bossov")) { if (++coba < 30) setTimeout(tampil, 2000); return; }
     store.set(key, APP_VERSION);
     modal(`<div class="center"><div style="font-size:40px">✨</div><h3 style="margin:4px 0 2px">Yang baru di aplikasi</h3><p class="small muted" style="margin:0 0 8px">Versi ${APP_VERSION}</p></div>
     ${rilis.map(([v, tgl, it]) => `<div class="ybv"><small>v${v} · ${tgl}</small>${it.map(([, ic, t, s]) => `<div class="ybi"><span>${ic}</span><div><b>${esc(t)}</b><p>${esc(s)}</p></div></div>`).join("")}</div>`).join("")}
@@ -2325,11 +2637,11 @@ window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gag
 function pgCard(list) {
   const el = $("#pgcard"); if (!el || !list || !list.length) return;
   el.innerHTML = `<div class="pg"><div class="lbh"><b>📢 Pengumuman</b>${list.length > 2 ? `<button class="lnk" onclick="go('pengumuman')">Semua ›</button>` : ""}</div>
-  ${list.slice(0, 2).map(p => `<div class="pgi"><div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
+  ${list.slice(0, 2).map(p => `<div class="pgi ${p.untuk ? "dec" : ""}" ${p.untuk ? `onclick="go('guild')"` : ""}>${p.untuk ? `<small class="dect">📜 GUARDIAN'S DECREE</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
 }
 ROUTES.pengumuman = async () => {
   shell("Pengumuman", `${isStaff() ? `<div class="card"><label style="margin-top:0">Tulis pengumuman untuk koas gelombang ini</label><textarea id="pgi" rows="4" placeholder="mis. Kuliah besok dipindah ke jam 10.00 di ruang diklat"></textarea><button class="btn" onclick="kirimPg()">📢 Kirim pengumuman</button></div>` : ""}<div id="pgl">${SK(2)}</div>`);
-  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const el = $("#pgl"); if (el) el.innerHTML = d.pengumuman.map(p => `<div class="row"><span class="ic">📢</span><div><div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>${isStaff() ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || kosong("Belum ada pengumuman", "", "kosong"); });
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const el = $("#pgl"); if (el) el.innerHTML = d.pengumuman.map(p => `<div class="row"><span class="ic">${p.untuk ? "📜" : "📢"}</span><div>${p.untuk ? `<small class="muted">${S.role === "koas" ? "Guardian's Decree" : "Khusus koas bimbingan " + esc(dpkDari(p.untuk))}</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>${isStaff() ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || kosong("Belum ada pengumuman", "", "kosong"); });
 };
 async function kirimPg() { const isi = $("#pgi").value.trim(); if (!isi) return toast("Isi pengumuman kosong", true); await run(() => api("addPengumuman", { gelombangId: S.gid, isi })); toast("Pengumuman terkirim"); render(); }
 async function hapusPg(id) { if (await ask("Hapus pengumuman ini?")) { await run(() => api("delPengumuman", { id })); render(); } }
@@ -2475,12 +2787,12 @@ ROUTES.tugas = async () => {
     CACHE.dk = d;
     const pres = d.server ? d.presentasi : undefined;
     const sy = syaratUjian(d.tugas, d.pembagian, S.nim, pres);
-    el.innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}">${sy.siap ? `<img class="syimg" src="siap.webp" alt="">` : ""}<div class="th"><b>🎓 Syarat ujian lisan akhir</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
+    el.innerHTML = `<div class="card syarat ${sy.siap ? "ok" : ""}">${sy.siap ? `<img class="syimg" src="siap.webp" alt="">` : ""}<div class="th"><b>⚖️ Syarat The Guardian's Final Judgment</b><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.done}/${sy.total}</span></div>
     <div class="prog"><div style="width:${sy.total ? sy.done / sy.total * 100 : 0}%"></div></div>
-    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}</span></div>`).join("")}
-    <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Semua syarat selesai — silakan hubungi DPK ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian lisan.` : `Syarat tiap tugas: makalah <b>ACC</b>, slide terupload${pres ? ", dan <b>sudah presentasi</b>" : ""}.`}</p></div>` + KATEGORI.map(kat => {
+    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.quest} <small class="muted">(${x.k.asli})</small></span><span class="small muted">${x.ket}</span></div>`).join("")}
+    <p class="small ${sy.siap ? "" : "muted"}" style="margin-bottom:0">${sy.siap ? `Gerbang terbuka! Hubungi Guardian-mu ${S.dpk ? "(" + esc(S.dpk.replace(/,.*$/, "")) + ") " : ""}untuk ujian akhir, lalu laporkan di <button class="lnk" onclick="go('guild')">Markas Guild ›</button>` : `Syarat tiap tugas: makalah <b>ACC</b>, slide terupload${pres ? ", dan <b>sudah presentasi</b>" : ""}.`}</p></div>` + KATEGORI.map(kat => {
       const bagi = d.pembagian.filter(x => x.jenis === kat.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim)));
-      const anggota = kat.id === "Penyuluhan" ? (GRUP[normNim(S.nim)] || []).filter(n => !sameNim(n, S.nim)) : [];
+      const anggota = anggotaParty(S.nim, kat.id);
       const pb = pembimbingTugas(d.pembagian, S.nim, kat.id);
       const lengkap = siapPresentasi(d.tugas, S.nim, kat.id), pr = pres ? presOf(pres, S.nim, kat.id) : null;
       const slot = JENIS.filter(j => j.kat === kat.id).map(j => {
@@ -2493,9 +2805,9 @@ ROUTES.tugas = async () => {
       const presHtml = !pres ? "" : pr && pr.status === "Selesai" ? `<div class="pres ok">🎤 <div><b>Sudah presentasi ✓</b><span class="small muted">${jam(pr.waktu)}${pr.oleh ? " · " + esc(String(pr.oleh).replace(/,.*$/, "")) : ""}</span></div></div>`
         : pr ? `<div class="pres wait">⏳ <div><b>Presentasi sudah diajukan</b><span class="small muted">Atur jadwal langsung dengan dokter pembimbing. Dokter akan menandai setelah kamu maju.</span></div><button class="lnk" onclick="batalAjukan('${kat.id}')">Batalkan</button></div>`
         : lengkap ? `<button class="btn pres-btn" onclick="ajukanPres('${kat.id}')">🎤 Ajukan presentasi ${kat.nama}</button>` : `<p class="small muted center" style="margin:8px 0 0">🎤 Ajukan presentasi setelah makalah & slide diupload.</p>`;
-      return `<div class="card task" style="--kc:${kat.warna}"><div class="th"><div><b style="font-size:17px">${kat.ic} ${kat.nama}</b>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
+      return `<div class="card task" style="--kc:${kat.warna}"><div class="th"><div><b style="font-size:17px">${kat.ic} ${kat.quest}</b><span class="small muted">(${kat.asli})</span>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
         <span class="bdg ${lengkap ? "green" : "gray"}">${lengkap ? "Lengkap ✓" : "Belum lengkap"}</span></div>
-        ${anggota.length ? `<div class="kel">👥 Kelompok: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload & mengajukan — berlaku untuk semua anggota.</span></div>` : ""}
+        ${anggota.length ? `<div class="kel">⚔️ Party: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload & mengajukan — berlaku untuk semua anggota.</span></div>` : ""}
         ${slot}${presHtml}</div>`;
     }).join("") + (!pres ? `<p class="small muted center">Fitur pengajuan presentasi aktif setelah server diperbarui.</p>` : "");
   });
@@ -2519,7 +2831,7 @@ async function upload(jenis, input) {
 // ---------------- PEMBAGIAN ----------------
 let BAGI = [], BAGI_UBAH = false;
 ROUTES.pembagian = async () => {
-  shell("Pembagian Tugas", `<div id="pb">${SK(3)}</div>`);
+  shell("Quest Party", `<p class="lead">Satu <b>Party</b> = satu kelompok tugas dari konsultan penanggung jawab. Satu unggahan & presentasi berlaku untuk <b>semua anggota Party</b>. Mengerjakan sendiri? Buat Party berisi 1 orang.</p><div id="pb">${SK(3)}</div>`);
   const gid = isStaff() ? S.gid : S.gelombangId;
   BAGI_UBAH = false;
   await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
@@ -2539,14 +2851,15 @@ function drawBagi() {
       : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
         <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
         <button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`).join("");
-    return `<div class="sec">${j}</div>${isi || `<p class="small muted">Belum diisi.</p>`}`;
+    const kq = KATEGORI.find(k => k.bagi === j);
+    return `<div class="sec">${kq ? `${kq.ic} ${kq.quest} <small class="muted">(${kq.asli})</small>` : "👨‍⚕️ Materi"}</div>${isi || `<p class="small muted">Belum ada Party.</p>`}`;
   }).join("");
   const koasOpts = CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</option>`).join("");
-  const form = `<div class="card"><b>Tambah pembagian</b><p class="small muted">Pembagian dari dokter anestesi yang bertugas di gelombang ini (bisa berbeda tiap gelombang). Koas juga bisa membantu mengisi.</p>
-    <label>Jenis</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => `<option>${j}</option>`).join("")}</select>
+  const form = `<div class="card"><b>⚔️ Bentuk Party</b><p class="small muted">Sesuai pembagian dari konsultan penanggung jawab. Bisa diisi dokter maupun koas.</p>
+    <label>Jenis quest</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => { const kq = KATEGORI.find(k => k.bagi === j); return `<option value="${j}">${kq ? kq.quest + " (" + kq.asli + ")" : "Materi (dokter pengisi)"}</option>`; }).join("")}</select>
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
     <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
-    <div id="bbanyak"><label>Anggota kelompok (centang semua yang ikut)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
+    <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
     <label id="bpl">Dokter</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = form + groups;
@@ -2555,9 +2868,8 @@ function drawBagi() {
 function modeBagi() {
   const materi = $("#bj").value === "Materi";
   $("#bjudul").style.display = materi ? "none" : "block";
-  const pny = $("#bj").value === "Penyuluhan";
-  $("#bsatu").style.display = pny ? "none" : "block"; $("#bbanyak").style.display = pny ? "block" : "none";
-  $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Dokter pembimbing tugas ini";
+  $("#bsatu").style.display = "none"; $("#bbanyak").style.display = "block";
+  $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Konsultan penanggung jawab";
 }
 function addBagi() {
   const jenis = $("#bj").value, pembimbing = $("#bp").value;
@@ -2566,9 +2878,11 @@ function addBagi() {
     BAGI.push({ jenis, topik: "", nim: "", pembimbing });
   } else {
     const topik = $("#bt").value.trim();
-    const nim = jenis === "Penyuluhan" ? [...document.querySelectorAll("#bbanyak input:checked")].map(c => c.value).join(",") : $("#bn").value;
+    const nim = [...document.querySelectorAll("#bbanyak input:checked")].map(c => c.value).join(",");
     if (!topik) return toast("Judul wajib diisi", true);
-    if (!nim) return toast(jenis === "Penyuluhan" ? "Centang minimal satu koas" : "Pilih koas yang membawakan", true);
+    if (!nim) return toast("Centang minimal satu anggota Party", true);
+    const dobel = splitNims(nim).filter(n => BAGI.some(x => x.jenis === jenis && splitNims(x.nim).some(m => sameNim(m, n))));
+    if (dobel.length) return toast("Sudah punya Party untuk quest ini: " + dobel.map(n => (CACHE.koas.find(k => sameNim(k.nim, n)) || {}).nama || n).join(", "), true);
     BAGI.push({ jenis, topik, nim, pembimbing });
   }
   BAGI_UBAH = true; drawBagi(); toast("Ditambahkan — tekan Simpan semua");
@@ -2596,7 +2910,7 @@ function drawMonitor(d, f) {
     <p class="small muted">Syarat ujian lisan: tiap tugas makalah ACC, slide terupload${pres ? ", dan sudah presentasi" : ""}.</p>
     ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · ${aktifTeks(k, d.kuis)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
     <div class="prog"><div style="width:${sy.done / sy.total * 100}%"></div></div>
-    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.nama}</span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
+    ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.quest} <small class="muted">(${x.k.asli})</small></span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
     <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
     return;
   }
