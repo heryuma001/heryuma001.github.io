@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.25.1";
+const APP_VERSION = "1.26.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -59,6 +59,7 @@ async function api(action, payload = {}) {
     data = j.data;
   }
   if (data && Array.isArray(data.pembagian)) setGrup(data.pembagian);
+  try { if (data && data.kinerja !== undefined && S && S.role !== 'koas') store.set('kinerja_' + (S.nama || S.role), !!data.kinerja); } catch {}
   try { [data && data.level, data && data.lb && data.lb.level].forEach(lv => { if (Array.isArray(lv)) { lv.forEach(x => { x.xp = Math.max(Number(x.xp) || 0, xpLantai(x)); }); lv.sort((a, b) => b.xp - a.xp); } }); } catch {}
   try { if (data && data.level) catatAvatar(data.level); if (data && data.lb && data.lb.level) catatAvatar(data.lb.level); if (data && Array.isArray(data.koas)) catatAvatar(data.koas); if (action === "listKoasPublik") catatAvatar(data); } catch {}
   if (BACA.includes(action)) dcSet(action, payload, data); else if (!TANPA_EFEK.includes(action)) dcClear();
@@ -145,7 +146,7 @@ const MOCK = (() => {
       d.Gelombang.push(g); save(d); return g;
     },
     closeGelombang: b => { staff(b); const d = db(); d.Gelombang.find(x => x.id === b.gelombangId).aktif = false; save(d); return true; },
-    dashboardStaff: b => { staff(b); const d = db(), g = b.gelombangId; return { server: 8, boss: (d.Boss || []).filter(x => x.gelombangId === g && x.status !== "mulai"), apresiasi: (d.Apresiasi || []).filter(a => !a.batal && a.gelombangId === g), lb: A.leaderboard(b), presentasi: (d.Presentasi || []).filter(x => x.gelombangId === g), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === g).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.gelombangId === g), koas: d.Koas.filter(x => x.gelombangId === g), tugas: d.Tugas.filter(x => x.gelombangId === g), pembagian: d.Pembagian.filter(x => x.gelombangId === g), materi: d.Materi, notif: d.Notif.filter(x => x.gelombangId === g).slice(-50).reverse() }; },
+    dashboardStaff: b => { staff(b); const d = db(), g = b.gelombangId; return { server: 18, kasmf: String(b.token).includes('PASS_1'), kinerja: !String(b.token).startsWith('demo-dpk') || String(b.token).includes('PASS_1'), staf: d.Staf || [], rapor: (d.Rapor || []).filter(x => x.gelombangId === g), boss: (d.Boss || []).filter(x => x.gelombangId === g && x.status !== "mulai"), apresiasi: (d.Apresiasi || []).filter(a => !a.batal && a.gelombangId === g), lb: A.leaderboard(b), presentasi: (d.Presentasi || []).filter(x => x.gelombangId === g), pengumuman: (d.Pengumuman || []).filter(x => x.gelombangId === g).slice().reverse(), kuis: (d.Kuis || []).filter(x => x.gelombangId === g), koas: d.Koas.filter(x => x.gelombangId === g), tugas: d.Tugas.filter(x => x.gelombangId === g), pembagian: d.Pembagian.filter(x => x.gelombangId === g), materi: d.Materi, notif: d.Notif.filter(x => x.gelombangId === g).slice(-50).reverse() }; },
     savePembagian: b => { const d = db(); d.Pembagian = d.Pembagian.filter(x => x.gelombangId !== b.gelombangId).concat(b.rows.map(r => Object.assign({ id: uid(), gelombangId: b.gelombangId }, r))); save(d); return true; },
     setTugas: b => { if (!String(b.token).startsWith("demo-dpk")) throw new Error("Khusus dokter pembimbing"); const d = db(); const t = d.Tugas.find(x => x.id === b.id); ["status", "koreksi", "nilai"].forEach(k => { if (b[k] !== undefined) t[k] = b[k]; }); save(d); return true; },
     addMateri: b => { staff(b); const d = db(); const m = { id: uid(), judul: b.judul, kategori: b.kategori, url: b.url, gelombangId: "semua" }; d.Materi.push(m); save(d); return m; },
@@ -174,6 +175,7 @@ const MOCK = (() => {
     battleSkor: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (sameNim(x.penantang, b.nim) && x.status === "Main") Object.assign(x, { skorP: b.skor, detikP: b.detik, status: "Menunggu" }); else if (sameNim(x.lawan, b.nim) && x.status === "Menunggu") Object.assign(x, { skorL: b.skor, detikL: b.detik, status: "Selesai", selesai: new Date().toISOString() }); else throw new Error("Battle ini sudah tidak bisa dimainkan"); save(d); return mBersih(x, b.nim); },
     battleTolak: b => { const d = db(), x = d.Battle.find(y => y.id === b.id); if (x && x.status === "Menunggu") x.status = "Ditolak"; save(d); return true; },
     hallOfFame: b => { const d = db(); return d.Gelombang.map(g => { const kz = (d.Kuis || []).filter(x => x.gelombangId === g.id), tot = {}; kz.forEach(x => { const t = tot[x.nim] = tot[x.nim] || { nama: x.nama, skor: 0, hari: 0 }; t.skor += x.skor; t.hari++; }); const lv = d.Koas.filter(x => x.gelombangId === g.id).map(x => ({ nama: x.nama, xp: x.xp || 0 })).sort((p, q) => q.xp - p.xp)[0]; return { id: g.id, nama: g.nama, aktif: g.aktif, juara: Object.values(tot).sort((p, q) => q.skor - p.skor)[0] || null, level: lv && lv.xp ? lv : null, raja: null, sempurna: kz.filter(x => x.skor >= 100).length, peserta: Object.keys(tot).length, boss: (d.Boss || []).filter(x => x.gelombangId === g.id && x.status === "menang") }; }); },
+    simpanCatatanRapor: b => { const d = db(); d.Rapor = d.Rapor || []; let r = d.Rapor.find(x => sameNim(x.nim, b.nim)); if (!r) { r = { id: uid(), gelombangId: b.gelombangId, nim: b.nim }; d.Rapor.push(r); } Object.assign(r, { catatan: b.catatan, oleh: S.nama, waktu: new Date().toISOString() }); save(d); return r; },
     mulaiBoss: b => { const d = db(); d.Boss = d.Boss || []; if (d.Boss.some(x => sameNim(x.nim, b.nim) && x.jumat === b.jumat)) throw new Error("Boss minggu ini sudah kamu lawan"); const e = bossJadwal(d.Gelombang.find(g => g.id === b.gelombangId)).find(x => x.jumat === b.jumat); if (!e) throw new Error("Boss tidak ditemukan"); const k = d.Koas.find(x => sameNim(x.nim, b.nim)); const o = { id: "bs" + Date.now(), gelombangId: b.gelombangId, nim: b.nim, nama: k.nama, jumat: b.jumat, boss: e.id, status: "mulai", benar: 0, salah: 0, waktu: new Date().toISOString(), selesai: "" }; d.Boss.push(o); save(d); return o; },
     selesaiBoss: b => { const d = db(), o = (d.Boss || []).find(x => x.id === b.id); if (!o) throw new Error("tidak ditemukan"); if (o.status === "mulai") { Object.assign(o, { status: b.menang ? "menang" : "kalah", benar: b.benar, salah: b.salah, selesai: new Date().toISOString() }); save(d); } return o; },
     beriApresiasi: b => { const d = db(); d.Apresiasi = d.Apresiasi || []; const k = d.Koas.find(x => sameNim(x.nim, b.nim)); const o = { id: "ap" + Date.now() + Math.random().toString(36).slice(2, 6), gelombangId: b.gelombangId, jenis: b.jenis, nim: k.nim, nama: k.nama, dari: S.nama || "Admin / Sekretariat", role: S.role, kunci: b.kunci || "", catatan: b.catatan || "", tanggal: hariIni(), waktu: new Date().toISOString(), batal: false }; d.Apresiasi.push(o); save(d); return o; },
@@ -680,6 +682,8 @@ ROUTES.akun = () => {
   <button class="row" onclick="go('ringkasan')"><span class="ic">🧾</span><div><b>Ringkasan Stase</b><span class="small muted">Tugas, pencapaian, kuis, flashcard</span></div><span class="go">›</span></button>`
   : `<button class="row" onclick="go('gantipw')"><span class="ic">🔑</span><div><b>Ganti Password</b></div><span class="go">›</span></button>`}
   <button class="row" onclick="go('leaderboard')"><span class="ic">🏆</span><div><b>Leaderboard Kuis</b></div><span class="go">›</span></button>
+  <button class="row" onclick="go(${koas ? "'rapor'" : "'raporkel'"})"><span class="ic">📄</span><div><b>${koas ? "Rapor Stase Saya" : "Rapor Koas & Kelompok"}</b><span class="small muted">${koas ? "Ringkasan kerajinan, penguasaan materi, dan capaianmu" : "Rapor otomatis per koas dan per gelombang"}</span></div><span class="go">›</span></button>
+  ${!koas && store.get("kinerja_" + (S.nama || S.role), false) ? `<button class="row" onclick="go('kinerja')"><span class="ic">📊</span><div><b>Kinerja DPK</b><span class="small muted">Khusus KaSMF dan admin</span></div><span class="go">›</span></button>` : ""}
   <button class="row" onclick="go('bossinfo')"><span class="ic">⚔️</span><div><b>Boss Mingguan</b><span class="small muted">${koas ? "Jadwal boss & riwayat pertarunganmu" : "Jadwal boss, siapa yang menang, dan pratinjau"}</span></div><span class="go">›</span></button>
   <div class="card"><b>Tampilan</b><div class="seg">${[["auto", "Otomatis"], ["light", "☀️ Terang"], ["dark", "🌙 Gelap"]].map(([v, l]) => `<button class="${t === v ? "on" : ""}" onclick="store.set('tema','${v}');applyTheme();render()">${l}</button>`).join("")}</div></div>
   ${perluIzin ? `<button class="row" onclick="aktifkanPengingat()"><span class="ic">🔔</span><div><b>Aktifkan notifikasi</b><span class="small muted">Info revisi, pengumuman & pengingat</span></div><span class="go">›</span></button>` : ""}
@@ -1727,6 +1731,168 @@ function bossBahas() {
   modal(`<h3>📖 Pembahasan boss</h3>${isi}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
 }
 
+// ---------------- RAPOR STASE (bahasa formal, dari data aplikasi) ----------------
+const ACH_FORMAL = {
+  first: "Mengikuti kuis harian sejak awal stase", challenger: "Berpartisipasi dalam kuis tanding antar-koas",
+  onstage: "Menyelesaikan presentasi ilmiah di hadapan dokter pembimbing", flawless: "Meraih nilai sempurna (100) pada kuis harian",
+  lightning: "Menjawab kuis dengan cepat dan tepat (nilai ≥ 80 dalam waktu < 2 menit)", honor: "Menunjukkan integritas: 10 kuis diselesaikan tanpa meninggalkan aplikasi",
+  comeback: "Menunjukkan peningkatan nilai kuis yang bermakna (≥ 30 poin)", crowd: "Mendapat apresiasi dari rekan dan dokter (≥ 10 apresiasi)",
+  team: "Aktif memberikan apresiasi kepada rekan sejawat (≥ 20 kali)", unbreakable: "Konsisten mengerjakan kuis 7 hari berturut-turut",
+  hattrick: "Meraih nilai sempurna sebanyak 3 kali", unstoppable: "Unggul dalam 5 kuis tanding berturut-turut",
+  giant: "Unggul dalam kuis tanding melawan rekan dengan capaian lebih tinggi", formulary: "Menguasai dosis obat (100 kartu latihan dosis dijawab benar)",
+  mission: "Melengkapi seluruh syarat ujian lisan", night: "Belajar di luar jam dinas (kuis setelah pukul 23.00)", early: "Belajar di luar jam dinas (kuis sebelum pukul 06.00)",
+  king: "Meraih nilai kuis tertinggi mingguan", marathon: "Mengerjakan kuis harian ≥ 21 hari selama stase", mythic: "Mencapai tingkat keaktifan tertinggi di aplikasi",
+  favorite: "Menerima apresiasi resmi (Bintang Dokter) dari dokter pembimbing", slayer: "Menyelesaikan tantangan kuis tingkat lanjut mingguan",
+  annihilator: "Menyelesaikan seluruh tantangan kuis tingkat lanjut selama stase", immortal: "Tercatat sebagai peraih prestasi terbaik gelombang (Hall of Fame)"
+};
+function predikat(p) { return p >= 80 ? ["Sangat baik", "ok"] : p >= 65 ? ["Baik", "ok"] : p >= 50 ? ["Cukup", "mid"] : ["Perlu ditingkatkan", "bad"]; }
+function kuasai(p) { return p >= 80 ? ["Dikuasai", "ok"] : p >= 60 ? ["Cukup", "mid"] : ["Perlu penguatan", "bad"]; }
+function gelInfo() { return S.role === "koas" ? (S.gelombang || {}) : ((dcGet("allGelombang", { gelombangId: "_" }) || CACHE.gelList || []).find(g => g.id === S.gid) || {}); }
+async function gelPastikan() { if (S.role === "koas" || gelInfo().mulai) return; try { CACHE.gelList = await api("listGelombang", {}); } catch {} }
+function hariStase(g) {
+  const m = g.mulai ? tglObj(g.mulai) : null; if (!m) return 1;
+  const akhir = g.selesai ? tglObj(g.selesai) : new Date(), now = tglObj(hariIni()), b = akhir < now ? akhir : now;
+  return Math.max(1, Math.round((b - m) / 864e5) + 1);
+}
+function topikKuis(kz) {
+  const t = {};
+  kz.forEach(k => { let d = []; try { d = JSON.parse(k.detail || "[]"); } catch {} d.forEach(x => { if (!x || !x.k) return; t[x.k] = t[x.k] || [0, 0]; t[x.k][1]++; if (+x.b) t[x.k][0]++; }); });
+  return Object.entries(t).map(([k, [b, n]]) => ({ k, b, n, p: Math.round(b / n * 100) })).sort((a, b) => b.p - a.p);
+}
+function raporData(src, nim) {
+  const g = gelInfo(), k = (src.koas || []).find(x => sameNim(x.nim, nim)) || { nim, nama: S.nama },
+    kz = (src.kuis || []).filter(x => sameNim(x.nim, nim)), lv = ((src.lb || {}).level || []).find(x => sameNim(x.nim, nim)) || {};
+  const hs = hariStase(g), hk = new Set(kz.map(x => String(x.tanggal).slice(0, 10))).size, pHari = Math.min(100, Math.round(hk / hs * 100));
+  const sy = syaratUjian(src.tugas || [], src.pembagian || [], nim, src.presentasi);
+  const wajibUp = sy.list.length * 2, up = sy.list.reduce((a, x) => a + (latest(src.tugas || [], nim, JENIS.find(j => j.kat === x.k.id && j.koreksi).id) ? 1 : 0) + (latest(src.tugas || [], nim, JENIS.find(j => j.kat === x.k.id && !j.koreksi).id) ? 1 : 0), 0);
+  const pTugas = wajibUp ? Math.round(up / wajibUp * 100) : 0, bt = (+lv.w || 0) + (+lv.l || 0) + (+lv.seri || 0);
+  const rajin = Math.round(pHari * .6 + pTugas * .3 + Math.min(100, bt * 20) * .1);
+  const tot = kz.reduce((a, x) => a + (+x.total || 10), 0), ben = kz.reduce((a, x) => a + (+x.benar || 0), 0), paham = tot ? Math.round(ben / tot * 100) : 0;
+  const ap = (src.apresiasi || []).filter(a => sameNim(a.nim, nim));
+  const ach = S.role === "koas" && sameNim(nim, S.nim) ? (src.ach || {}) : (lv.ach || {});
+  const revisi = (src.tugas || []).filter(t => sameNim(t.nim, nim) && t.status === "Revisi").length;
+  const catatan = (src.rapor || []).find(x => sameNim(x.nim, nim));
+  return { g, k, kz, hs, hk, pHari, sy, pTugas, up, wajibUp, bt, w: +lv.w || 0, rajin, paham, tot, ben, topik: topikKuis(kz), skill: ap.filter(a => a.jenis === "skill"), bintang: ap.filter(a => a.jenis === "bintang"),
+    ach: (Array.isArray(ach) ? ach : Object.keys(ach)).filter(id => ACH_FORMAL[id]).map(id => ({ id, s: ACH_FORMAL[id] })), revisi, catatan, xp: +lv.xp || +k.xp || 0 };
+}
+function raporNarasi(r) {
+  const nm = String(r.k.nama).split(" ")[0], [pr] = predikat(r.rajin), [pp] = predikat(r.paham);
+  const kuat = r.topik.filter(t => t.p >= 80 && t.n >= 3).slice(0, 2).map(t => t.k), lemah = r.topik.filter(t => t.p < 60 && t.n >= 3).slice(-2).map(t => t.k);
+  let s = `Selama ${r.hs} hari menjalani stase anestesi, ${esc(r.k.nama)} menunjukkan tingkat kerajinan <b>${pr.toLowerCase()}</b>, dengan keikutsertaan kuis harian pada ${r.hk} dari ${r.hs} hari (${r.pHari}%) dan kelengkapan tugas ${r.pTugas}%. `;
+  s += r.tot ? `Penguasaan materi tergolong <b>${pp.toLowerCase()}</b> dengan ketepatan jawaban rata-rata ${r.paham}%. ` : `Belum terdapat data kuis yang cukup untuk menilai penguasaan materi. `;
+  if (kuat.length) s += `Topik yang telah dikuasai dengan baik: ${kuat.map(esc).join(" dan ")}. `;
+  if (lemah.length) s += `Topik yang memerlukan penguatan: ${lemah.map(esc).join(" dan ")}. `;
+  if (r.skill.length) s += `${nm} telah melakukan ${r.skill.length} tindakan klinis di bawah supervisi dokter pembimbing. `;
+  if (r.bintang.length) s += `${nm} menerima ${r.bintang.length} apresiasi resmi dari dokter pembimbing. `;
+  s += r.sy.siap ? `Seluruh syarat ujian lisan telah terpenuhi.` : `Syarat ujian lisan terpenuhi ${r.sy.done} dari ${r.sy.total}.`;
+  return s;
+}
+function raporHTML(r, bisaCatat) {
+  const bar = (p, c) => `<div class="rpbar"><i class="${c}" style="width:${Math.max(2, p)}%"></i></div>`;
+  const [pr, cr] = predikat(r.rajin), [pp, cp] = predikat(r.paham);
+  const skillNm = id => (SKILL.find(s => s[0] === id) || [])[2] || id;
+  return `<div class="rapor">
+  <div class="rphead"><img src="icon-192.png" alt=""><div><b>RAPOR KEPANITERAAN KLINIK</b><span>SMF Anestesiologi · RSUD H. Moh. Ruslan</span></div></div>
+  <table class="rpid"><tr><td>Nama</td><td><b>${esc(r.k.nama)}</b></td></tr><tr><td>NIM</td><td>${esc(r.k.nim)}</td></tr><tr><td>Periode</td><td>${r.g.mulai ? tgl(tglObj(r.g.mulai)) + " – " + tgl(tglObj(r.g.selesai || hariIni())) : "-"}</td></tr><tr><td>Dokter pembimbing</td><td>${esc(r.k.dpk || "-")}</td></tr></table>
+  <h4>A. Kerajinan dan keterlibatan</h4>
+  <div class="rpsum"><b>${r.rajin}</b><span class="bdg ${cr === "ok" ? "green" : cr === "mid" ? "amber" : "red"}">${pr}</span></div>${bar(r.rajin, cr)}
+  <ul class="rpl"><li>Keikutsertaan kuis harian: <b>${r.hk} dari ${r.hs} hari</b> (${r.pHari}%)</li><li>Kelengkapan unggahan tugas: <b>${r.up} dari ${r.wajibUp}</b> berkas (${r.pTugas}%)</li><li>Partisipasi kuis tanding antar-koas: ${r.bt} kali</li></ul>
+  <h4>B. Penguasaan materi</h4>
+  ${r.tot ? `<div class="rpsum"><b>${r.paham}%</b><span class="bdg ${cp === "ok" ? "green" : cp === "mid" ? "amber" : "red"}">${pp}</span></div>${bar(r.paham, cp)}<p class="small muted">${r.ben} jawaban benar dari ${r.tot} soal kuis.</p>
+  <table class="rptop"><tr><th>Topik</th><th>Benar</th><th>%</th><th>Keterangan</th></tr>${r.topik.map(t => { const [kt, kc] = kuasai(t.p); return `<tr><td>${esc(t.k)}</td><td>${t.b}/${t.n}</td><td>${t.p}%</td><td class="${kc}">${kt}</td></tr>`; }).join("")}</table>` : `<p class="small muted">Belum ada data kuis.</p>`}
+  <h4>C. Keterampilan klinis di bawah supervisi</h4>
+  ${r.skill.length ? `<ul class="rpl">${r.skill.map(a => `<li>${esc(skillNm(a.kunci))} — disupervisi ${esc(String(a.dari).replace(/,.*$/, ""))}, ${tgl(tglObj(a.tanggal))}</li>`).join("")}</ul>` : `<p class="small muted">Belum ada tindakan klinis yang tercatat.</p>`}
+  <h4>D. Tugas akademik</h4>
+  <table class="rptop"><tr><th>Tugas</th><th>Makalah</th><th>Presentasi</th></tr>${r.sy.list.map(x => `<tr><td>${esc(x.k.nama || x.k.id)}</td><td>${(() => { const t = latest([...(window.__rpTugas || [])], r.k.nim, JENIS.find(j => j.kat === x.k.id && j.koreksi).id); return t ? (t.status === "ACC" ? "Disetujui" : t.status === "Revisi" ? "Revisi" : "Menunggu koreksi") : "Belum diunggah"; })()}</td><td>${x.pr ? (x.pr.status === "Selesai" ? "Selesai" : "Diajukan") : "Belum"}</td></tr>`).join("")}</table>
+  <p class="small">Syarat ujian lisan: <b>${r.sy.done}/${r.sy.total}</b> ${r.sy.siap ? "— lengkap" : ""}</p>
+  <h4>E. Penghargaan dan capaian</h4>
+  ${r.bintang.length ? r.bintang.map(b => `<p class="rpq">“${esc(b.catatan || "Apresiasi atas kinerja yang baik")}” <span>— ${esc(String(b.dari).replace(/,.*$/, ""))}</span></p>`).join("") : ""}
+  ${r.ach.length ? `<ul class="rpl">${r.ach.map(a => `<li>${a.s}</li>`).join("")}</ul>` : (r.bintang.length ? "" : `<p class="small muted">Belum ada capaian yang tercatat.</p>`)}
+  <h4>F. Kesimpulan</h4><p class="rpnar">${raporNarasi(r)}</p>
+  <h4>G. Catatan dokter pembimbing</h4>
+  ${bisaCatat ? `<textarea id="rpcat" rows="3" maxlength="1500" placeholder="Opsional — penilaian sikap, perilaku profesional, atau saran untuk koas">${esc(r.catatan ? r.catatan.catatan : "")}</textarea><button class="btn sm noprint" onclick="simpanCatatan('${esc(r.k.nim)}')">💾 Simpan catatan</button>` : ""}
+  ${r.catatan && r.catatan.catatan ? `<p class="rpnar">${esc(r.catatan.catatan)}</p><p class="small muted">— ${esc(r.catatan.oleh)}, ${tgl(r.catatan.waktu)}</p>` : (bisaCatat ? "" : `<p class="small muted">Belum ada catatan.</p>`)}
+  <p class="rpfoot">Rapor ini disusun otomatis dari aktivitas koas di aplikasi Koas Anestesi pada ${tgl(new Date())}.</p></div>`;
+}
+async function simpanCatatan(nim) { await run(() => api("simpanCatatanRapor", { gelombangId: S.gid, nim, catatan: $("#rpcat").value })); dcClear(); toast("Catatan tersimpan ✓"); render(); }
+const RP_BTN = `<div class="two noprint"><button class="btn ghost" onclick="history.back()">‹ Kembali</button><button class="btn" onclick="window.print()">🖨️ Cetak / PDF</button></div>`;
+ROUTES.rapor = async (nim) => {
+  const staf = S.role !== "koas"; nim = staf ? nim : S.nim;
+  shell(staf ? "Rapor Koas" : "Rapor Stase Saya", `<div id="rpw">${SK(4)}</div>`); await gelPastikan();
+  const draw = d => {
+    const src = staf ? d : { ...d, koas: [{ nim: S.nim, nama: S.nama, dpk: (d.lb && (d.lb.level || []).find(x => sameNim(x.nim, S.nim)) || {}).dpk || S.dpk || "" }] };
+    window.__rpTugas = d.tugas || [];
+    $("#rpw").innerHTML = raporHTML(raporData(src, nim), staf) + RP_BTN;
+  };
+  if (staf) await live("dashboardStaff", { gelombangId: S.gid }, draw); else await live("dashboardKoas", {}, draw);
+};
+ROUTES.raporkel = async () => {
+  if (S.role === "koas") return go("home");
+  shell("Rapor Kelompok", `<div id="rkw">${SK(4)}</div>`); await gelPastikan();
+  await live("dashboardStaff", { gelombangId: S.gid }, d => {
+    window.__rpTugas = d.tugas || [];
+    const rs = (d.koas || []).map(k => raporData(d, k.nim)), n = rs.length || 1, g = gelInfo();
+    const topik = topikKuis(d.kuis || []), tot = (d.kuis || []).reduce((a, x) => a + (+x.total || 10), 0), ben = (d.kuis || []).reduce((a, x) => a + (+x.benar || 0), 0);
+    const pAll = tot ? Math.round(ben / tot * 100) : 0, rajin = Math.round(rs.reduce((a, r) => a + r.rajin, 0) / n), siap = rs.filter(r => r.sy.siap).length;
+    const [pp, cp] = kuasai(pAll), [pr, cr] = predikat(rajin), lemah = topik.filter(t => t.p < 60).slice(-3).map(t => t.k);
+    $("#rkw").innerHTML = `<div class="rapor"><div class="rphead"><img src="icon-192.png" alt=""><div><b>RAPOR KELOMPOK</b><span>${esc(g.nama || "Gelombang")} · ${rs.length} koas</span></div></div>
+    <div class="rpgrid"><div><small>Penguasaan anestesi</small><b>${pAll}%</b><span class="${cp}">${pp}</span></div><div><small>Kerajinan rata-rata</small><b>${rajin}</b><span class="${cr}">${pr}</span></div><div><small>Siap ujian lisan</small><b>${siap}/${rs.length}</b><span>koas</span></div><div><small>Total soal dijawab</small><b>${tot}</b><span>${ben} benar</span></div></div>
+    <h4>Penguasaan per topik</h4><table class="rptop"><tr><th>Topik</th><th>%</th><th>Keterangan</th></tr>${topik.map(t => { const [kt, kc] = kuasai(t.p); return `<tr><td>${esc(t.k)}</td><td>${t.p}%</td><td class="${kc}">${kt}</td></tr>`; }).join("")}</table>
+    ${lemah.length ? `<p class="rpnar">Topik yang perlu ditekankan pada bimbingan atau kuliah berikutnya: <b>${lemah.map(esc).join(", ")}</b>.</p>` : ""}
+    <h4>Ringkasan per koas</h4><table class="rptop"><tr><th>Nama</th><th>Kerajinan</th><th>Penguasaan</th><th>Syarat</th></tr>${rs.sort((a, b) => b.rajin + b.paham - a.rajin - a.paham).map(r => `<tr onclick="go('rapor/${esc(r.k.nim)}')" style="cursor:pointer"><td>${esc(r.k.nama)}</td><td class="${predikat(r.rajin)[1]}">${r.rajin}</td><td class="${predikat(r.paham)[1]}">${r.tot ? r.paham + "%" : "-"}</td><td>${r.sy.done}/${r.sy.total}</td></tr>`).join("")}</table>
+    <p class="rpfoot">Ketuk nama koas untuk membuka rapornya. Disusun otomatis pada ${tgl(new Date())}.</p></div>${RP_BTN}`;
+  });
+};
+// ---------------- KINERJA DPK (KaSMF & admin) ----------------
+function dpkDari(nama) { return String(nama || "").replace(/,.*$/, "").trim(); }
+function kinerjaDpk(d, bulan) {
+  const inB = w => !bulan || String(w || "").slice(0, 7) === bulan, staf = d.staf || [];
+  return DPK_LIST.map(nm => {
+    const pendek = dpkDari(nm), koas = (d.koas || []).filter(k => String(k.dpk || "").indexOf(pendek) >= 0), nims = koas.map(k => normNim(k.nim));
+    const tg = (d.tugas || []).filter(t => nims.includes(normNim(t.nim)) && JENIS.find(j => j.id === t.jenis && j.koreksi));
+    const dikor = tg.filter(t => t.dikoreksi && inB(t.dikoreksi)), jam = dikor.map(t => (new Date(t.dikoreksi) - new Date(t.waktu)) / 36e5).filter(x => x >= 0);
+    const tunggu = tg.filter(t => !t.status || t.status === "Terupload" || t.status === "Menunggu"), lama = tunggu.filter(t => Date.now() - new Date(t.waktu) > 48 * 36e5);
+    const pres = (d.presentasi || []).filter(p => p.status === "Selesai" && String(p.oleh || "").indexOf(pendek) >= 0 && inB(p.waktu));
+    const presJ = pres.filter(p => p.diajukan).map(p => (new Date(p.waktu) - new Date(p.diajukan)) / 36e5).filter(x => x >= 0);
+    const ap = (d.apresiasi || []).filter(a => String(a.dari || "").indexOf(pendek) >= 0 && inB(a.waktu));
+    const s = staf.find(x => x.nama === nm) || {}; let hari = []; try { hari = JSON.parse(s.hari || "[]"); } catch {}
+    const rs = koas.map(k => raporData(d, k.nim)), n = rs.length;
+    return { nm, pendek, koas: n, acc: tg.filter(t => t.status === "ACC").length, mk: tg.length, dikor: dikor.length, jamKor: jam.length ? jam.reduce((a, b) => a + b, 0) / jam.length : null,
+      tunggu: tunggu.length, lama: lama.length, pres: pres.length, jamPres: presJ.length ? presJ.reduce((a, b) => a + b, 0) / presJ.length : null,
+      bintang: ap.filter(a => a.jenis === "bintang").length, skill: ap.filter(a => a.jenis === "skill").length, colek: ap.filter(a => a.jenis === "colek").length, kotak: ap.filter(a => a.jenis === "kotak").length,
+      aktif: s.aktif || "", hariAktif: hari.filter(h => !bulan || h.slice(0, 7) === bulan).length,
+      paham: n ? Math.round(rs.reduce((a, r) => a + r.paham, 0) / n) : null, rajin: n ? Math.round(rs.reduce((a, r) => a + r.rajin, 0) / n) : null, siap: rs.filter(r => r.sy.siap).length };
+  });
+}
+function durasi(j) { return j === null ? "–" : j < 1 ? "< 1 jam" : j < 48 ? Math.round(j) + " jam" : (j / 24).toFixed(1).replace(".", ",") + " hari"; }
+function warnaKor(j) { return j === null ? "" : j <= 24 ? "ok" : j <= 48 ? "mid" : "bad"; }
+ROUTES.kinerja = async (bulan) => {
+  if (S.role === "koas") return go("home");
+  shell("Kinerja DPK", `<div id="knw">${SK(4)}</div>`); await gelPastikan();
+  await live("dashboardStaff", { gelombangId: S.gid }, d => {
+    if (!d.kinerja) { $("#knw").innerHTML = kosong("Khusus KaSMF dan admin", "Halaman ini hanya dapat dibuka oleh akun KaSMF dan admin."); return; }
+    window.__rpTugas = d.tugas || [];
+    const now = new Date(), bl = bulan || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const opsi = [["", "Seluruh gelombang"], [`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, now.toLocaleDateString("id-ID", { month: "long", year: "numeric" })], [`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`, prev.toLocaleDateString("id-ID", { month: "long", year: "numeric" })]];
+    const sel = bulan === undefined ? opsi[1][0] : bulan === "semua" ? "" : bulan, K = kinerjaDpk(d, sel);
+    const alert = [];
+    K.forEach(k => { if (k.lama) alert.push(`📄 ${k.lama} makalah bimbingan <b>${esc(k.pendek)}</b> menunggu koreksi lebih dari 2 hari`); if (k.aktif && Date.now() - new Date(k.aktif) > 5 * 864e5) alert.push(`💤 <b>${esc(k.pendek)}</b> belum membuka aplikasi selama ${Math.floor((Date.now() - new Date(k.aktif)) / 864e5)} hari`); });
+    const tanpa = (d.koas || []).filter(k => !k.dpk); if (tanpa.length) alert.push(`👤 ${tanpa.length} koas belum memilih DPK`);
+    const online = (d.staf || []).slice().sort((a, b) => String(b.aktif).localeCompare(String(a.aktif)));
+    $("#knw").innerHTML = `<div class="card small">${d.kasmf ? "👑 Akun KaSMF" : "🛡️ Admin"} · data ini hanya terlihat oleh KaSMF dan admin.</div>
+    <label>Periode</label><select onchange="goReplace('kinerja/'+(this.value||'semua'))">${opsi.map(([v, t]) => `<option value="${v}" ${v === sel ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <div class="sec">⚠️ Perlu tindak lanjut</div>${alert.length ? `<div class="card">${alert.map(a => `<p class="small" style="margin:4px 0">${a}</p>`).join("")}</div>` : `<div class="card small center">✅ Tidak ada yang perlu ditindaklanjuti</div>`}
+    <div class="sec">📊 Rapor DPK</div>${K.map(k => `<details class="card kndpk"><summary><b>${esc(k.pendek)}</b><span class="small muted">${k.koas} koas · ${k.aktif ? aktifTeks({ aktif: k.aktif }, null) : "belum tercatat"}</span><span class="bdg ${warnaKor(k.jamKor) === "ok" ? "green" : warnaKor(k.jamKor) === "mid" ? "amber" : warnaKor(k.jamKor) === "bad" ? "red" : ""}">${durasi(k.jamKor)}</span></summary>
+      <div class="rpgrid"><div><small>Rata-rata koreksi</small><b>${durasi(k.jamKor)}</b></div><div><small>Makalah dikoreksi</small><b>${k.dikor}</b></div><div><small>Menunggu koreksi</small><b>${k.tunggu}</b></div><div><small>Makalah ACC</small><b>${k.acc}/${k.mk}</b></div>
+      <div><small>Presentasi selesai</small><b>${k.pres}</b></div><div><small>Respons presentasi</small><b>${durasi(k.jamPres)}</b></div><div><small>Hari aktif</small><b>${k.hariAktif}</b></div><div><small>Koas siap ujian</small><b>${k.siap}/${k.koas}</b></div>
+      <div><small>Penguasaan koas</small><b>${k.paham === null ? "–" : k.paham + "%"}</b></div><div><small>Kerajinan koas</small><b>${k.rajin === null ? "–" : k.rajin}</b></div></div>
+      <p class="small muted">Apresiasi: 🌟 ${k.bintang} bintang · 🩺 ${k.skill} lencana · 🎁 ${k.kotak} kotak · 👋 ${k.colek} colek</p></details>`).join("")}
+    <div class="sec">🟢 Staf terakhir aktif</div><div class="card">${online.length ? online.map(s => `<div class="row" style="border:0;padding:6px 0"><div><b>${esc(dpkDari(s.nama))}</b></div>${aktifTeks({ aktif: s.aktif }, null)}</div>`).join("") : `<p class="small muted">Belum ada data. Tercatat sejak server v18.</p>`}</div>
+    <p class="small muted">Waktu koreksi dan respons presentasi dihitung untuk aktivitas sejak server v18 dipasang.</p>
+    <button class="btn noprint" onclick="window.print()">🖨️ Cetak laporan</button>`;
+  });
+};
+
 // ---------------- KARTU LEVEL (untuk dibagikan) ----------------
 const LV_WARNA = [["#3b2412", "#b8733a"], ["#1e293b", "#94a3b8"], ["#3a2a06", "#eab308"], ["#06303a", "#2dd4bf"], ["#0b1f4d", "#38bdf8"], ["#2a0b4d", "#a855f7"], ["#3d0707", "#f97316"]];
 function gambar(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
@@ -1978,6 +2144,7 @@ function profilTeman(nim) {
     return (p && p.skills !== undefined) || me ? `<div class="sec" style="margin-top:10px">🩺 Keterampilan klinis · ${sk.length}/${SKILL.length}${bt ? ` · 🌟 ${bt} bintang dokter` : ""}</div>${skillGrid(sk, isStaff(), nim)}` : ""; })()}
   ${isStaff() && p ? `<div class="apbtn">${isDpk() ? `<button class="btn star" onclick="beriBintang('${esc(nim)}','${esc(nama)}')">🌟 Beri Bintang</button><button class="btn skill" onclick="beriSkill('${esc(nim)}','${esc(nama)}')">🩺 Lencana skill</button><button class="btn gift" onclick="beriKotak('${esc(nim)}','${esc(nama)}')">🎁 Kotak Emas</button>` : ""}<button class="btn ghost" onclick="colek('${esc(nim)}',this)">👋 Colek</button></div>` : ""}
   ${p && p.dpk ? `<p class="small muted center">🎓 DPK: ${esc(String(p.dpk).replace(/,.*$/, ""))}</p>` : ""}
+  ${S.role !== "koas" ? `<button class="btn ghost" onclick="closeModal();go('rapor/${esc(nim)}')">📄 Lihat rapor</button>` : ""}
   ${bisa ? `<button class="btn" onclick="closeModal();buatBattle('${esc(nim)}')">⚔️ Tantang battle</button>` : ""}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
 }
 // ---------------- HALL OF FAME ----------------
@@ -1996,6 +2163,10 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.26.0", "9 Des 2026", [
+    ["koas", "📄", "Rapor Stase", "Lihat rapor resmimu di Akun → Rapor Stase Saya: kerajinan, penguasaan materi per topik, keterampilan klinis, tugas, dan capaian — dalam bahasa formal, bisa dicetak/PDF."],
+    ["staf", "📄", "Rapor koas & kelompok", "Rapor otomatis tiap koas (bisa ditambah catatan dokter) dan rapor kelompok per gelombang: penguasaan per topik, kerajinan rata-rata, dan koas yang perlu perhatian. Buka lewat Akun atau tombol Lihat rapor di profil koas."],
+    ["staf", "📊", "Kinerja DPK (KaSMF & admin)", "Rapor kinerja dokter pembimbing per bulan, peringatan tindak lanjut, dan daftar staf terakhir aktif — khusus akun KaSMF dan admin."]]],
   ["1.25.1", "8 Des 2026", [
     ["koas", "⚔️", "Battle: 10 tantangan per hari", "Batas tantangan naik jadi 10 per hari. Sisa tantanganmu terlihat saat memilih lawan, dan ada pemberitahuan jelas kalau batasnya sudah habis. Membuka tantangan dari teman juga kini lebih lancar."]]],
   ["1.25.0", "7 Des 2026", [
