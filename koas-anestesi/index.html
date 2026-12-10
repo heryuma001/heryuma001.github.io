@@ -670,6 +670,19 @@ body.bossmode{overflow:hidden}
 .drg-img{position:absolute!important;width:min(78vw,380px);left:-90vw;top:30%;animation:dfly 2.6s cubic-bezier(.5,0,.6,1) .8s forwards}
 @keyframes dfly{0%{left:-90vw;top:42%}45%{left:calc(50% - min(39vw,190px));top:30%}100%{left:110vw;top:-10%;transform:scale(.6)}}
 .drg-t{position:absolute!important;bottom:18%;left:16px;right:16px;font-family:Georgia,serif;font-size:16px;animation:hofin2 .6s 1.2s both}
+.dec.baru{animation:decglow 1.6s ease-in-out infinite;border-width:2px!important}
+@keyframes decglow{50%{box-shadow:0 0 0 4px rgba(245,158,11,.35),0 0 22px rgba(245,158,11,.55)}}
+.gov.decov{background:radial-gradient(circle at 50% 40%,#3a2208 0,#0b0603 75%)}
+.dec-sub{margin:-8px 0 12px;font-size:13px;opacity:.85}
+.dec-scroll{width:min(88vw,360px);display:flex;flex-direction:column;align-items:center}
+.dec-rod{display:block;width:104%;height:16px;border-radius:9px;background:linear-gradient(180deg,#c08a3e,#7a4a14 60%,#4a2a08);box-shadow:0 3px 8px rgba(0,0,0,.5);position:relative;z-index:1}
+.dec-paper{width:100%;background:linear-gradient(90deg,#e8d3a0,#fbf0d0 15%,#fbf0d0 85%,#e8d3a0);color:#3a2a06;padding:16px 18px 40px;max-height:0;overflow:hidden;transition:max-height 1.3s cubic-bezier(.3,.8,.3,1) .3s,padding .3s;position:relative;box-shadow:inset 0 0 30px rgba(146,64,14,.25)}
+.gov.decov.go .dec-paper{max-height:62vh;overflow-y:auto}
+.dec-isi{font-family:Georgia,serif;font-size:16.5px;line-height:1.55;text-align:left;white-space:normal}
+.dec-ttd{display:block;margin-top:12px;text-align:right;font-family:Georgia,serif;font-style:italic;font-size:13px;color:#6b4a14}
+.dec-seal{display:flex;justify-content:center;margin-top:10px;animation:segel .6s cubic-bezier(.3,1.6,.5,1) 1.5s both}
+@keyframes segel{from{transform:scale(2.4);opacity:0}}
+.dec-ok{width:auto;margin-top:18px;padding:11px 26px;animation:hofin2 .5s 1.8s both}
 </style>
 </head>
 <body>
@@ -679,6 +692,6 @@ body.bossmode{overflow:hidden}
 <div id="toast"></div>
 <div id="loader"><div></div></div>
 <script src="content.js?v=1.26.0"></script>
-<script src="app.js?v=1.27.0"></script>
+<script src="app.js?v=1.27.1"></script>
 </body>
 </html>

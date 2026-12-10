@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.27.0";
+const APP_VERSION = "1.27.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -593,7 +593,7 @@ ROUTES.home = async () => {
         if (lvLama && xp.lv > lvLama) { konfeti(); modal(`<div class="center"><div class="lvup">${emblem(0, 170, xp.i)}</div><small class="muted">NAIK LEVEL!</small><h2 style="margin:4px 0">${xp.nama}</h2><p>Level ${xp.lv} · ${xp.tier}</p><button class="btn" onclick="bagikanLevel()">📤 Bagikan ke Story / WA</button><button class="btn ghost" onclick="closeModal()">Mantap! 🔥</button></div>`); }
         store.set(lvKey, xp.lv);
         if (dk.server >= 8 && store.get("xpKirim_" + S.nim) !== xp.xp) api("setXP", { xp: xp.xp }).then(() => store.set("xpKirim_" + S.nim, xp.xp)).catch(() => {});
-        setTimeout(() => { try { revealCek(dk); } catch (e) {} achCek(dk, lb); apCek(dk); try { bossIntroCek(dk); } catch (e) {} }, 600);
+        setTimeout(() => { try { revealCek(dk); decreeCek(dk); } catch (e) {} achCek(dk, lb); apCek(dk); try { bossIntroCek(dk); } catch (e) {} }, 600);
         if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("koas"), 2500); }
       }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
@@ -1440,7 +1440,7 @@ const TUR = {
     [".grid", "🏅 Peringkat & Level", "Ketuk nama koas di Peringkat untuk memberi Bintang, lencana keterampilan, Kotak Emas, atau colek."]]
 };
 function setelahModal(fn, cekQ, n = 0) {           // tunggu sampai tidak ada jendela/pop-up yang terbuka
-  const sibuk = $("#modal").classList.contains("open") || (cekQ && ACHQ.length) || $(".tur") || $(".gov") || $(".bossov") || revealCek.pending;
+  const sibuk = $("#modal").classList.contains("open") || (cekQ && ACHQ.length) || $(".tur") || $(".gov") || $(".bossov") || revealCek.pending || decreeCek.pending;
   if (sibuk && n < 300) return setTimeout(() => setelahModal(fn, cekQ, n + 1), 700);
   if (!sibuk) fn();
 }
@@ -1849,6 +1849,32 @@ function rvBalik() {
 function rvLanjut() { const ov = $(".gov.rvov"); if (!ov) return; if (!ov.classList.contains("gflip")) return rvBalik(); ov.classList.add("s2"); setTimeout(() => konfeti(120), 900); }
 function govTutup() { const o = $(".gov"); if (o) { o.classList.add("out"); setTimeout(() => { o.remove(); revealCek.pending = false; }, 400); } }
 
+// ---- Guardian's Decree: pengumuman DPK tampil sebagai gulungan titah yang harus dibaca ----
+function decreeBelum(dk) { return (dk.pengumuman || []).filter(x => x.untuk && x.untuk === S.dpk && !String(x.baca || "").split(",").some(n => sameNim(n, S.nim)) && !store.get("dec_" + x.id)); }
+function decreeCek(dk) {
+  if (!S || S.role !== "koas" || !S.dpk || !dk || dk.server < 19 || decreeCek.pending) return;
+  const list = decreeBelum(dk); if (!list.length) return;
+  decreeCek.pending = true; let n = 0;
+  const coba = () => {
+    if (($("#modal").classList.contains("open") || $(".tur") || $(".gov") || $(".bossov") || revealCek.pending) && n++ < 200) return setTimeout(coba, 600);
+    decreeTampil(list, 0);
+  };
+  coba();
+}
+function decreeTampil(list, i) {
+  const x = list[i], ov = document.createElement("div");
+  ov.className = "gov decov";
+  ov.innerHTML = `<div class="rv-rays"></div><small class="rv-t1">📜 GUARDIAN'S DECREE</small><p class="dec-sub">Titah dari ${esc(dpkDari(x.oleh || S.dpk))}${list.length > 1 ? ` · ${i + 1} dari ${list.length}` : ""}</p>
+  <div class="dec-scroll"><i class="dec-rod"></i><div class="dec-paper"><div class="dec-isi">${esc(x.isi).replace(/\n/g, "<br>")}</div><span class="dec-ttd">— ${esc(dpkDari(x.oleh || S.dpk))} · ${jam(x.waktu)}</span><div class="dec-seal">${lambang(S.dpk, 54)}</div></div><i class="dec-rod"></i></div>
+  <button class="btn dec-ok" onclick="decreeOk(${i})">📜 Titah diterima</button>`;
+  document.body.appendChild(ov); decreeTampil.list = list;
+  requestAnimationFrame(() => ov.classList.add("go"));
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); } catch {}
+}
+function decreeOk(i) {
+  const list = decreeTampil.list || [], x = list[i]; if (x) { store.set("dec_" + x.id, 1); api("bacaPengumuman", { ids: [x.id] }).catch(() => {}); }
+  const o = $(".gov.decov"); if (o) { o.classList.add("out"); setTimeout(() => { o.remove(); if (i + 1 < list.length) decreeTampil(list, i + 1); else { decreeCek.pending = false; const pc = $("#pgcard .dec.baru"); if (pc) pc.classList.remove("baru"); } }, 400); }
+}
 // ---- Guild Master: pengumuman pemenang ----
 function masterCek(d, g) {
   if (!g || !g.row.master || g.ang.length < 2) return;
@@ -2468,6 +2494,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.27.1", "10 Des 2026", [["koas", "📜", "Guardian's Decree", "Pengumuman dari DPK-mu kini tampil sebagai gulungan titah saat membuka aplikasi — wajib dibaca dulu sebelum lanjut."]]],
   ["1.27.0", "10 Des 2026", [
     ["koas", "🏰", "Guild & Markas Guild", "DPK-mu kini menjadi Guardian Guild-mu! Buka Markas Guild untuk melihat anggota, peringkat antar-Guild, dan pesan dari Guardian. Pilih Guild Master lewat voting (tidak bisa memilih diri sendiri)."],
     ["koas", "🐉", "Dragon Scroll", "Kirim pertanyaan ke DPK-mu lewat naga pengantar. Pertanyaan dan balasannya bisa dibaca seluruh anggota Guild."],
@@ -2637,7 +2664,7 @@ window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gag
 function pgCard(list) {
   const el = $("#pgcard"); if (!el || !list || !list.length) return;
   el.innerHTML = `<div class="pg"><div class="lbh"><b>📢 Pengumuman</b>${list.length > 2 ? `<button class="lnk" onclick="go('pengumuman')">Semua ›</button>` : ""}</div>
-  ${list.slice(0, 2).map(p => `<div class="pgi ${p.untuk ? "dec" : ""}" ${p.untuk ? `onclick="go('guild')"` : ""}>${p.untuk ? `<small class="dect">📜 GUARDIAN'S DECREE</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
+  ${list.slice(0, 2).map(p => `<div class="pgi ${p.untuk ? "dec" : ""} ${p.untuk && S.role === "koas" && !String(p.baca || "").split(",").some(n => sameNim(n, S.nim)) && !store.get("dec_" + p.id) ? "baru" : ""}" ${p.untuk ? `onclick="go('guild')"` : ""}>${p.untuk ? `<small class="dect">📜 GUARDIAN'S DECREE</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
 }
 ROUTES.pengumuman = async () => {
   shell("Pengumuman", `${isStaff() ? `<div class="card"><label style="margin-top:0">Tulis pengumuman untuk koas gelombang ini</label><textarea id="pgi" rows="4" placeholder="mis. Kuliah besok dipindah ke jam 10.00 di ruang diklat"></textarea><button class="btn" onclick="kirimPg()">📢 Kirim pengumuman</button></div>` : ""}<div id="pgl">${SK(2)}</div>`);
