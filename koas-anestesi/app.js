@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.27.1";
+const APP_VERSION = "1.28.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -857,12 +857,47 @@ function fcJawab(j) {
 
 // ---------------- KUIS HARIAN & LEADERBOARD ----------------
 function seeded(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function soalHariIni(gid, nim) {             // tiap koas punya urutan bank sendiri → soal harian beda antar koas
+function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koas punya urutan bank sendiri → soal harian beda antar koas
   const rnd = seeded(gid + "|" + normNim(nim) + "|bank"), idx = SOAL.map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-  const hari = Math.floor((new Date(hariIni()) - new Date("2026-01-01")) / 864e5);
+  const hari = Math.floor((new Date(tg) - new Date("2026-01-01")) / 864e5);
   const out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % idx.length]);
-  return out.map(i => SOAL[i]);
+  const soal = out.map(i => SOAL[i]);
+  // Bisikan Angel of Wisdom: soal kisi-kisi ujian lisan dari Guardian (DPK) diselipkan acak ±60% hari
+  const pool = typeof SOAL_GUARDIAN !== "undefined" && dpk ? SOAL_GUARDIAN[dpk] : null;
+  if (pool && pool.length) {
+    const r2 = seeded(gid + "|" + normNim(nim) + "|bisik|" + tg);
+    if (r2() < 0.6) {
+      const ro = seeded(gid + "|" + normNim(nim) + "|bisikurut"), ord = pool.map((_, i) => i);
+      for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(ro() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+      const n = r2() < 0.3 ? 2 : 1;
+      for (let k = 0; k < n; k++) { const gi = ord[(hari * 2 + k) % ord.length]; soal[9 - k] = { ...pool[gi], g: 1, gi }; }
+    }
+  }
+  return soal;
+}
+// Kumpulan bisikan yang sudah pernah muncul di kuis yang dikerjakan koas
+function bisikanTerkumpul(dk) {
+  const pool = typeof SOAL_GUARDIAN !== "undefined" && S.dpk ? SOAL_GUARDIAN[S.dpk] : null; if (!pool) return null;
+  const dapat = new Map();
+  [...new Set((dk.kuis || []).map(k => String(k.tanggal).slice(0, 10)))].forEach(t => soalHariIni(S.gelombangId, S.nim, t).forEach(s => { if (s.g) dapat.set(s.gi, s); }));
+  return { pool, list: [...dapat.values()].sort((a, b) => a.gi - b.gi) };
+}
+function bisikanTampil(no) {
+  const ov = document.createElement("div"); ov.className = "gov angel";
+  ov.innerHTML = `<div class="rv-rays"></div><div class="ang-ic">👼</div><small class="rv-t1">SSSTTT… BISIKAN ANGEL OF WISDOM</small>
+  <p class="ang-t">Soal nomor <b>${no.join(" dan ")}</b> tadi… kudengar <b>sering ditanyakan</b> oleh Guardian Guild-mu, <b>${esc(dpkDari(S.dpk))}</b>, saat ujian lisan.</p>
+  <p class="ang-s">Pelajari pembahasannya baik-baik. Semua bisikan yang pernah kamu dapat tersimpan di <b>Kitab Bisikan</b> Markas Guild. Rahasiakan ya… 🤫</p>
+  <button class="btn" onclick="govTutup()">🤫 Rahasia aman</button>`;
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add("go"));
+  try { navigator.vibrate && navigator.vibrate([40, 80, 40]); } catch {}
+}
+function kitabHtml(dk) {
+  const b = bisikanTerkumpul(dk); if (!b) return "";
+  return `<div class="card kitab"><div class="lbh"><b>👼 Kitab Bisikan</b><span class="bdg">${b.list.length}/${b.pool.length}</span></div>
+  <p class="small muted" style="margin-top:0">Soal yang dibisikkan Angel of Wisdom: kabarnya sering ditanyakan Guardian-mu saat ujian lisan. Makin rajin kuis, makin banyak bisikan terkumpul.</p>
+  ${b.list.length ? b.list.map((s, i) => `<details class="bsk"><summary>${i + 1}. ${esc(s.q)}</summary><div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div><div class="kexp ok" style="margin-top:6px">${esc(s.p)}</div></details>`).join("")
+    : `<p class="small center">🔒 Belum ada bisikan. Kerjakan kuis harian — bisikan muncul secara acak.</p>`}</div>`;
 }
 const medal = i => ["🥇", "🥈", "🥉"][i] || `#${i + 1}`;
 function fmtDetik(s) { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}d` : `${s}d`; }
@@ -984,10 +1019,12 @@ async function selesaiKuis() {
   store.set(kzKey(), null); tandaiSelesai("kuis"); syncXP(); if (KZ.benar >= 8) setTimeout(konfeti, 300);
   const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim));
   const bahas = KZ.soal.map((s, i) => { const j = KZ.jawab[i], ok = j === s.a;
-    return `<div class="card rv ${ok ? "ok" : "no"}"><div class="small muted">${i + 1}. ${ok ? "✅ Benar" : KZ.keluar[i] ? "🚫 Gugur (keluar aplikasi)" : j === -1 ? "⏱️ Waktu habis" : "❌ Salah"}</div><div class="kq">${esc(s.q)}</div>
+    return `<div class="card rv ${ok ? "ok" : "no"}">${s.g ? `<div class="bisik-tag">👼 Bisikan Angel of Wisdom</div>` : ""}<div class="small muted">${i + 1}. ${ok ? "✅ Benar" : KZ.keluar[i] ? "🚫 Gugur (keluar aplikasi)" : j === -1 ? "⏱️ Waktu habis" : "❌ Salah"}</div><div class="kq">${esc(s.q)}</div>
     ${!ok && j >= 0 ? `<div class="small">Jawabanmu: <s>${esc(s.o[j])}</s></div>` : ""}<div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div><div class="kexp ok" style="margin-top:6px">${esc(s.p)}</div></div>`; }).join("");
   $("#kz").innerHTML = `<div class="card center"><div style="font-size:52px">${r < 3 ? medal(r) : "🎯"}</div><h3>Skor kamu ${KZ.benar * 10}</h3><p>${KZ.benar}/10 benar · ${fmtDetik(detik)}${nKeluar ? ` · <span style="color:var(--red)">${nKeluar}× keluar aplikasi</span>` : ""}</p><p>Peringkat hari ini: <b>${medal(r)}</b> dari ${lb.harian.length}</p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button></div>
   <div class="sec">📖 Pembahasan</div>${bahas}<button class="btn ghost" onclick="go('home')">Kembali ke beranda</button>`;
+  const bisik = KZ.soal.map((s, i) => s.g ? i + 1 : 0).filter(Boolean);
+  if (bisik.length) setTimeout(() => setelahModal(() => bisikanTampil(bisik)), 1800);
   KZ = null;
 }
 
@@ -1988,7 +2025,7 @@ ROUTES.guild = async (p) => {
     ${masterHtml}
     ${row.sambutan || milik ? `<div class="card gsam"><small>🛡️ PESAN GUARDIAN</small><p>“${esc(row.sambutan || sambutanDef(dpk))}”</p></div>` : ""}
     <div class="card"><div class="lbh"><b>🛡️ Anggota Guild · ${g.ang.length}</b></div>${anggotaHtml(g, true) || `<p class="small muted">Belum ada anggota.</p>`}</div>
-    ${qHtml}
+    ${qHtml}${milik ? kitabHtml(d) : ""}
     <div class="card"><div class="lbh"><b>📜 Guardian's Decree</b></div>${decree.length ? decree.slice(0, 5).map(x => `<div class="pgi dec"><div>${esc(x.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${jam(x.waktu)}${staf ? ` · dibaca ${String(x.baca || "").split(",").filter(Boolean).length}/${g.ang.length}` : ""}</span></div>`).join("") : `<p class="small muted">Belum ada titah dari Guardian.</p>`}</div>
     <div class="card"><div class="lbh"><b>🐉 Papan Dragon Scroll</b>${milik ? `<button class="btn sm" onclick="scrollTulis()">✍️ Tulis</button>` : ""}</div>${scrollList(scroll, isDpk() && dpk === S.nama)}</div>
     <div class="card"><div class="lbh"><b>🏆 Peringkat Guild</b></div>${rankHtml(gs, dpk)}</div>`;
@@ -2494,6 +2531,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.28.0", "10 Des 2026", [["koas", "👼", "Bisikan Angel of Wisdom", "Sesekali kuis harian menyelipkan soal yang \"kabarnya sering ditanyakan Guardian-mu\". Kumpulkan semuanya di Kitab Bisikan, Markas Guild."]]],
   ["1.27.1", "10 Des 2026", [["koas", "📜", "Guardian's Decree", "Pengumuman dari DPK-mu kini tampil sebagai gulungan titah saat membuka aplikasi — wajib dibaca dulu sebelum lanjut."]]],
   ["1.27.0", "10 Des 2026", [
     ["koas", "🏰", "Guild & Markas Guild", "DPK-mu kini menjadi Guardian Guild-mu! Buka Markas Guild untuk melihat anggota, peringkat antar-Guild, dan pesan dari Guardian. Pilih Guild Master lewat voting (tidak bisa memilih diri sendiri)."],
