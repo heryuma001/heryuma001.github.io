@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.29.0";
+const APP_VERSION = "1.30.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -584,6 +584,7 @@ ROUTES.home = async () => {
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
+      if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
       lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
@@ -867,7 +868,7 @@ function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koa
   const out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % idx.length]);
   const soal = out.map(i => SOAL[i]);
   // Bisikan Angel of Wisdom: soal kisi-kisi ujian lisan dari Guardian (DPK) diselipkan acak ±60% hari
-  const pool = typeof SOAL_GUARDIAN !== "undefined" && dpk ? SOAL_GUARDIAN[dpk] : null;
+  const pool = poolBisikan();
   if (pool && pool.length) {
     const r2 = seeded(gid + "|" + normNim(nim) + "|bisik|" + tg);
     if (r2() < 0.6) {
@@ -880,8 +881,10 @@ function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koa
   return soal;
 }
 // Kumpulan bisikan yang sudah pernah muncul di kuis yang dikerjakan koas
+// Soal Bisikan dikirim server (v20) hanya untuk koas bimbingan DPK terkait, disimpan di HP agar kuis tetap konsisten
+function poolBisikan() { if (!S || S.role !== "koas") return null; const p = store.get("bisik_" + normNim(S.nim), null); return Array.isArray(p) && p.length ? p : null; }
 function bisikanTerkumpul(dk) {
-  const pool = typeof SOAL_GUARDIAN !== "undefined" && S.dpk ? SOAL_GUARDIAN[S.dpk] : null; if (!pool) return null;
+  const pool = poolBisikan(); if (!pool) return null;
   const dapat = new Map();
   [...new Set((dk.kuis || []).map(k => String(k.tanggal).slice(0, 10)))].forEach(t => soalHariIni(S.gelombangId, S.nim, t).forEach(s => { if (s.g) dapat.set(s.gi, s); }));
   return { pool, list: [...dapat.values()].sort((a, b) => a.gi - b.gi) };
@@ -2079,12 +2082,37 @@ ROUTES.bimbingan = async () => {
     <div class="card"><b>📢 Pengumuman untuk Koas Bimbingan</b><p class="small muted">Hanya terlihat oleh koas bimbingan Anda.</p><textarea id="pgg" rows="3" placeholder="mis. Bimbingan perdana Senin pukul 13.00 di ruang anestesi"></textarea><button class="btn" onclick="kirimPgGuild()">Kirim pengumuman</button>
     ${pg.map(x => { const b = String(x.baca || "").split(",").filter(Boolean), nm = g.ang.filter(a => b.some(n => sameNim(n, a.nim))).map(a => a.nama.split(" ")[0]);
       return `<div class="pgi"><div>${esc(x.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${jam(x.waktu)} · dibaca ${nm.length}/${g.ang.length}${nm.length ? ": " + esc(nm.join(", ")) : ""}</span> <button class="lnk" onclick="hapusPg('${x.id}')">Hapus</button></div>`; }).join("")}</div>
+    ${kisiCard(d)}${kisiPengelolaCard(d)}
     <div class="card"><b>📝 Kalimat sambutan</b><p class="small muted">Tampil di kartu perkenalan saat koas memilih Anda sebagai DPK.</p><textarea id="sam" rows="2" maxlength="200">${esc(g.row.sambutan || "")}</textarea><button class="btn ghost" onclick="simpanSambutan()">Simpan</button></div>
     <div class="card"><b>Daftar koas</b>${anggotaHtml(g, false) || `<p class="small muted">Belum ada koas yang memilih Anda sebagai DPK.</p>`}</div>`;
   });
 };
 async function konfUjian(nim, nama) { if (!(await ask(`Konfirmasi bahwa ${nama} telah menjalani ujian akhir?`))) return; await run(() => api("konfirmasiUjian", { gelombangId: S.gid, nim })); dcClear(); toast("Ujian dikonfirmasi ✓"); render(); }
 async function kirimPgGuild() { const isi = $("#pgg").value.trim(); if (!isi) return toast("Isi pengumuman kosong", true); await run(() => api("addPengumuman", { gelombangId: S.gid, isi, guild: true })); dcClear(); toast("Pengumuman terkirim ✓"); render(); }
+// ---- Kisi-kisi ujian lisan dari DPK (v1.30) ----
+function kisiCard(d) {
+  if (d.server < 20) return "";
+  const milik = (d.kisi || []).filter(k => k.dpk === S.nama);
+  return `<div class="card"><b>🗝️ Kisi-kisi Ujian Lisan</b><p class="small muted">Silakan tuliskan pokok bahasan atau contoh pertanyaan yang biasa Anda ajukan saat ujian lisan, dengan format bebas. Kisi-kisi ini <b>bersifat rahasia</b> (tidak dapat dilihat koas) dan akan diolah menjadi latihan soal "Bisikan Angel of Wisdom" khusus untuk koas bimbingan Anda.</p>
+  <textarea id="kisi" rows="6" placeholder="Contoh:\n1. Primary dan secondary survey pada trauma\n2. Interpretasi analisis gas darah\n3. Penanganan syok hemoragik"></textarea><button class="btn" onclick="kirimKisi()">Kirim kisi-kisi</button>
+  ${milik.length ? `<div class="sec" style="margin-top:10px">Riwayat kiriman Anda</div>` + milik.map(k => `<details class="bsk"><summary>${tgl(k.waktu)} · ${k.status === "diolah" ? "✅ sudah diolah menjadi soal Bisikan" : "⏳ menunggu diolah"}</summary><div class="small" style="white-space:pre-wrap">${esc(k.isi)}</div></details>`).join("") : ""}</div>`;
+}
+function kisiPengelolaCard(d) {
+  if (d.server < 20 || !d.pengelolaBisikan) return "";
+  const list = (d.kisi || []).filter(k => k.dpk !== S.nama), baru = list.filter(k => k.status !== "diolah").length;
+  return `<div class="card"><b>👼 Kisi-kisi Masuk</b>${baru ? `<span class="bdg amber" style="margin-left:6px">${baru} belum diolah</span>` : ""}<p class="small muted">Khusus pengelola Bisikan. Setiap kiriman tersimpan sebagai Google Doc di Drive Anda. Olah menjadi soal di Sheet "Bank Soal Bisikan" (kolom dpk diisi nama DPK pengirim), lalu tandai sudah diolah.</p>
+  <div class="lvlnk"><a class="lnk" href="${esc(d.bankUrl)}" target="_blank" rel="noopener">📊 Buka Bank Soal Bisikan ›</a><a class="lnk" href="${esc(d.kisiFolderUrl)}" target="_blank" rel="noopener">📁 Folder kisi-kisi ›</a></div>
+  ${list.length ? list.map(k => `<div class="pgi"><b>${esc(dpkDari(k.dpk))}</b> <span class="small muted">· ${jam(k.waktu)}</span>${k.status === "diolah" ? ` <span class="bdg">✅ diolah</span>` : ` <span class="bdg amber">baru</span>`}
+    <details class="bsk"><summary>Lihat isi</summary><div class="small" style="white-space:pre-wrap">${esc(k.isi)}</div></details>
+    ${k.docUrl ? `<a class="lnk" href="${esc(k.docUrl)}" target="_blank" rel="noopener">Buka di Drive ›</a> ` : ""}<button class="lnk" onclick="tandaiKisi('${esc(k.id)}','${k.status === "diolah" ? "baru" : "diolah"}')">${k.status === "diolah" ? "Batalkan tanda" : "Tandai sudah diolah"}</button></div>`).join("")
+    : `<p class="small center">Belum ada kisi-kisi dari DPK lain.</p>`}</div>`;
+}
+async function kirimKisi() {
+  const isi = $("#kisi").value.trim(); if (isi.length < 5) return toast("Kisi-kisi masih kosong", true);
+  if (!(await ask("Kirim kisi-kisi ujian lisan ini? Isinya bersifat rahasia dan tidak dapat dilihat koas."))) return;
+  await run(() => api("kirimKisi", { gelombangId: S.gid, isi })); dcClear(); toast("Kisi-kisi terkirim ✓ Terima kasih, Dok"); render();
+}
+async function tandaiKisi(id, status) { await run(() => api("setKisi", { gelombangId: S.gid, id, status })); dcClear(); toast(status === "diolah" ? "Ditandai sudah diolah ✓" : "Tanda dibatalkan"); render(); }
 async function simpanSambutan() { await run(() => api("setSambutan", { gelombangId: S.gid, sambutan: $("#sam").value.trim() })); dcClear(); toast("Sambutan disimpan ✓"); }
 function bimbinganBadge(d) {
   const b = $("#bmBadge"); if (!b || !isDpk()) return;
@@ -2539,6 +2567,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.30.0", "10 Des 2026", [["staf", "🗝️", "Kisi-kisi Ujian Lisan (khusus DPK)", "Di menu Koas Bimbingan (Guild) kini tersedia kolom untuk menuliskan kisi-kisi ujian lisan Anda. Kisi-kisi bersifat rahasia dan akan diolah menjadi latihan soal Bisikan Angel of Wisdom bagi koas bimbingan Anda."]]],
   ["1.29.0", "10 Des 2026", [["koas", "🌙", "Level Mythic baru", "Di atas Anesthesia Legend kini ada Lv8 Guardian of Sleep (3.600 XP), Lv9 Lord of the Airway (5.000 XP), dan Lv10 Immortal Anesthesiologist (6.800 XP). Setelah itu, setiap +300 XP menambah satu bintang ★."]]],
   ["1.28.0", "10 Des 2026", [["koas", "👼", "Bisikan Angel of Wisdom", "Sesekali kuis harian menyelipkan soal yang \"kabarnya sering ditanyakan Guardian-mu\". Kumpulkan semuanya di Kitab Bisikan, Markas Guild."]]],
   ["1.27.1", "10 Des 2026", [["koas", "📜", "Guardian's Decree", "Pengumuman dari DPK-mu kini tampil sebagai gulungan titah saat membuka aplikasi — wajib dibaca dulu sebelum lanjut."]]],
