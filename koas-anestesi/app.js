@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.3";
+const APP_VERSION = "1.31.4";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1699,6 +1699,7 @@ ROUTES.bossinfo = async () => {
       return `<div class="card bossrow" style="--bc:${b[3]}">${bossImg(e.id, sudahLewat ? "" : "sil")}<div><small>Jumat ${tgl(tglObj(e.jumat))}${e.id === "leviathan" ? " · BOSS TERAKHIR" : ""}</small><b>${sudahLewat ? b[1] : "???"}</b><span class="small muted">${sudahLewat ? esc(b[2]) + ` · ❤️${b[5]} · 🗡️${b[4]}` : "Terungkap saat muncul"}</span>
       ${r ? `<span class="bdg ${r.status === "menang" ? "green" : "red"}">${r.status === "menang" ? "✅ Kamu menang · " + esc(b[6]) : "💀 Kamu kalah"}</span>` : ""}
       ${pemenang.length ? `<div class="bpen"><small>⚔️ Ditaklukkan oleh ${pemenang.length} koas</small>${pemenang.slice().sort((x, y) => String(x.selesai || x.waktu).localeCompare(String(y.selesai || y.waktu))).map((x, i) => `<span>${i === 0 ? "🔥" : "⚔️"} ${esc(x.nama)} <small>❤️${Math.max(1, b[5] - (+x.salah || 0))}/${b[5]}${x.selesai ? " · " + jam(x.selesai) : ""}</small></span>`).join("")}</div>` : staf && e.jumat <= h ? `<span class="small muted">Belum ada yang menaklukkan</span>` : ""}
+      ${!staf && e.jumat <= h ? `<button class="btn sm ghost" onclick="go('boss/${e.id}')">🧪 Latihan (tidak dihitung)</button>` : ""}
       ${staf ? `<button class="btn sm ghost" onclick="bossIntro({ke:${e.ke},total:${j.length},b:BOSSMAP['${e.id}']},1)">👁️ Pratinjau</button>` : ""}</div></div>`; }).join("");
     const rek = (() => { if (!staf) return ""; const per = {}; rows.filter(x => x.status === "menang").forEach(x => { const k = normNim(x.nim); (per[k] = per[k] || { nama: x.nama, b: [] }).b.push(x.boss); });
       const urut = Object.values(per).sort((p, q) => q.b.length - p.b.length || p.nama.localeCompare(q.nama));
@@ -1751,7 +1752,15 @@ function bossArena() {
   <div class="ba-q" id="baq"><p class="ba-tx">${BS.demo ? "👁️ Mode pratinjau — hasil tidak disimpan" : "Bersiaplah…"}</p></div>`;
   $(".bossov") && $(".bossov").remove(); document.body.appendChild(ov); document.body.classList.add("bossmode");
   scrollTo(0, 120);   // v1.31.3: halaman digeser nyata 120px (arena menutupi layar) → tarik-untuk-muat-ulang APK tidak aktif
+  if (BS.demo) setTimeout(bossDiag, 2500);
   bossHUD();
+}
+// v1.31.4: info teknis di mode latihan — untuk melacak tampilan arena di HP tertentu
+function bossDiag() {
+  const ov = $(".bossov.arena"); if (!ov) return; const r = e => { const x = e && e.getBoundingClientRect(); return x ? Math.round(x.top) + "-" + Math.round(x.bottom) : "-"; };
+  const vv = window.visualViewport, ua = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["?"])[0], el = document.createElement("div"); el.className = "badiag";
+  el.textContent = `layar ${innerWidth}x${innerHeight} vv ${vv ? Math.round(vv.height) : "-"} scr ${screen.height} dpr ${devicePixelRatio} · ov ${r(ov)} · boss ${r($(".ba-stage"))} · soal ${r($("#baq"))} · ${ua} · APK ${NATIVE && NATIVE.appVersion ? NATIVE.appVersion() : "-"} · v${APP_VERSION}`;
+  ov.appendChild(el);
 }
 function bossHUD() {
   const hit = BS.b[4], hp = hit - BS.hit;
@@ -2609,6 +2618,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.4", "11 Des 2026", [["koas", "🧪", "Latihan arena boss", "Di menu Boss Mingguan kini ada tombol Latihan (tidak dihitung) untuk mencoba arena boss yang sudah muncul. Soal di arena kini selalu tampil di bagian tengah layar."]]],
   ["1.31.3", "11 Des 2026", [["semua", "🛠️", "Jendela profil bisa digulir dengan lancar", "Menggulir ke atas di jendela profil kini benar-benar menggulir isinya, tidak lagi memunculkan tombol muat ulang."]]],
   ["1.31.2", "11 Des 2026", [["koas", "🛠️", "Arena boss lebih stabil", "Soal dan pilihan jawaban kini selalu tampil di layar semua HP. Waktu baru berjalan saat pilihan jawaban terlihat, dan layar tidak lagi memuat ulang bila tergeser saat bertarung."]]],
   ["1.31.1", "11 Des 2026", [["staf", "🛠️", "Jadwal boss tampil untuk DPK", "Menu Boss Mingguan dan rak trofi boss di profil koas kini selalu menampilkan jadwal boss gelombang aktif."]]],
