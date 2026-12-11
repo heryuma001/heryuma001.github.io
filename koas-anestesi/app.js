@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.36.0";
+const APP_VERSION = "1.36.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2822,7 +2822,7 @@ window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gag
 // v1.35: koas — konfirmasi kehadiran kuliah yang masih dibuka
 function kulKoasCard(kul) {
   const el = $("#kulcard"); if (!el) return; const l = (kul || []).filter(k => k.buka && !k.saya && !k.lapor);
-  const bd = $("#kulBadge"); if (bd) bd.textContent = l.length || "";
+  const bd = $("#kulBadge"); if (bd) { bd.textContent = l.length || ""; bd.style.display = l.length ? "flex" : "none"; }
   el.innerHTML = l.length ? `<button class="card pjr" onclick="go('kuliah')"><div class="lbh"><b>🎓 Konfirmasi kehadiran kuliah</b><span class="bdg amber">${l.length}</span></div>${l.map(k => `<div><span>${esc(k.judul)}</span><b>${esc(drPendek(k.dokter))}</b></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk untuk centang bila kamu ikut — batas 3 hari setelah kuliah.</p></button>` : "";
 }
 function pjRingkas(pembagian) {
