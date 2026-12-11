@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.30.2";
+const APP_VERSION = "1.31.0";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1619,6 +1619,15 @@ function bossJadwal(g) {
   const tengah = ["inferno", "cico", "hydra", "last"];
   return fr.map((f, i) => ({ jumat: f, ke: i + 1, id: i === fr.length - 1 ? "leviathan" : tengah[i % 4] }));
 }
+// v1.31: jadwal boss gelombang aktif (koas memakai sesi, staf memakai daftar gelombang)
+function bossJadwalAktif() { return bossJadwal(gelInfo()); }
+// Rak trofi boss di profil: berwarna = sudah ditumbangkan, gelap = belum
+function bossGrid(menang) {
+  const j = bossJadwalAktif(), h = hariIni(), m = new Set((menang || []).map(x => String(x).slice(0, 10)));
+  if (!j.length) return "";
+  return `<div class="sec" style="margin-top:10px">⚔️ Boss ditumbangkan · ${j.filter(e => m.has(e.jumat)).length}/${j.length}</div><div class="bgrid">${j.map(e => { const b = BOSSMAP[e.id], ok = m.has(e.jumat), muncul = e.jumat <= h;
+    return `<div class="bgc ${ok ? "on" : ""}" style="--bc:${b[3]}">${bossImg(e.id, ok ? "" : "sil")}<b>${muncul || ok ? esc(b[1]) : "???"}</b><small>${ok ? "✅ " + esc(b[6]) : muncul ? "belum" : "Jumat " + tgl(tglObj(e.jumat))}</small></div>`; }).join("")}</div>`;
+}
 function bossJumatDari(s) { const d = tglObj(s), day = d.getDay(); if (![5, 6, 0].includes(day)) return null; d.setDate(d.getDate() - (day + 2) % 7); return tglStr(d); }
 function bossTes() { return !!store.get("bossTes", false); }
 function bossSekarang() {
@@ -1685,9 +1694,12 @@ ROUTES.bossinfo = async () => {
     const daftar = j.map(e => { const b = BOSSMAP[e.id], r = !staf && bossBaris(d, e.jumat), sudahLewat = e.jumat <= h || staf || !!r, pemenang = rows.filter(x => String(x.jumat).slice(0, 10) === e.jumat && x.status === "menang");
       return `<div class="card bossrow" style="--bc:${b[3]}">${bossImg(e.id, sudahLewat ? "" : "sil")}<div><small>Jumat ${tgl(tglObj(e.jumat))}${e.id === "leviathan" ? " · BOSS TERAKHIR" : ""}</small><b>${sudahLewat ? b[1] : "???"}</b><span class="small muted">${sudahLewat ? esc(b[2]) + ` · ❤️${b[5]} · 🗡️${b[4]}` : "Terungkap saat muncul"}</span>
       ${r ? `<span class="bdg ${r.status === "menang" ? "green" : "red"}">${r.status === "menang" ? "✅ Kamu menang · " + esc(b[6]) : "💀 Kamu kalah"}</span>` : ""}
-      ${pemenang.length ? `<span class="small">⚔️ Ditaklukkan: ${pemenang.map(x => esc(String(x.nama).split(" ")[0])).join(", ")}</span>` : ""}
+      ${pemenang.length ? `<div class="bpen"><small>⚔️ Ditaklukkan oleh ${pemenang.length} koas</small>${pemenang.slice().sort((x, y) => String(x.selesai || x.waktu).localeCompare(String(y.selesai || y.waktu))).map((x, i) => `<span>${i === 0 ? "🔥" : "⚔️"} ${esc(x.nama)} <small>❤️${Math.max(1, b[5] - (+x.salah || 0))}/${b[5]}${x.selesai ? " · " + jam(x.selesai) : ""}</small></span>`).join("")}</div>` : staf && e.jumat <= h ? `<span class="small muted">Belum ada yang menaklukkan</span>` : ""}
       ${staf ? `<button class="btn sm ghost" onclick="bossIntro({ke:${e.ke},total:${j.length},b:BOSSMAP['${e.id}']},1)">👁️ Pratinjau</button>` : ""}</div></div>`; }).join("");
-    $("#bif").innerHTML = `<div class="card small">Setiap <b>Jumat sampai Minggu</b> muncul satu boss. Kalahkan dengan menjawab benar: setiap jawaban benar = 1 serangan, setiap salah = boss menyerang balik dan kamu kehilangan 1 ❤️. Boss terakhir selalu <b>Shock Leviathan</b>. Kalahkan semuanya untuk achievement legendaris <b>Boss Annihilator</b> dan bingkai eksklusifnya.</div>${daftar || kosong("Belum ada jadwal boss", "Boss muncul di gelombang yang sedang berjalan.")}`;
+    const rek = (() => { if (!staf) return ""; const per = {}; rows.filter(x => x.status === "menang").forEach(x => { const k = normNim(x.nim); (per[k] = per[k] || { nama: x.nama, b: [] }).b.push(x.boss); });
+      const urut = Object.values(per).sort((p, q) => q.b.length - p.b.length || p.nama.localeCompare(q.nama));
+      return `<div class="card"><b>🏆 Para Penakluk Boss</b>${urut.length ? `<div class="bpen" style="margin-top:6px">${urut.map(x => `<span>${esc(x.nama)} <small>${x.b.length} boss</small><i class="bmini">${x.b.map(id => bossImg(id)).join("")}</i></span>`).join("")}</div>` : `<p class="small muted" style="margin:6px 0 0">Belum ada koas yang menumbangkan boss.</p>`}</div>`; })();
+    $("#bif").innerHTML = rek + `<div class="card small">Setiap <b>Jumat sampai Minggu</b> muncul satu boss. Kalahkan dengan menjawab benar: setiap jawaban benar = 1 serangan, setiap salah = boss menyerang balik dan kamu kehilangan 1 ❤️. Boss terakhir selalu <b>Shock Leviathan</b>. Kalahkan semuanya untuk achievement legendaris <b>Boss Annihilator</b> dan bingkai eksklusifnya.</div>${daftar || kosong("Belum ada jadwal boss", "Boss muncul di gelombang yang sedang berjalan.")}`;
   };
   if (staf) await live("dashboardStaff", { gelombangId: S.gid }, draw); else await live("dashboardKoas", {}, draw);
 };
@@ -2564,6 +2576,7 @@ function profilTeman(nim) {
       + (p && p.ach !== undefined || me ? `<div class="sec" style="margin-top:10px">🏅 Achievement · ${ach.length}/${ACH.length}</div>${ach.length ? achGrid(ach, true, null, nn) : `<p class="small muted center">Belum ada achievement.</p>`}` : ""); })()}
   ${(() => { const me = S.role === "koas" && sameNim(nim, S.nim), sk = me ? skillSaya(PF_DK).map(a => ({ id: a.id, k: a.kunci, dari: a.dari, tanggal: a.tanggal, waktu: a.waktu })) : (p && p.skills) || [], bt = me ? bintangN(PF_DK) : (p && p.bintang) || 0;
     return (p && p.skills !== undefined) || me ? `<div class="sec" style="margin-top:10px">🩺 Keterampilan klinis · ${sk.length}/${SKILL.length}${bt ? ` · 🌟 ${bt} bintang dokter` : ""}</div>${skillGrid(sk, isStaff(), nim)}` : ""; })()}
+  ${(() => { const me = S.role === "koas" && sameNim(nim, S.nim), bj = me ? bossMenangSaya(PF_DK).map(x => x.jumat) : p && p.bj; return bj ? bossGrid(bj) : ""; })()}
   ${isStaff() && p ? `<div class="apbtn">${isDpk() ? `<button class="btn star" onclick="beriBintang('${esc(nim)}','${esc(nama)}')">🌟 Beri Bintang</button><button class="btn skill" onclick="beriSkill('${esc(nim)}','${esc(nama)}')">🩺 Lencana skill</button><button class="btn gift" onclick="beriKotak('${esc(nim)}','${esc(nama)}')">🎁 Kotak Emas</button>` : ""}<button class="btn ghost" onclick="colek('${esc(nim)}',this)">👋 Colek</button></div>` : ""}
   ${p && p.dpk ? `<p class="small muted center">🎓 DPK: ${esc(String(p.dpk).replace(/,.*$/, ""))}</p>` : ""}
   ${S.role !== "koas" ? `<button class="btn ghost" onclick="closeModal();go('rapor/${esc(nim)}')">📄 Lihat rapor</button>` : ""}
@@ -2586,6 +2599,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.0", "11 Des 2026", [["koas", "⚔️", "Rak trofi boss di profil", "Profilmu kini punya bagian Boss ditumbangkan — boss yang sudah kamu kalahkan tampil berwarna, lengkap dengan gelar langkanya."], ["staf", "🏆", "Daftar penakluk boss", "Profil koas kini menampilkan boss yang sudah ditumbangkan. Di menu Boss Mingguan tersedia daftar Para Penakluk Boss, nama lengkap, sisa nyawa, jam menang, dan tanda 🔥 untuk penakluk pertama."]]],
   ["1.30.2", "11 Des 2026", [["semua", "🛠️", "Perbaikan jendela profil", "Menggulir ke atas di jendela profil tidak lagi memuat ulang aplikasi, dan tombol Kembali kini menutup jendela tersebut — tidak lagi melompat ke Beranda."]]],
   ["1.30.0", "10 Des 2026", [["staf", "🗝️", "Kisi-kisi Ujian Lisan (khusus DPK)", "Di menu Koas Bimbingan (Guild) kini tersedia kolom untuk menuliskan kisi-kisi ujian lisan Anda. Kisi-kisi bersifat rahasia dan akan diolah menjadi latihan soal Bisikan Angel of Wisdom bagi koas bimbingan Anda."]]],
   ["1.29.0", "10 Des 2026", [["koas", "🌙", "Level Mythic baru", "Di atas Anesthesia Legend kini ada Lv8 Guardian of Sleep (3.600 XP), Lv9 Lord of the Airway (5.000 XP), dan Lv10 Immortal Anesthesiologist (6.800 XP). Setelah itu, setiap +300 XP menambah satu bintang ★."]]],
