@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.32.3";
+const APP_VERSION = "1.32.4";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2623,6 +2623,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.32.4", "11 Des 2026", [["semua", "📋", "Status penugasan", "Di menu Quest Party kini tampil status penugasan: berapa koas yang sudah punya Party di tiap quest, siapa yang belum, dan tanda Lengkap ✓ bila semuanya sudah terbagi."]]],
   ["1.32.0", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab tiap quest", "Di menu Quest Party kini tampil dokter penanggung jawab untuk Case Review, Journal Reading, dan Penyuluhan. Saat membentuk Party, dokternya terisi otomatis."]]],
   ["1.31.5", "11 Des 2026", [["semua", "🛠️", "Tampilan pas di semua HP Android", "Memperbaiki kotak soal arena boss dan beberapa tampilan lain yang menjadi sangat kecil di sebagian HP Android."]]],
   ["1.31.4", "11 Des 2026", [["koas", "🧪", "Latihan arena boss", "Di menu Boss Mingguan kini ada tombol Latihan (tidak dihitung) untuk mencoba arena boss yang sudah muncul. Soal di arena kini selalu tampil di bagian tengah layar."]]],
@@ -3029,13 +3030,21 @@ function drawBagi() {
     <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
     <label id="bpl">Dokter</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
-  $("#pb").innerHTML = pjCard() + form + groups;
+  $("#pb").innerHTML = statusBagi() + pjCard() + form + groups;
   modeBagi();
 }
 // v1.32: dokter penanggung jawab per jenis quest — boleh diisi dulu, judul & anggota Party menyusul.
 // Disimpan sebagai baris Pembagian tanpa judul & anggota (jenis + pembimbing saja).
 function isPJ(x) { return x.jenis !== "Materi" && !String(x.nim || "").trim() && !String(x.topik || "").trim(); }
 function pjMap() { const m = {}; BAGI.filter(isPJ).forEach(x => m[x.jenis] = x.pembimbing); return m; }
+// v1.32.4: status kelengkapan penugasan — berapa koas sudah punya Party di tiap quest
+function statusBagi() {
+  const ks = CACHE.koas || [], n = ks.length; if (!n) return "";
+  const bar = KATEGORI.map(k => { const sudah = ks.filter(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim)))), belum = ks.filter(x => !sudah.includes(x)), ok = sudah.length === n;
+    return `<div class="row bagi"><span class="ic">${ok ? "✅" : "⏳"}</span><div><b>${k.ic} ${k.quest}</b><span class="small muted">${sudah.length}/${n} koas sudah punya Party${pjMap()[k.bagi] ? "" : " · dokter belum ditentukan"}${!ok && belum.length <= 6 ? " · belum: " + esc(belum.map(x => String(x.nama).split(" ")[0]).join(", ")) : ""}</span></div></div>`; }).join("");
+  const mat = BAGI.some(x => x.jenis === "Materi"), semua = KATEGORI.every(k => pjMap()[k.bagi] && ks.every(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim))))) && mat;
+  return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<div class="row bagi"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${mat ? "dokter sudah ditentukan" : "dokter belum ditentukan"}</span></div></div></div>`;
+}
 function pjCard() {
   const pj = pjMap(), pendek = n => String(n || "").replace(/,.*$/, ""), materi = BAGI.filter(x => x.jenis === "Materi").map(x => pendek(x.pembimbing));
   const baris = KATEGORI.map(k => true   // v1.32.1: koas & admin juga boleh mengisi (mis. bila dokter berhalangan)
