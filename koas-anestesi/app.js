@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.32.4";
+const APP_VERSION = "1.32.5";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -598,6 +598,7 @@ ROUTES.home = async () => {
     <div id="today" class="card today"><div class="lbh"><b>📅 Hari ini</b></div>${SK(1)}</div>
     <div id="kbcard"></div>
     <div id="pgcard"></div>
+    <div id="pjcard"></div>
     <div id="bosscard"></div>
     <div id="kotak"></div>
     <div id="lbcard" class="lbcard">${SK(2)}</div>
@@ -633,7 +634,7 @@ ROUTES.home = async () => {
       const wc = $("#wrc"); if (wc && stasePenutupan(S.gelombang)) wc.innerHTML = `<button class="next wrapped" onclick="go('penutupan')"><span class="ic">🎬</span><div><small>Stase selesai</small><b>Penutupan stase-mu sudah siap</b><span>Lencana terbaik, keterampilan, dan kesan dari dokter</span></div><span class="go">›</span></button>`;
       else if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
       if (!dariCache) { kabarCard(dk); }
-      pgCard(dk.pengumuman);
+      pgCard(dk.pengumuman); pjRingkas(dk.pembagian);
       if (!dariCache && !sekali) { sekali = true; pengingatHarian(lb, dk); }
     });
   } else {
@@ -647,6 +648,7 @@ ROUTES.home = async () => {
       <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
       <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>siap ujian</div></div>
       <div id="soro"></div>
+      <div id="pjcard"></div>
       <div id="aksi">${S.gid ? SK(1) : ""}</div>
       <div id="saran"></div>
       <div id="colek"></div>
@@ -664,6 +666,7 @@ ROUTES.home = async () => {
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
         soroStaf(d);
+        pjRingkas(d.pembagian);
         lbCard(S.gid, d.lb); colekCard(d); saranBintang(d); bimbinganBadge(d); if (!turMulai.st) { turMulai.st = 1; setTimeout(() => turMulai("staf"), 2500); } if (d.lb) CACHE.lbData = CACHE.lbData || d.lb;
       });
     };
@@ -2623,6 +2626,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.32.5", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab di Beranda", "Beranda kini menampilkan dokter penanggung jawab tiap tugas: Case Review, Jurnal, Penyuluhan, dan Materi/Kuliah."]]],
   ["1.32.4", "11 Des 2026", [["semua", "📋", "Status penugasan", "Di menu Quest Party kini tampil status penugasan: berapa koas yang sudah punya Party di tiap quest, siapa yang belum, dan tanda Lengkap ✓ bila semuanya sudah terbagi."]]],
   ["1.32.0", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab tiap quest", "Di menu Quest Party kini tampil dokter penanggung jawab untuk Case Review, Journal Reading, dan Penyuluhan. Saat membentuk Party, dokternya terisi otomatis."]]],
   ["1.31.5", "11 Des 2026", [["semua", "🛠️", "Tampilan pas di semua HP Android", "Memperbaiki kotak soal arena boss dan beberapa tampilan lain yang menjadi sangat kecil di sebagian HP Android."]]],
@@ -2802,6 +2806,13 @@ window.onApkProgress = (p, selesai) => {
 window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gagal: " + m; const btn = $("#apkbtn"); if (btn) { btn.disabled = false; btn.textContent = "Coba lagi"; } };
 
 // ---------------- PENGUMUMAN ----------------
+// v1.32.5: ringkasan dokter penanggung jawab di Beranda koas & staf
+function pjRingkas(pembagian) {
+  const el = $("#pjcard"); if (!el) return; const rows = pembagian || [], pendek = n => String(n || "").replace(/,.*$/, "").replace(/^dr\.\s*(Hj\.\s*)?/i, "dr. ");
+  const isi = [["🩺", "Case Review", "Case Review"], ["📰", "Jurnal", "Journal Reading"], ["📣", "Penyuluhan", "Penyuluhan"], ["👨‍⚕️", "Materi / Kuliah", "Materi"]]
+    .map(([ic, lbl, j]) => { const r = rows.find(x => x.jenis === j && (j === "Materi" || (!String(x.nim || "").trim() && !String(x.topik || "").trim()))); return r ? `<div><span>${ic} ${lbl}</span><b>${esc(pendek(r.pembimbing))}</b></div>` : ""; }).filter(Boolean);
+  el.innerHTML = isi.length ? `<button class="card pjr" onclick="go('pembagian')"><div class="lbh"><b>👨‍⚕️ Dokter penanggung jawab</b><span class="small muted">Quest Party ›</span></div>${isi.join("")}</button>` : "";
+}
 function pgCard(list) {
   const el = $("#pgcard"); if (!el || !list || !list.length) return;
   el.innerHTML = `<div class="pg"><div class="lbh"><b>📢 Pengumuman</b>${list.length > 2 ? `<button class="lnk" onclick="go('pengumuman')">Semua ›</button>` : ""}</div>
