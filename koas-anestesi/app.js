@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.37.2";
+const APP_VERSION = "1.38.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -614,6 +614,7 @@ ROUTES.home = async () => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
       if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
+      if (Array.isArray(dk.kisiSemua)) store.set("kisi_" + S.gelombangId, dk.kisiSemua);
       lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
@@ -898,21 +899,40 @@ function fcJawab(j) {
 
 // ---------------- KUIS HARIAN & LEADERBOARD ----------------
 function seeded(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koas punya urutan bank sendiri → soal harian beda antar koas
-  const rnd = seeded(gid + "|" + normNim(nim) + "|bank"), idx = SOAL.map((_, i) => i);
+// Bank soal per tanggal: sebelum 12 Des 2026 hanya 207 soal lama (agar kuis/battle/boss lama tetap sama)
+function bankN(tg) { return String(tg || "") < KISI_SEMUA_MULAI ? SOAL_DASAR_N : SOAL.length; }
+function permBank(gid, nim, n) {
+  const rnd = seeded(gid + "|" + normNim(nim) + "|bank"), idx = []; for (let i = 0; i < n; i++) idx.push(i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  return idx;
+}
+const hariKe = tg => Math.floor((new Date(tg) - new Date("2026-01-01")) / 864e5);
+// Urutan 10 soal hari tg. Sejak v1.38: soal yang belum pernah dikerjakan koas ini didahulukan (tidak berulang sampai bank habis).
+function urutBank(gid, nim, tg) {
+  const n = bankN(tg), hari = hariKe(tg);
+  if (n === SOAL_DASAR_N) { const idx = permBank(gid, nim, n), out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % n]); return out; }
+  const ck = gid + "|" + normNim(nim) + "|" + tg; urutBank.c = urutBank.c || {}; if (urutBank.c[ck]) return urutBank.c[ck];
+  // soal lama yang (mungkin) sudah keluar: simulasi pola lama sejak awal gelombang sampai 11 Des
+  const lama = permBank(gid, nim, SOAL_DASAR_N), sudah = new Set();
+  const m = /^G(\d{4})(\d{2})(\d{2})/.exec(String(gid || "")), h0 = m ? hariKe(`${m[1]}-${m[2]}-${m[3]}`) - 3 : hariKe(KISI_SEMUA_MULAI) - 7, h1 = hariKe(KISI_SEMUA_MULAI);
+  for (let h = Math.max(h0, h1 - 40); h < h1; h++) for (let k = 0; k < 10; k++) sudah.add(lama[(h * 10 + k) % SOAL_DASAR_N]);
+  const semua = permBank(gid, nim, n), urut = [...semua.filter(i => !sudah.has(i)), ...semua.filter(i => sudah.has(i))];
+  const out = []; for (let k = 0; k < 10; k++) out.push(urut[((hari - h1) * 10 + k) % n]);
+  return (urutBank.c[ck] = out);
+}
+function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koas punya urutan bank sendiri → soal harian beda antar koas
   const hari = Math.floor((new Date(tg) - new Date("2026-01-01")) / 864e5);
-  const out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % idx.length]);
-  const soal = out.map(i => SOAL[i]);
-  // Bisikan Angel of Wisdom: soal kisi-kisi ujian lisan dari Guardian (DPK) diselipkan acak ±60% hari
-  const pool = poolBisikan();
+  const soal = urutBank(gid, nim, tg).slice(0, 10).map(i => SOAL[i]);
+  // Soal kisi-kisi ujian lisan diselipkan acak ±60% hari. Sejak 1.38: kisi-kisi semua DPK masuk kuis semua koas,
+  // tapi hanya soal milik DPK-nya sendiri yang menjadi Bisikan Angel of Wisdom (g: 1).
+  const pool = poolKisi(tg);
   if (pool && pool.length) {
     const r2 = seeded(gid + "|" + normNim(nim) + "|bisik|" + tg);
     if (r2() < 0.6) {
       const ro = seeded(gid + "|" + normNim(nim) + "|bisikurut"), ord = pool.map((_, i) => i);
       for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(ro() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
       const n = r2() < 0.3 ? 2 : 1;
-      for (let k = 0; k < n; k++) { const gi = ord[(hari * 2 + k) % ord.length]; soal[9 - k] = { ...pool[gi], g: 1, gi }; }
+      for (let k = 0; k < n; k++) { const gi = ord[(hari * 2 + k) % ord.length], x = pool[gi]; soal[9 - k] = x.m === false ? { ...x } : { ...x, g: 1, gi }; }
     }
   }
   return soal;
@@ -920,11 +940,21 @@ function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koa
 // Kumpulan bisikan yang sudah pernah muncul di kuis yang dikerjakan koas
 // Soal Bisikan dikirim server (v20) hanya untuk koas bimbingan DPK terkait, disimpan di HP agar kuis tetap konsisten
 function poolBisikan() { if (!S || S.role !== "koas") return null; const p = store.get("bisik_" + normNim(S.nim), null); return Array.isArray(p) && p.length ? p : null; }
+// Mulai 12 Des 2026 (v1.38): kuis memakai kisi-kisi SEMUA DPK; m = milik DPK koas ini (→ bisikan). Hari sebelumnya tetap pola lama.
+const KISI_SEMUA_MULAI = "2026-12-12";
+function dpkKunciW(s) { return String(s || "").replace(/,.*$/, "").replace(/^\s*dr\.?\s*/i, "").replace(/^hj\.?\s*/i, "").replace(/\s+/g, " ").trim().toLowerCase(); }
+function dpkCocokW(a, b) { const x = dpkKunciW(a), y = dpkKunciW(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); }
+function poolKisi(tg) {
+  if (!S || S.role !== "koas") return null;
+  const semua = store.get("kisi_" + S.gelombangId, null);
+  if (tg >= KISI_SEMUA_MULAI && Array.isArray(semua) && semua.length) return semua.map(x => ({ ...x, m: !!S.dpk && dpkCocokW(x.d, S.dpk) }));
+  return poolBisikan();
+}
 function bisikanTerkumpul(dk) {
   const pool = poolBisikan(); if (!pool) return null;
-  const dapat = new Map();
-  [...new Set((dk.kuis || []).map(k => String(k.tanggal).slice(0, 10)))].forEach(t => soalHariIni(S.gelombangId, S.nim, t).forEach(s => { if (s.g) dapat.set(s.gi, s); }));
-  return { pool, list: [...dapat.values()].sort((a, b) => a.gi - b.gi) };
+  const dapat = new Map(), urut = q => { const i = pool.findIndex(x => x.q === q); return i < 0 ? 999 : i; };
+  [...new Set((dk.kuis || []).map(k => String(k.tanggal).slice(0, 10)))].forEach(t => soalHariIni(S.gelombangId, S.nim, t).forEach(s => { if (s.g) dapat.set(s.q, s); }));
+  return { pool, list: [...dapat.values()].sort((a, b) => urut(a.q) - urut(b.q)) };
 }
 function bisikanTampil(no) {
   const ov = document.createElement("div"); ov.className = "gov angel";
@@ -1726,8 +1756,8 @@ ROUTES.bossinfo = async () => {
 // ---------- ARENA ----------
 let BS = null;
 const bsKey = () => "boss_" + normNim(S.nim) + "_" + (BS ? BS.jumat : "");
-function bossSoal(seed) {
-  const rnd = seeded("boss|" + seed), urut = SOAL.map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(SOAL.length * .5))).map(x => x[0]);
+function bossSoal(seed, tg) {
+  const rnd = seeded("boss|" + seed), urut = SOAL.slice(0, bankN(tg)).map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(bankN(tg) * .5))).map(x => x[0]);
   for (let i = urut.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [urut[i], urut[j]] = [urut[j], urut[i]]; }
   return urut.slice(0, 12).map(i => { const s = SOAL[i], ord = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; } return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
 }
@@ -1745,7 +1775,7 @@ ROUTES.boss = async (demoId) => {
     if (row && row.status === "mulai" && !lokal) { try { await api("selesaiBoss", { id: row.id, menang: false, benar: 0, salah: now.b[5] }); } catch (e) {} toast("Pertarungan sebelumnya terputus — boss lolos", true); return goReplace("bossinfo"); }
     if (!row) { try { row = await run(() => api("mulaiBoss", { jumat: now.jumat })); } catch (e) { toast(e.message, true); return goReplace("bossinfo"); } PF_DK.boss = [...(PF_DK.boss || []), row]; }
   }
-  BS = { now, b: now.b, jumat: now.jumat, row, demo: pratinjau, soal: bossSoal(normNim(S.nim || S.nama || "x") + "|" + now.jumat), i: 0, hit: 0, nyawa: now.b[5], jawab: [], timer: null, kunci: false };
+  BS = { now, b: now.b, jumat: now.jumat, row, demo: pratinjau, soal: bossSoal(normNim(S.nim || S.nama || "x") + "|" + now.jumat, now.jumat), i: 0, hit: 0, nyawa: now.b[5], jawab: [], timer: null, kunci: false };
   const lokal = !pratinjau && store.get(bsKey(), null);
   if (lokal) { Object.assign(BS, lokal); BS.jawab.push({ i: BS.i, j: -1 }); BS.nyawa--; BS.i++; toast("Kamu sempat keluar — boss menyerang saat kamu pergi!", true); }
   bossArena();
@@ -2409,8 +2439,8 @@ function hasilBattle(b) {
   const saya = sameNim(b.penantang, S.nim), sk = Number(saya ? b.skorP : b.skorL), so = Number(saya ? b.skorL : b.skorP), dk = Number(saya ? b.detikP : b.detikL), dl = Number(saya ? b.detikL : b.detikP);
   return sk > so || (sk === so && dk < dl) ? "menang" : sk === so && dk === dl ? "seri" : "kalah";
 }
-function soalBattle(seed) {
-  const rnd = seeded("battle|" + seed), idx = SOAL.map((_, i) => i);
+function soalBattle(seed, tg) {
+  const rnd = seeded("battle|" + seed), idx = SOAL.slice(0, bankN(tg)).map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   return idx.slice(0, 5).map(i => { const s = SOAL[i], ord = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; } return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
 }
@@ -2464,7 +2494,7 @@ async function mainBattle(id, b) {
   if (!b) { try { const d = await run(() => api("dashboardKoas", {})); b = (d.battle || []).find(x => x.id === id); } catch (e) { return; } }
   if (!b) return toast("Battle tidak ditemukan", true);
   const lawan = sameNim(b.penantang, S.nim) ? b.namaL : b.namaP;
-  BZ = { b, soal: soalBattle(b.seed), i: 0, benar: 0, mulai: 0, jawab: [], timer: null, lawan };
+  BZ = { b, soal: soalBattle(b.seed, String(b.tanggal || "").slice(0, 10)), i: 0, benar: 0, mulai: 0, jawab: [], timer: null, lawan };
   shell("⚔️ Battle", `<div id="bz"><div class="card center bstart"><div class="bimg"><img src="battle.webp" alt=""></div><div class="vsrow">${avatar(S.nama, 50, S.nim)}<span class="vs">VS</span>${avatar(lawan, 50, sameNim(b.penantang, S.nim) ? b.lawan : b.penantang)}</div><h3>${esc(S.nama.split(" ")[0])} vs ${esc(lawan.split(" ")[0])}</h3>
   <p class="small muted">5 soal · 20 detik per soal · keluar aplikasi = soal gugur. Tidak bisa diulang.</p><button class="btn" onclick="BZ.mulai=Date.now();soalBZ()">Mulai! ⚔️</button></div></div>`);
 }
@@ -2634,6 +2664,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.38.0", "11 Des 2026", [["koas", "📚", "Bank soal kuis harian bertambah", "Mulai 12 Des, kuis harian mengambil dari 477 soal (sebelumnya 207), disusun dari materi kuliah. Soal yang belum pernah kamu kerjakan selalu didahulukan, jadi tidak ada soal berulang sampai akhir stase."], ["koas", "👼", "Kisi-kisi semua Guardian masuk kuis", "Soal kisi-kisi ujian lisan dari semua Guardian kini bisa muncul di kuis harianmu. Bisikan Angel of Wisdom tetap hanya muncul untuk soal dari Guardian Guild-mu sendiri."], ["staf", "📚", "Bank soal & kisi-kisi untuk semua koas", "Bank soal kuis harian kini 477 soal dari materi kuliah; tiap koas tidak mendapat soal berulang selama stase. Soal kisi-kisi dari semua DPK ikut keluar di kuis semua koas, tetapi bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.37.0", "11 Des 2026", [["staf", "📝", "Tab Bimbingan sesuai penugasan", "Menu Bimbingan kini menampilkan tab sesuai tugas Anda bulan ini — mis. 🩺 Case Review, 📰 Journal Reading, atau 🎓 Kuliah — lengkap dengan progres koas. Tab Semua tugas tetap ada untuk memantau semuanya."]]],
   ["1.36.0", "11 Des 2026", [["semua", "🎓", "Menu Kuliah tersendiri", "Pencatatan kuliah & konfirmasi kehadiran kini punya menu sendiri (🎓 Kuliah) di Beranda, terpisah dari Materi. Kehadiran kuliah ikut tercantum di rapor."]]],
   ["1.35.0", "11 Des 2026", [["koas", "🎓", "Konfirmasi kehadiran kuliah", "Setelah dokter mencatat kuliah, centang Saya ikut kuliah ini di menu Materi (batas 3 hari). Bila kuliah tidak terjadi, laporkan dengan satu tombol."], ["staf", "🎓", "Catat kuliah & upload materi", "Dokter pengisi materi kini bisa mencatat kuliah dan mengunggah slide PDF. Kuliah sah bila minimal separuh koas mengonfirmasi hadir. Materi dikelompokkan per dokter."]]],
