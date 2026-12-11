@@ -4,7 +4,11 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.4";
+const APP_VERSION = "1.31.5";
+// v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
+// sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
+function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
+setVh(); addEventListener("resize", setVh); try { visualViewport && visualViewport.addEventListener("resize", setVh); } catch (e) {}
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1759,7 +1763,8 @@ function bossArena() {
 function bossDiag() {
   const ov = $(".bossov.arena"); if (!ov) return; const r = e => { const x = e && e.getBoundingClientRect(); return x ? Math.round(x.top) + "-" + Math.round(x.bottom) : "-"; };
   const vv = window.visualViewport, ua = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["?"])[0], el = document.createElement("div"); el.className = "badiag";
-  el.textContent = `layar ${innerWidth}x${innerHeight} vv ${vv ? Math.round(vv.height) : "-"} scr ${screen.height} dpr ${devicePixelRatio} · ov ${r(ov)} · boss ${r($(".ba-stage"))} · soal ${r($("#baq"))} · ${ua} · APK ${NATIVE && NATIVE.appVersion ? NATIVE.appVersion() : "-"} · v${APP_VERSION}`;
+  const tv = document.createElement("div"); tv.style.cssText = "position:absolute;height:100vh;width:1px;visibility:hidden"; document.body.appendChild(tv); const cvh = Math.round(tv.getBoundingClientRect().height); tv.remove();
+  el.textContent = `100vh=${cvh} · layar ${innerWidth}x${innerHeight} vv ${vv ? Math.round(vv.height) : "-"} scr ${screen.height} dpr ${devicePixelRatio} · ov ${r(ov)} · boss ${r($(".ba-stage"))} · soal ${r($("#baq"))} · ${ua} · APK ${NATIVE && NATIVE.appVersion ? NATIVE.appVersion() : "-"} · v${APP_VERSION}`;
   ov.appendChild(el);
 }
 function bossHUD() {
@@ -2618,6 +2623,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.5", "11 Des 2026", [["semua", "🛠️", "Tampilan pas di semua HP Android", "Memperbaiki kotak soal arena boss dan beberapa tampilan lain yang menjadi sangat kecil di sebagian HP Android."]]],
   ["1.31.4", "11 Des 2026", [["koas", "🧪", "Latihan arena boss", "Di menu Boss Mingguan kini ada tombol Latihan (tidak dihitung) untuk mencoba arena boss yang sudah muncul. Soal di arena kini selalu tampil di bagian tengah layar."]]],
   ["1.31.3", "11 Des 2026", [["semua", "🛠️", "Jendela profil bisa digulir dengan lancar", "Menggulir ke atas di jendela profil kini benar-benar menggulir isinya, tidak lagi memunculkan tombol muat ulang."]]],
   ["1.31.2", "11 Des 2026", [["koas", "🛠️", "Arena boss lebih stabil", "Soal dan pilihan jawaban kini selalu tampil di layar semua HP. Waktu baru berjalan saat pilihan jawaban terlihat, dan layar tidak lagi memuat ulang bila tergeser saat bertarung."]]],
