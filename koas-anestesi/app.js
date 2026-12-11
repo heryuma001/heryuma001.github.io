@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.32.5";
+const APP_VERSION = "1.32.6";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -3039,7 +3039,7 @@ function drawBagi() {
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
     <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
     <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
-    <label id="bpl">Dokter</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+    <label id="bpl">Dokter</label><div id="bpauto" class="row bagi" style="display:none"></div><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = statusBagi() + pjCard() + form + groups;
   modeBagi();
@@ -3076,10 +3076,13 @@ function modeBagi() {
   $("#bjudul").style.display = materi ? "none" : "block";
   $("#bsatu").style.display = "none"; $("#bbanyak").style.display = "block";
   $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Konsultan penanggung jawab";
-  const pj = pjMap()[$("#bj").value]; if (!materi && pj && $("#bp")) $("#bp").value = pj;
+  // v1.32.6: bila dokter penanggung jawab quest ini sudah ditetapkan, dokter dikunci otomatis (tanpa pilihan) agar tidak salah isi
+  const pj = !materi && pjMap()[$("#bj").value], au = $("#bpauto"), sel = $("#bp");
+  if (pj) { sel.value = pj; sel.style.display = "none"; au.style.display = "flex"; au.innerHTML = `<span class="ic">🔒</span><div><b>${esc(pj)}</b><span class="small muted">Otomatis sesuai dokter penanggung jawab</span></div>`; }
+  else { sel.style.display = ""; au.style.display = "none"; }
 }
 function addBagi() {
-  const jenis = $("#bj").value, pembimbing = $("#bp").value;
+  const jenis = $("#bj").value, pembimbing = (jenis !== "Materi" && pjMap()[jenis]) || $("#bp").value;
   if (jenis === "Materi") {
     BAGI = BAGI.filter(x => x.jenis !== "Materi"); BAGI.push({ jenis, topik: "", nim: "", pembimbing });   // v1.32.3: satu dokter materi saja
   } else {
