@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.34.0";
+const APP_VERSION = "1.35.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -599,6 +599,7 @@ ROUTES.home = async () => {
     <div id="kbcard"></div>
     <div id="pgcard"></div>
     <div id="pjcard"></div>
+    <div id="kulcard"></div>
     <div id="bosscard"></div>
     <div id="kotak"></div>
     <div id="lbcard" class="lbcard">${SK(2)}</div>
@@ -634,7 +635,7 @@ ROUTES.home = async () => {
       const wc = $("#wrc"); if (wc && stasePenutupan(S.gelombang)) wc.innerHTML = `<button class="next wrapped" onclick="go('penutupan')"><span class="ic">🎬</span><div><small>Stase selesai</small><b>Penutupan stase-mu sudah siap</b><span>Lencana terbaik, keterampilan, dan kesan dari dokter</span></div><span class="go">›</span></button>`;
       else if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
       if (!dariCache) { kabarCard(dk); }
-      pgCard(dk.pengumuman); pjRingkas(dk.pembagian);
+      pgCard(dk.pengumuman); pjRingkas(dk.pembagian); kulKoasCard(dk.kuliah);
       if (!dariCache && !sekali) { sekali = true; pengingatHarian(lb, dk); }
     });
   } else {
@@ -711,7 +712,9 @@ function perluTindakan(d) {
   // v1.33: dokter penanggung jawab quest → tugas membagi koas & judul sampai semua koas punya Party
   const pjSaya = KATEGORI.filter(k => (d.pembagian || []).some(x => x.jenis === k.bagi && x.pembimbing === saya && !String(x.nim || "").trim() && !String(x.topik || "").trim()))
     .map(k => ({ k, belum: d.koas.filter(ko => !(d.pembagian || []).some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, ko.nim)))).length })).filter(x => x.belum > 0);
+  const pjMat = (d.pembagian || []).some(x => x.jenis === "Materi" && x.pembimbing === saya) && !(d.kuliah || []).some(k => k.dokter === saya);
   const L = [
+    ...(pjMat ? [item("🎓", "Catat kuliah materi", "Anda pengisi Materi / Kuliah gelombang ini · belum ada kuliah tercatat", `go('materi')`)] : []),
     ...pjSaya.map(x => item(x.k.ic, `Bagi koas & judul ${x.k.quest}`, `${x.k.asli} · ${x.belum} koas belum punya Party`, `go('pembagian')`)),
     ...koreksi.map(x => item("✏️", `Koreksi makalah ${x.kat.nama}`, esc(x.k.nama) + " · v" + x.t.versi, `go('monitor/tugasku')`)),
     ...ajuan.map(x => item("🎤", `Pengajuan presentasi ${x.kat.nama}`, esc(x.p.nama || x.k.nama) + " · " + jam(x.p.waktu), `go('monitor/tugasku')`)),
@@ -2630,6 +2633,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.35.0", "11 Des 2026", [["koas", "🎓", "Konfirmasi kehadiran kuliah", "Setelah dokter mencatat kuliah, centang Saya ikut kuliah ini di menu Materi (batas 3 hari). Bila kuliah tidak terjadi, laporkan dengan satu tombol."], ["staf", "🎓", "Catat kuliah & upload materi", "Dokter pengisi materi kini bisa mencatat kuliah dan mengunggah slide PDF. Kuliah sah bila minimal separuh koas mengonfirmasi hadir. Materi dikelompokkan per dokter."]]],
   ["1.34.0", "11 Des 2026", [["semua", "📎", "Artikel untuk Review Article", "Party Review Article (Scholar's Review Quest) kini bisa dilampiri artikel yang perlu dibahas (PDF). Diunggah dokter, admin, atau koas; anggota Party mendapat notifikasi dan bisa membukanya di menu Quest Party."]]],
   ["1.33.0", "11 Des 2026", [["staf", "👨‍⚕️", "Tugas dokter penanggung jawab", "Dokter penanggung jawab quest kini mendapat notifikasi saat ditetapkan, dan Beranda-nya menampilkan tindakan Bagi koas & judul sampai semua koas punya Party. Koas & admin tetap bisa membantu mengisi."]]],
   ["1.32.5", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab di Beranda", "Beranda kini menampilkan dokter penanggung jawab tiap tugas: Case Review, Jurnal, Penyuluhan, dan Materi/Kuliah."]]],
@@ -2813,6 +2817,11 @@ window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gag
 
 // ---------------- PENGUMUMAN ----------------
 // v1.32.5: ringkasan dokter penanggung jawab di Beranda koas & staf
+// v1.35: koas — konfirmasi kehadiran kuliah yang masih dibuka
+function kulKoasCard(kul) {
+  const el = $("#kulcard"); if (!el) return; const l = (kul || []).filter(k => k.buka && !k.saya && !k.lapor);
+  el.innerHTML = l.length ? `<button class="card pjr" onclick="go('materi')"><div class="lbh"><b>🎓 Konfirmasi kehadiran kuliah</b><span class="bdg amber">${l.length}</span></div>${l.map(k => `<div><span>${esc(k.judul)}</span><b>${esc(drPendek(k.dokter))}</b></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk untuk centang bila kamu ikut — batas 3 hari setelah kuliah.</p></button>` : "";
+}
 function pjRingkas(pembagian) {
   const el = $("#pjcard"); if (!el) return; const rows = pembagian || [], pendek = n => String(n || "").replace(/,.*$/, "").replace(/^dr\.\s*(Hj\.\s*)?/i, "dr. ");
   const isi = [["🩺", "Case Review", "Case Review"], ["📰", "Jurnal", "Journal Reading"], ["📣", "Penyuluhan", "Penyuluhan"], ["👨‍⚕️", "Materi / Kuliah", "Materi"]]
@@ -2909,8 +2918,80 @@ async function aktifkanPengingat() {
 // ---------------- MATERI ----------------
 ROUTES.materi = async () => {
   shell("Materi Kuliah", `<div id="ml">${SK(4)}</div>`);
-  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const m = d.materi, el = $("#ml"); if (el) el.innerHTML = m.length ? m.map(x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori)}</span></div><span class="go">⬇</span></a>`).join("") : kosong("Belum ada materi", "", "kosong"); });
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { CACHE.matD = d; drawMateri(d); });
 };
+// v1.35: materi dikelompokkan per dokter pengunggah; materi lama = "Materi SMF Anestesi"
+const drPendek = n => String(n || "").replace(/,.*$/, "");
+function grupMateri(list, item) {
+  const per = {}; (list || []).forEach(x => (per[x.oleh || ""] = per[x.oleh || ""] || []).push(x));
+  const urut = Object.keys(per).filter(Boolean).sort().concat(per[""] ? [""] : []);
+  return urut.map(k => `<div class="sec">${k ? "👨‍⚕️ " + esc(drPendek(k)) : "📚 Materi SMF Anestesi"}</div>` + per[k].slice().sort((a, b) => String(b.waktu || "").localeCompare(String(a.waktu || ""))).map(item).join("")).join("");
+}
+function itemMateri(x) { return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori || "Materi")}${x.waktu ? " · " + tgl(new Date(x.waktu)) : ""}</span></div><span class="go">⬇</span></a>`; }
+// Sesi kuliah: sah bila ≥ separuh koas konfirmasi hadir (dicentang koas sendiri, bukan dokter)
+function kuliahStatus(k) { const perlu = Math.ceil((k.n || 0) / 2); return k.sah ? `<span class="bdg green">✅ Terverifikasi · ${k.hadirN}/${k.n} hadir</span>` : `<span class="bdg amber">⏳ Menunggu konfirmasi · ${k.hadirN}/${perlu} koas</span>`; }
+function itemKuliah(k) {
+  const koasV = S.role === "koas", admin = S.role === "admin", milik = S.role === "dpk" && S.nama === k.dokter && !k.hadirN;
+  const aksiKoas = !koasV ? "" : k.buka
+    ? `<div class="two" style="margin-top:6px">${k.saya ? `<button class="btn sm ghost" onclick="hadirKuliah('${k.id}',false)">Batal ikut</button>` : `<button class="btn sm" onclick="hadirKuliah('${k.id}',true)">✅ Saya ikut kuliah ini</button>`}${k.lapor ? `<span class="small muted">⚠️ Sudah kamu laporkan</span>` : `<button class="btn sm ghost" onclick="laporKuliah('${k.id}')">⚠️ Kuliah ini tidak terjadi</button>`}</div>`
+    : `<span class="small">${k.saya ? "✅ Kamu hadir" : "❌ Kamu tercatat tidak hadir"}</span>`;
+  const mat = k.materiId && ((CACHE.matD || {}).materi || []).find(m => m.id === k.materiId);
+  return `<div class="row kul"><span class="ic">🎓</span><div><b>${esc(k.judul)}</b><span class="small muted">${esc(drPendek(k.dokter))} · ${tgl(new Date(k.tanggal + "T12:00:00"))}${k.buka ? " · konfirmasi dibuka" : ""}</span>${kuliahStatus(k)}
+    ${!koasV && k.laporN ? `<span class="small" style="color:var(--red)">⚠️ ${k.laporN} koas melaporkan kuliah ini tidak terjadi</span>` : ""}${!koasV && k.koreksi ? `<span class="small muted">✏️ ${esc(k.koreksi)}</span>` : ""}
+    ${mat ? `<a class="lnk" href="${esc(mat.url)}" target="_blank" rel="noopener">📄 Slide materi</a>` : ""}${aksiKoas}
+    ${admin || milik ? `<div class="two" style="margin-top:6px">${admin ? `<button class="btn sm ghost" onclick="koreksiKuliah('${k.id}')">✏️ Koreksi hadir</button>` : ""}<button class="btn sm ghost" onclick="hapusKuliah('${k.id}')">🗑 Hapus sesi</button></div>` : ""}</div></div>`;
+}
+function drawMateri(d) {
+  const el = $("#ml"); if (!el) return; const kul = d.kuliah || [], staf = isStaff();
+  el.innerHTML = (staf ? `<div class="card"><b>👨‍⚕️ Untuk dokter pengisi materi</b><p class="small muted" style="margin-top:2px">Setelah memberi kuliah, tekan <b>Catat kuliah</b>. Kuliah sah bila minimal separuh koas mengonfirmasi hadir dari akun masing-masing (batas 3 hari). Slide boleh diunggah, boleh tidak — wajib PDF bila diunggah.</p><div class="two"><button class="btn" onclick="formKuliah()">🎓 Catat kuliah</button><button class="btn ghost" onclick="formMateri()">📤 Upload materi (PDF)</button></div></div>` : "")
+    + (kul.length || !staf ? `<div class="sec">🎓 Sesi kuliah gelombang ini</div>${kul.length ? kul.map(itemKuliah).join("") : `<p class="small muted">Belum ada sesi kuliah yang dicatat.</p>`}` : "")
+    + (d.materi && d.materi.length ? grupMateri(d.materi, itemMateri) : kosong("Belum ada materi", "", "kosong"));
+}
+async function pdfB64(f, maks) {
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) throw new Error("File harus PDF");
+  if (f.size > maks * 1024 * 1024) throw new Error(`Ukuran PDF maksimal ${maks} MB`);
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+}
+function pilihDokter(id, kosongLbl) { return S.role === "admin" ? `<label>Dokter</label><select id="${id}">${kosongLbl ? `<option value="">${kosongLbl}</option>` : ""}${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>` : ""; }
+function formMateri() {
+  modal(`<h3>📤 Upload materi (PDF)</h3><label>Judul materi</label><input id="umj" placeholder="mis. Terapi Cairan & Syok">${pilihDokter("umd", "— Materi SMF Anestesi —")}
+  <label>File PDF (maks. 20 MB)</label><input id="umf" type="file" accept="application/pdf"><div class="two" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="kirimMateri()">Upload</button></div>`);
+}
+async function kirimMateri() {
+  const judul = $("#umj").value.trim(), f = $("#umf").files[0]; if (!judul) return toast("Judul wajib diisi", true); if (!f) return toast("Pilih file PDF", true);
+  let base64; try { base64 = await pdfB64(f, 20); } catch (e) { return toast(e.message, true); }
+  const dokter = $("#umd") ? $("#umd").value : ""; closeModal();
+  await run(() => api("uploadMateri", { gelombangId: S.gid, judul, base64, dokter })); toast("Materi terunggah ✓ — koas diberi tahu"); render();
+}
+function formKuliah() {
+  const d = CACHE.matD || {}, mat = d.materi || [], milik = mat.filter(m => m.oleh && m.oleh === S.nama), lain = mat.filter(m => !milik.includes(m));
+  const opt = l => l.map(m => `<option value="${m.id}">${esc(m.judul)}${m.oleh && m.oleh !== S.nama ? " — " + esc(drPendek(m.oleh)) : ""}</option>`).join("");
+  modal(`<h3>🎓 Catat kuliah</h3><p class="small muted" style="margin-top:2px">Koas akan diminta mengonfirmasi kehadiran (batas 3 hari). Kuliah sah bila minimal separuh koas mengonfirmasi.</p>${pilihDokter("ckd")}
+  <label>Materi</label><select id="ckm" onchange="$('#ckjw').style.display=this.value==='_'?'block':'none'">${milik.length ? `<optgroup label="Materi saya">${opt(milik)}</optgroup>` : ""}${lain.length ? `<optgroup label="Materi lain">${opt(lain)}</optgroup>` : ""}<option value="_">— Judul lain / slide baru —</option></select>
+  <div id="ckjw" style="display:${mat.length ? "none" : "block"}"><label>Judul kuliah</label><input id="ckj" placeholder="mis. Manajemen Nyeri Akut"><label>Slide PDF (opsional, maks. 20 MB)</label><input id="ckf" type="file" accept="application/pdf"></div>
+  <label>Tanggal kuliah</label><input id="ckt" type="date" value="${hariIni()}" max="${hariIni()}">
+  <div class="two" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="kirimKuliah()">Simpan</button></div>`);
+  if (!mat.length) $("#ckm").value = "_";
+}
+async function kirimKuliah() {
+  const pilih = $("#ckm").value, tanggal = $("#ckt").value, dokter = $("#ckd") ? $("#ckd").value : "";
+  let materiId = pilih === "_" ? "" : pilih, judul = "";
+  if (pilih === "_") {
+    judul = $("#ckj").value.trim(); if (!judul) return toast("Tulis judul kuliah", true);
+    const f = $("#ckf").files[0];
+    if (f) { let base64; try { base64 = await pdfB64(f, 20); } catch (e) { return toast(e.message, true); } const m = await run(() => api("uploadMateri", { gelombangId: S.gid, judul, base64, dokter })); materiId = m.id; }
+  }
+  closeModal(); await run(() => api("catatKuliah", { gelombangId: S.gid, materiId, judul, tanggal, dokter })); toast("Kuliah tercatat ✓ — koas diminta konfirmasi hadir"); render();
+}
+async function hadirKuliah(id, hadir) { await run(() => api("hadirKuliah", { id, hadir })); toast(hadir ? "Kehadiran tercatat ✓" : "Konfirmasi dibatalkan"); render(); }
+async function laporKuliah(id) { if (!(await ask("Laporkan bahwa kuliah ini TIDAK TERJADI? Admin & KSMF akan diberi tahu."))) return; await run(() => api("laporKuliah", { id })); toast("Laporan terkirim"); render(); }
+async function hapusKuliah(id) { if (!(await ask("Hapus sesi kuliah ini?"))) return; await run(() => api("hapusKuliah", { id })); toast("Sesi dihapus"); render(); }
+function koreksiKuliah(id) {
+  const d = CACHE.matD || {}, k = (d.kuliah || []).find(x => x.id === id); if (!k) return;
+  modal(`<h3>✏️ Koreksi kehadiran</h3><p class="small muted" style="margin-top:2px">${esc(k.judul)} · ${esc(drPendek(k.dokter))} · ${k.tanggal}. Setiap koreksi tercatat atas nama admin.</p><div class="cklist">${(d.koas || []).map(x => `<label class="ck"><input type="checkbox" class="kkh" value="${esc(x.nim)}" ${(k.hadir || []).some(n => sameNim(n, x.nim)) ? "checked" : ""}> ${esc(x.nama)}</label>`).join("")}</div>
+  <div class="two" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="kirimKoreksi('${id}')">Simpan</button></div>`);
+}
+async function kirimKoreksi(id) { const hadir = [...document.querySelectorAll(".kkh:checked")].map(c => c.value).join(","); closeModal(); await run(() => api("koreksiKuliah", { id, hadir })); toast("Koreksi tersimpan ✓"); render(); }
 ROUTES.kelolamateri = async () => {
   shell("Kelola Materi", `<div class="card"><label>Judul</label><input id="mj" placeholder="mis. Terapi Cairan & Syok">
   <label>Kategori</label><select id="mk"><option>Materi</option><option>Referensi</option><option>Template</option></select>
@@ -2918,7 +2999,7 @@ ROUTES.kelolamateri = async () => {
   <button class="btn" onclick="addMateri()">Tambah materi</button></div>
   <div class="card"><b>Sinkron dari folder "Materi Koas"</b><p class="small muted">Semua PPT di folder Google Drive "Materi Koas" otomatis diubah jadi PDF dan muncul di menu Materi. PPT yang direvisi ikut diperbarui.</p><button class="btn ghost" onclick="syncMateri()">🔄 Sinkron dari Drive</button></div><div id="ml"></div>`);
   const d = await run(() => api("dashboardStaff", { gelombangId: S.gid }));
-  $("#ml").innerHTML = d.materi.map(x => `<div class="row"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori)}</span></div><button class="ib sm" onclick="delMateri('${x.id}')">🗑</button></div>`).join("") || `<p class="muted">Belum ada materi.</p>`;
+  $("#ml").innerHTML = grupMateri(d.materi, x => `<div class="row"><span class="ic">📄</span><div><b>${esc(x.judul)}</b><span class="small muted">${esc(x.kategori)}${x.waktu ? " · " + tgl(new Date(x.waktu)) : ""}</span></div><button class="ib sm" onclick="delMateri('${x.id}')">🗑</button></div>`) || `<p class="muted">Belum ada materi.</p>`;
 };
 async function addMateri() {
   const judul = $("#mj").value.trim(), url = $("#mu").value.trim();
@@ -3021,6 +3102,7 @@ ROUTES.pembagian = async () => {
   BAGI_UBAH = false;
   await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
     if (BAGI_UBAH || !$("#pb")) return;               // jangan timpa isian yang sedang diedit
+    CACHE.kulBagi = d.kuliah || [];
     BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" }));
     CACHE.koas = d.koas || store.get("koasPub_" + gid, []);
     if (!d.koas) api("listKoasPublik", { gelombangId: gid }).then(l => { store.set("koasPub_" + gid, l); if (!BAGI_UBAH && JSON.stringify(l) !== JSON.stringify(CACHE.koas)) { CACHE.koas = l; drawBagi(); } }).catch(() => {});
@@ -3059,8 +3141,8 @@ function statusBagi() {
   const ks = CACHE.koas || [], n = ks.length; if (!n) return "";
   const bar = KATEGORI.map(k => { const sudah = ks.filter(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim)))), belum = ks.filter(x => !sudah.includes(x)), ok = sudah.length === n;
     return `<div class="row bagi"><span class="ic">${ok ? "✅" : "⏳"}</span><div><b>${k.ic} ${k.quest}</b><span class="small muted">${k.asli} · ${sudah.length}/${n} koas sudah punya Party${pjMap()[k.bagi] ? "" : " · dokter belum ditentukan"}${!ok && belum.length <= 6 ? " · belum: " + esc(belum.map(x => String(x.nama).split(" ")[0]).join(", ")) : ""}</span></div></div>`; }).join("");
-  const mat = BAGI.some(x => x.jenis === "Materi"), semua = KATEGORI.every(k => pjMap()[k.bagi] && ks.every(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim))))) && mat;
-  return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<div class="row bagi"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${mat ? "dokter sudah ditentukan" : "dokter belum ditentukan"}</span></div></div></div>`;
+  const kul = CACHE.kulBagi || [], kSah = kul.filter(k => k.sah).length, mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing, mat = !!mDr && kSah > 0, semua = KATEGORI.every(k => pjMap()[k.bagi] && ks.every(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim))))) && mat;
+  return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<button class="row bagi" onclick="go('materi')"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${!mDr ? "dokter belum ditentukan" : esc(String(mDr).replace(/,.*$/, "")) + " · " + (kSah ? kSah + " kuliah terverifikasi" : kul.length ? kul.length + " kuliah menunggu konfirmasi koas" : "belum ada kuliah tercatat")}</span></div><span class="go">›</span></button></div>`;
 }
 function pjCard() {
   const pj = pjMap(), pendek = n => String(n || "").replace(/,.*$/, ""), materi = BAGI.filter(x => x.jenis === "Materi").map(x => pendek(x.pembimbing));
