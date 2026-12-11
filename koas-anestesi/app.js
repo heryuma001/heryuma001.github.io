@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.30.0";
+const APP_VERSION = "1.30.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -43,6 +43,9 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 let S = store.get("sesi", null); // sesi login
+// Nama DPK yang pernah salah ketik → nama yang benar (sesi lama ikut diperbaiki)
+const DPK_GANTI = { "dr. I Komang Agus Tri Wismantra, SpAn-TI": "dr. I Komang Agus Tri Wismantara, SpAn-TI" };
+if (S) { let ub = false; ["dpk", "nama"].forEach(k => { if (DPK_GANTI[S[k]]) { S[k] = DPK_GANTI[S[k]]; ub = true; } }); if (ub) store.set("sesi", S); }
 const NATIVE = window.Android; // tersedia bila dibuka dari APK Android
 let CACHE = {};
 

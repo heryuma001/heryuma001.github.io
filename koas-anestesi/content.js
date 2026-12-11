@@ -7,7 +7,7 @@
 const DPK_LIST = [
   "dr. Hj. Sherliyanah, SpAn-TI",
   "dr. Hj. Khairunnisai T., SpAn-TI, Subsp.N.An(K)",
-  "dr. I Komang Agus Tri Wismantra, SpAn-TI",
+  "dr. I Komang Agus Tri Wismantara, SpAn-TI",
   "dr. Herry Cahya Fathani, SpAn-TI, M.Ked.Klin"
 ];
 
