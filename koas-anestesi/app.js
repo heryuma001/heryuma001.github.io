@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.1";
+const APP_VERSION = "1.31.2";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -1645,7 +1645,7 @@ function bossMenangSaya(dk) { return bossSaya(dk).filter(x => x.status === "mena
 function bossXP(dk) { return bossSaya(dk).reduce((a, x) => a + (x.status === "menang" ? BOSS_XP_MENANG : x.status === "kalah" || x.status === "mulai" ? BOSS_XP_KALAH : 0), 0); }
 function bossSemuaTumbang(dk) { const j = bossJadwal(), m = new Set(bossMenangSaya(dk).map(x => String(x.jumat).slice(0, 10))); return j.length >= 4 && j.every(x => m.has(x.jumat)); }
 function bossSisa(sampai) { const ms = sampai - Date.now(); if (ms <= 0) return "berakhir"; const j = Math.floor(ms / 36e5); return j >= 24 ? `${Math.floor(j / 24)} hari ${j % 24} jam lagi` : `${j} jam ${Math.floor(ms % 36e5 / 6e4)} menit lagi`; }
-function bossImg(id, cls = "") { return `<img class="${cls}" src="boss-${id}.webp" alt="">`; }
+function bossImg(id, cls = "") { return `<img class="${cls}" src="boss-${id}.webp" alt="" onerror="if(!this.dataset.r){this.dataset.r=1;this.src='boss-${id}.webp?r='+Date.now()}else this.style.visibility='hidden'">`; }   // v1.31.2: gagal muat → coba sekali lagi, lalu sembunyikan
 
 // Kartu di beranda koas
 function bossCard(dk) {
@@ -1746,6 +1746,7 @@ function bossArena() {
   <div class="ba-me"><div class="ba-hearts" id="bahrt"></div><div class="ba-time"><div id="batm"></div></div></div>
   <div class="ba-q" id="baq"><p class="ba-tx">${BS.demo ? "👁️ Mode pratinjau — hasil tidak disimpan" : "Bersiaplah…"}</p></div>`;
   $(".bossov") && $(".bossov").remove(); document.body.appendChild(ov); document.body.classList.add("bossmode");
+  if (scrollY < 1) scrollTo(0, 1);   // v1.31.2: matikan tarik-untuk-muat-ulang APK selama pertarungan
   bossHUD();
 }
 function bossHUD() {
@@ -1758,9 +1759,13 @@ function bossSoalTampil() {
   const s = BS.soal[BS.i];
   $("#baq").innerHTML = `<p class="ba-tx">${esc(s.q)}</p>${s.o.map((o, j) => `<button class="ba-opt" onclick="bossJawab(${j})"><b>${"ABCD"[j]}</b>${esc(o)}</button>`).join("")}`;
   bossHUD();
-  const akhir = Date.now() + BOSS_DETIK * 1000, idx = BS.i; clearInterval(BS.timer);
+  let akhir = Date.now() + BOSS_DETIK * 1000, tadi = Date.now(); const idx = BS.i; clearInterval(BS.timer);
   BS.timer = setInterval(() => {
     if (!BS || BS.i !== idx || !$("#batm")) return clearInterval(BS && BS.timer);
+    // v1.31.2: waktu hanya berjalan bila pilihan jawaban benar-benar terlihat di layar
+    const now = Date.now(), q = $("#baq"), r = q && q.getBoundingClientRect(), op = q && q.querySelector(".ba-opt"), ro = op && op.getBoundingClientRect();
+    if (!ro || ro.height < 10 || ro.bottom > innerHeight + 2 || r.top < 0) akhir += now - tadi;
+    tadi = now;
     const sisa = Math.max(0, (akhir - Date.now()) / 1000); $("#batm").style.width = (sisa / BOSS_DETIK * 100) + "%"; $("#batm").className = sisa <= 4 ? "hot" : "";
     if (sisa <= 0) bossJawab(-1);
   }, 100);
@@ -2600,6 +2605,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.2", "11 Des 2026", [["koas", "🛠️", "Arena boss lebih stabil", "Soal dan pilihan jawaban kini selalu tampil di layar semua HP. Waktu baru berjalan saat pilihan jawaban terlihat, dan layar tidak lagi memuat ulang bila tergeser saat bertarung."]]],
   ["1.31.1", "11 Des 2026", [["staf", "🛠️", "Jadwal boss tampil untuk DPK", "Menu Boss Mingguan dan rak trofi boss di profil koas kini selalu menampilkan jadwal boss gelombang aktif."]]],
   ["1.31.0", "11 Des 2026", [["koas", "⚔️", "Rak trofi boss di profil", "Profilmu kini punya bagian Boss ditumbangkan — boss yang sudah kamu kalahkan tampil berwarna, lengkap dengan gelar langkanya."], ["staf", "🏆", "Daftar penakluk boss", "Profil koas kini menampilkan boss yang sudah ditumbangkan. Di menu Boss Mingguan tersedia daftar Para Penakluk Boss, nama lengkap, sisa nyawa, jam menang, dan tanda 🔥 untuk penakluk pertama."]]],
   ["1.30.2", "11 Des 2026", [["semua", "🛠️", "Perbaikan jendela profil", "Menggulir ke atas di jendela profil tidak lagi memuat ulang aplikasi, dan tombol Kembali kini menutup jendela tersebut — tidak lagi melompat ke Beranda."]]],
