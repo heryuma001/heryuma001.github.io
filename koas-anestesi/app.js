@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.5";
+const APP_VERSION = "1.32.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2623,6 +2623,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.32.0", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab tiap quest", "Di menu Quest Party kini tampil dokter penanggung jawab untuk Case Review, Journal Reading, dan Penyuluhan. Saat membentuk Party, dokternya terisi otomatis."]]],
   ["1.31.5", "11 Des 2026", [["semua", "🛠️", "Tampilan pas di semua HP Android", "Memperbaiki kotak soal arena boss dan beberapa tampilan lain yang menjadi sangat kecil di sebagian HP Android."]]],
   ["1.31.4", "11 Des 2026", [["koas", "🧪", "Latihan arena boss", "Di menu Boss Mingguan kini ada tombol Latihan (tidak dihitung) untuk mencoba arena boss yang sudah muncul. Soal di arena kini selalu tampil di bagian tengah layar."]]],
   ["1.31.3", "11 Des 2026", [["semua", "🛠️", "Jendela profil bisa digulir dengan lancar", "Menggulir ke atas di jendela profil kini benar-benar menggulir isinya, tidak lagi memunculkan tombol muat ulang."]]],
@@ -3011,7 +3012,7 @@ ROUTES.pembagian = async () => {
 function drawBagi() {
   const koasNama = nim => (CACHE.koas.find(k => sameNim(k.nim, nim)) || {}).nama || nim;
   const groups = JENIS_BAGI.map(j => {
-    const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j);
+    const items = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === j && (j === "Materi" || !isPJ(o.x)));
     const isi = items.map(({ x, i }) => j === "Materi"
       ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">Dokter pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`
       : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
@@ -3028,14 +3029,32 @@ function drawBagi() {
     <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
     <label id="bpl">Dokter</label><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
-  $("#pb").innerHTML = form + groups;
+  $("#pb").innerHTML = pjCard() + form + groups;
   modeBagi();
+}
+// v1.32: dokter penanggung jawab per jenis quest — boleh diisi dulu, judul & anggota Party menyusul.
+// Disimpan sebagai baris Pembagian tanpa judul & anggota (jenis + pembimbing saja).
+function isPJ(x) { return x.jenis !== "Materi" && !String(x.nim || "").trim() && !String(x.topik || "").trim(); }
+function pjMap() { const m = {}; BAGI.filter(isPJ).forEach(x => m[x.jenis] = x.pembimbing); return m; }
+function pjCard() {
+  const pj = pjMap(), pendek = n => String(n || "").replace(/,.*$/, ""), materi = BAGI.filter(x => x.jenis === "Materi").map(x => pendek(x.pembimbing));
+  const baris = KATEGORI.map(k => isStaff()
+    ? `<label>${k.ic} ${k.quest} <small class="muted">(${k.asli})</small></label><select id="pj_${k.id}"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${pj[k.bagi] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`
+    : `<div class="row bagi"><span class="ic">${k.ic}</span><div><b>${k.quest}</b><span class="small muted">${k.asli} · 👨‍⚕️ ${esc(pendek(pj[k.bagi]) || "belum ditentukan")}</span></div></div>`).join("");
+  const kul = `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>Materi / Kuliah</b><span class="small muted">${materi.length ? esc(materi.join(", ")) : "belum ditentukan"}${isStaff() ? " · atur lewat form di bawah (jenis: Materi)" : ""}</span></div></div>`;
+  return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Saat koas membentuk Party, dokternya terisi otomatis." : "Ditetapkan SMF Anestesi. Saat kamu membentuk Party, dokternya terisi otomatis."}</p>${baris}${kul}${isStaff() ? `<button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button>` : ""}</div>`;
+}
+async function simpanPJ() {
+  BAGI = BAGI.filter(x => !isPJ(x));
+  KATEGORI.forEach(k => { const v = $("#pj_" + k.id) && $("#pj_" + k.id).value; if (v) BAGI.push({ jenis: k.bagi, topik: "", nim: "", pembimbing: v }); });
+  await saveBagi(); drawBagi();
 }
 function modeBagi() {
   const materi = $("#bj").value === "Materi";
   $("#bjudul").style.display = materi ? "none" : "block";
   $("#bsatu").style.display = "none"; $("#bbanyak").style.display = "block";
   $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Konsultan penanggung jawab";
+  const pj = pjMap()[$("#bj").value]; if (!materi && pj && $("#bp")) $("#bp").value = pj;
 }
 function addBagi() {
   const jenis = $("#bj").value, pembimbing = $("#bp").value;
