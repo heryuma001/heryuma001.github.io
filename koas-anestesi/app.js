@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.0";
+const APP_VERSION = "1.31.1";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -660,7 +660,7 @@ ROUTES.home = async () => {
       });
     };
     if (gl.length) gambar();
-    try { const baru = await api("allGelombang"); dcSet("allGelombang", { gelombangId: "_" }, baru); const beda = JSON.stringify(baru) !== JSON.stringify(gl); gl = baru; if (beda || !$("#sstat")) gambar(); } catch (e) { if (!gl.length) { gambar(); toast(e.message, true); } }
+    try { const baru = await api("allGelombang"); dcSet("allGelombang", { gelombangId: "_" }, baru); store.set("gelList", baru); const beda = JSON.stringify(baru) !== JSON.stringify(gl); gl = baru; if (beda || !$("#sstat")) gambar(); } catch (e) { if (!gl.length) { gambar(); toast(e.message, true); } }
   }
 };
 // Sorotan & pengingat untuk dokter/admin (7 hari terakhir)
@@ -1690,7 +1690,7 @@ ROUTES.bossinfo = async () => {
   shell("Boss Mingguan", `<div id="bif">${SK(3)}</div>`);
   const draw = d => {
     if (!staf) PF_DK = d;
-    const j = bossJadwal(staf ? ((dcGet("allGelombang", { gelombangId: "_" }) || []).find(g => g.id === S.gid) || {}) : null), h = hariIni(), rows = d.boss || [];
+    const j = bossJadwalAktif(), h = hariIni(), rows = d.boss || [];
     const daftar = j.map(e => { const b = BOSSMAP[e.id], r = !staf && bossBaris(d, e.jumat), sudahLewat = e.jumat <= h || staf || !!r, pemenang = rows.filter(x => String(x.jumat).slice(0, 10) === e.jumat && x.status === "menang");
       return `<div class="card bossrow" style="--bc:${b[3]}">${bossImg(e.id, sudahLewat ? "" : "sil")}<div><small>Jumat ${tgl(tglObj(e.jumat))}${e.id === "leviathan" ? " · BOSS TERAKHIR" : ""}</small><b>${sudahLewat ? b[1] : "???"}</b><span class="small muted">${sudahLewat ? esc(b[2]) + ` · ❤️${b[5]} · 🗡️${b[4]}` : "Terungkap saat muncul"}</span>
       ${r ? `<span class="bdg ${r.status === "menang" ? "green" : "red"}">${r.status === "menang" ? "✅ Kamu menang · " + esc(b[6]) : "💀 Kamu kalah"}</span>` : ""}
@@ -1701,7 +1701,7 @@ ROUTES.bossinfo = async () => {
       return `<div class="card"><b>🏆 Para Penakluk Boss</b>${urut.length ? `<div class="bpen" style="margin-top:6px">${urut.map(x => `<span>${esc(x.nama)} <small>${x.b.length} boss</small><i class="bmini">${x.b.map(id => bossImg(id)).join("")}</i></span>`).join("")}</div>` : `<p class="small muted" style="margin:6px 0 0">Belum ada koas yang menumbangkan boss.</p>`}</div>`; })();
     $("#bif").innerHTML = rek + `<div class="card small">Setiap <b>Jumat sampai Minggu</b> muncul satu boss. Kalahkan dengan menjawab benar: setiap jawaban benar = 1 serangan, setiap salah = boss menyerang balik dan kamu kehilangan 1 ❤️. Boss terakhir selalu <b>Shock Leviathan</b>. Kalahkan semuanya untuk achievement legendaris <b>Boss Annihilator</b> dan bingkai eksklusifnya.</div>${daftar || kosong("Belum ada jadwal boss", "Boss muncul di gelombang yang sedang berjalan.")}`;
   };
-  if (staf) await live("dashboardStaff", { gelombangId: S.gid }, draw); else await live("dashboardKoas", {}, draw);
+  if (staf) { await gelPastikan(); await live("dashboardStaff", { gelombangId: S.gid }, draw); } else await live("dashboardKoas", {}, draw);
 };
 
 // ---------- ARENA ----------
@@ -2180,8 +2180,9 @@ const ACH_FORMAL = {
 };
 function predikat(p) { return p >= 80 ? ["Sangat baik", "ok"] : p >= 65 ? ["Baik", "ok"] : p >= 50 ? ["Cukup", "mid"] : ["Perlu ditingkatkan", "bad"]; }
 function kuasai(p) { return p >= 80 ? ["Dikuasai", "ok"] : p >= 60 ? ["Cukup", "mid"] : ["Perlu penguatan", "bad"]; }
-function gelInfo() { return S.role === "koas" ? (S.gelombang || {}) : ((dcGet("allGelombang", { gelombangId: "_" }) || CACHE.gelList || []).find(g => g.id === S.gid) || {}); }
-async function gelPastikan() { if (S.role === "koas" || gelInfo().mulai) return; try { CACHE.gelList = await api("listGelombang", {}); } catch {} }
+// v1.31.1: daftar gelombang staf juga disimpan di luar cache data (cache data dikosongkan setiap ada perubahan)
+function gelInfo() { if (S.role === "koas") return S.gelombang || {}; const cari = l => (l || []).find(g => g.id === S.gid); return cari(dcGet("allGelombang", { gelombangId: "_" })) || cari(CACHE.gelList) || cari(store.get("gelList", [])) || {}; }
+async function gelPastikan() { if (S.role === "koas" || gelInfo().mulai) return; try { CACHE.gelList = await api("listGelombang", {}); store.set("gelList", CACHE.gelList); } catch {} }
 function hariStase(g) {
   const m = g.mulai ? tglObj(g.mulai) : null; if (!m) return 1;
   const akhir = g.selesai ? tglObj(g.selesai) : new Date(), now = tglObj(hariIni()), b = akhir < now ? akhir : now;
@@ -2599,6 +2600,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.1", "11 Des 2026", [["staf", "🛠️", "Jadwal boss tampil untuk DPK", "Menu Boss Mingguan dan rak trofi boss di profil koas kini selalu menampilkan jadwal boss gelombang aktif."]]],
   ["1.31.0", "11 Des 2026", [["koas", "⚔️", "Rak trofi boss di profil", "Profilmu kini punya bagian Boss ditumbangkan — boss yang sudah kamu kalahkan tampil berwarna, lengkap dengan gelar langkanya."], ["staf", "🏆", "Daftar penakluk boss", "Profil koas kini menampilkan boss yang sudah ditumbangkan. Di menu Boss Mingguan tersedia daftar Para Penakluk Boss, nama lengkap, sisa nyawa, jam menang, dan tanda 🔥 untuk penakluk pertama."]]],
   ["1.30.2", "11 Des 2026", [["semua", "🛠️", "Perbaikan jendela profil", "Menggulir ke atas di jendela profil tidak lagi memuat ulang aplikasi, dan tombol Kembali kini menutup jendela tersebut — tidak lagi melompat ke Beranda."]]],
   ["1.30.0", "10 Des 2026", [["staf", "🗝️", "Kisi-kisi Ujian Lisan (khusus DPK)", "Di menu Koas Bimbingan (Guild) kini tersedia kolom untuk menuliskan kisi-kisi ujian lisan Anda. Kisi-kisi bersifat rahasia dan akan diolah menjadi latihan soal Bisikan Angel of Wisdom bagi koas bimbingan Anda."]]],
