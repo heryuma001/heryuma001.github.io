@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.31.2";
+const APP_VERSION = "1.31.3";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -281,15 +281,19 @@ function statusBadge(t, jenis) {
   return `<span class="bdg ${c}">${l}</span>`;
 }
 // v1.30.2: jendela (modal) punya entri riwayat sendiri → tombol Kembali menutup jendela, bukan pindah halaman.
-// Selama jendela terbuka halaman digeser 1px agar "tarik untuk muat ulang" di APK tidak aktif saat menggulir isi jendela.
-let MODAL_LEWAT = false;
+// v1.31.3: selama jendela terbuka, isi jendela menggulir HALAMAN itu sendiri (halaman di belakang dibekukan),
+// sehingga "tarik untuk muat ulang" APK hanya aktif bila jendela sudah di paling atas — sama seperti halaman biasa.
+let MODAL_LEWAT = false, MODAL_Y = 0;
+try { history.scrollRestoration = "manual"; } catch (e) {}   // posisi gulir diatur aplikasi sendiri
 function modal(html) {
-  $("#modal-body").innerHTML = html; $("#modal").classList.add("open"); document.body.classList.add("mdl");
-  if (scrollY < 1) scrollTo(0, 1);
+  $("#modal-body").innerHTML = html; $("#modal").classList.add("open");
+  if (!document.body.classList.contains("mdl")) { MODAL_Y = scrollY; document.body.style.setProperty("--y0", -MODAL_Y + "px"); document.body.classList.add("mdl"); }
+  scrollTo(0, 0);
   if (!(history.state && history.state.mdl)) { try { history.pushState({ mdl: 1 }, ""); } catch (e) {} }
 }
 function closeModal() {
-  $("#modal").classList.remove("open"); document.body.classList.remove("mdl");
+  $("#modal").classList.remove("open");
+  if (document.body.classList.contains("mdl")) { document.body.classList.remove("mdl"); scrollTo(0, MODAL_Y); }
   // buang entri riwayat jendela, kecuali segera dibuka jendela lain atau pindah halaman
   setTimeout(() => { if (!MODAL_LEWAT && !$("#modal.open") && history.state && history.state.mdl) { MODAL_LEWAT = true; history.back(); } }, 0);
 }
@@ -1746,7 +1750,7 @@ function bossArena() {
   <div class="ba-me"><div class="ba-hearts" id="bahrt"></div><div class="ba-time"><div id="batm"></div></div></div>
   <div class="ba-q" id="baq"><p class="ba-tx">${BS.demo ? "👁️ Mode pratinjau — hasil tidak disimpan" : "Bersiaplah…"}</p></div>`;
   $(".bossov") && $(".bossov").remove(); document.body.appendChild(ov); document.body.classList.add("bossmode");
-  if (scrollY < 1) scrollTo(0, 1);   // v1.31.2: matikan tarik-untuk-muat-ulang APK selama pertarungan
+  scrollTo(0, 120);   // v1.31.3: halaman digeser nyata 120px (arena menutupi layar) → tarik-untuk-muat-ulang APK tidak aktif
   bossHUD();
 }
 function bossHUD() {
@@ -2605,6 +2609,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.31.3", "11 Des 2026", [["semua", "🛠️", "Jendela profil bisa digulir dengan lancar", "Menggulir ke atas di jendela profil kini benar-benar menggulir isinya, tidak lagi memunculkan tombol muat ulang."]]],
   ["1.31.2", "11 Des 2026", [["koas", "🛠️", "Arena boss lebih stabil", "Soal dan pilihan jawaban kini selalu tampil di layar semua HP. Waktu baru berjalan saat pilihan jawaban terlihat, dan layar tidak lagi memuat ulang bila tergeser saat bertarung."]]],
   ["1.31.1", "11 Des 2026", [["staf", "🛠️", "Jadwal boss tampil untuk DPK", "Menu Boss Mingguan dan rak trofi boss di profil koas kini selalu menampilkan jadwal boss gelombang aktif."]]],
   ["1.31.0", "11 Des 2026", [["koas", "⚔️", "Rak trofi boss di profil", "Profilmu kini punya bagian Boss ditumbangkan — boss yang sudah kamu kalahkan tampil berwarna, lengkap dengan gelar langkanya."], ["staf", "🏆", "Daftar penakluk boss", "Profil koas kini menampilkan boss yang sudah ditumbangkan. Di menu Boss Mingguan tersedia daftar Para Penakluk Boss, nama lengkap, sisa nyawa, jam menang, dan tanda 🔥 untuk penakluk pertama."]]],
