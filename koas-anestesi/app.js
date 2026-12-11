@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.37.1";
+const APP_VERSION = "1.37.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -3142,6 +3142,7 @@ function drawBagi() {
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
     <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
     <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
+    <div id="bart" style="display:none"><label>📎 Artikel yang dibahas (PDF, opsional)</label><input id="bfa" type="file" accept="application/pdf"><p class="small muted" style="margin:2px 0 0">Bisa juga diunggah belakangan di daftar Party atau tab Bimbingan.</p></div>
     <label id="bpl">Dokter</label><div id="bpauto" class="row bagi" style="display:none"></div><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
   $("#pb").innerHTML = statusBagi() + pjCard() + form + groups;
@@ -3180,11 +3181,12 @@ function modeBagi() {
   $("#bsatu").style.display = "none"; $("#bbanyak").style.display = "block";
   $("#bpl").textContent = materi ? "Dokter pengisi materi" : "Konsultan penanggung jawab";
   // v1.32.6: bila dokter penanggung jawab quest ini sudah ditetapkan, dokter dikunci otomatis (tanpa pilihan) agar tidak salah isi
+  const ba = $("#bart"); if (ba) ba.style.display = $("#bj").value === "Journal Reading" ? "block" : "none";
   const pj = !materi && pjMap()[$("#bj").value], au = $("#bpauto"), sel = $("#bp");
   if (pj) { sel.value = pj; sel.style.display = "none"; au.style.display = "flex"; au.innerHTML = `<span class="ic">🔒</span><div><b>${esc(pj)}</b><span class="small muted">Otomatis sesuai dokter penanggung jawab</span></div>`; }
   else { sel.style.display = ""; au.style.display = "none"; }
 }
-function addBagi() {
+async function addBagi() {
   const jenis = $("#bj").value, pembimbing = (jenis !== "Materi" && pjMap()[jenis]) || $("#bp").value;
   if (jenis === "Materi") {
     BAGI = BAGI.filter(x => x.jenis !== "Materi"); BAGI.push({ jenis, topik: "", nim: "", pembimbing });   // v1.32.3: satu dokter materi saja
@@ -3195,7 +3197,13 @@ function addBagi() {
     if (!nim) return toast("Centang minimal satu anggota Party", true);
     const dobel = splitNims(nim).filter(n => BAGI.some(x => x.jenis === jenis && splitNims(x.nim).some(m => sameNim(m, n))));
     if (dobel.length) return toast("Sudah punya Party untuk quest ini: " + dobel.map(n => (CACHE.koas.find(k => sameNim(k.nim, n)) || {}).nama || n).join(", "), true);
-    BAGI.push({ jenis, topik, nim, pembimbing });
+    const item = { jenis, topik, nim, pembimbing, artikelId: "", artikelNama: "" }, fa = jenis === "Journal Reading" && $("#bfa") && $("#bfa").files[0];
+    if (fa) {   // v1.37.2: artikel Review Article bisa langsung dilampirkan saat membentuk Party
+      let base64; try { base64 = await pdfB64(fa, 10); } catch (e) { return toast(e.message, true); }
+      const o = await run(() => api("uploadArtikel", { gelombangId: isStaff() ? S.gid : S.gelombangId, base64, nama: fa.name, topik, nims: nim }));
+      Object.assign(item, { artikelId: o.artikelId, artikelNama: o.artikelNama });
+    }
+    BAGI.push(item);
   }
   BAGI_UBAH = true; drawBagi(); toast("Ditambahkan — tekan Simpan semua");
 }
