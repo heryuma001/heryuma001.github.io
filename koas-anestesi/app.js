@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.30.1";
+const APP_VERSION = "1.30.2";
 
 // Tiap tugas = 2 file PDF: makalah (dikoreksi) + slide presentasi
 const JENIS = [
@@ -280,8 +280,24 @@ function statusBadge(t, jenis) {
   const [c, l] = map[t.status] || ["gray", t.status];
   return `<span class="bdg ${c}">${l}</span>`;
 }
-function modal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.add("open"); }
-function closeModal() { $("#modal").classList.remove("open"); }
+// v1.30.2: jendela (modal) punya entri riwayat sendiri → tombol Kembali menutup jendela, bukan pindah halaman.
+// Selama jendela terbuka halaman digeser 1px agar "tarik untuk muat ulang" di APK tidak aktif saat menggulir isi jendela.
+let MODAL_LEWAT = false;
+function modal(html) {
+  $("#modal-body").innerHTML = html; $("#modal").classList.add("open"); document.body.classList.add("mdl");
+  if (scrollY < 1) scrollTo(0, 1);
+  if (!(history.state && history.state.mdl)) { try { history.pushState({ mdl: 1 }, ""); } catch (e) {} }
+}
+function closeModal() {
+  $("#modal").classList.remove("open"); document.body.classList.remove("mdl");
+  // buang entri riwayat jendela, kecuali segera dibuka jendela lain atau pindah halaman
+  setTimeout(() => { if (!MODAL_LEWAT && !$("#modal.open") && history.state && history.state.mdl) { MODAL_LEWAT = true; history.back(); } }, 0);
+}
+window.addEventListener("popstate", e => {
+  if (MODAL_LEWAT) { MODAL_LEWAT = false; return; }
+  if ($("#modal.open")) { closeModal(); return; }
+  if (e.state && e.state.mdl) { MODAL_LEWAT = true; history.back(); }   // entri jendela yang sudah tertutup: lewati
+});
 function ask(msg) { return new Promise(res => { modal(`<p style="font-size:16px">${esc(msg)}</p><div class="two"><button class="btn ghost" id="an">Batal</button><button class="btn" id="ay">Ya</button></div>`); $("#an").onclick = () => { closeModal(); res(false); }; $("#ay").onclick = () => { closeModal(); res(true); }; }); }
 function b64ToBlob(b64) { const bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: "application/pdf" }); }
 async function bukaFile(id, unduh) {
@@ -2570,6 +2586,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.30.2", "11 Des 2026", [["semua", "🛠️", "Perbaikan jendela profil", "Menggulir ke atas di jendela profil tidak lagi memuat ulang aplikasi, dan tombol Kembali kini menutup jendela tersebut — tidak lagi melompat ke Beranda."]]],
   ["1.30.0", "10 Des 2026", [["staf", "🗝️", "Kisi-kisi Ujian Lisan (khusus DPK)", "Di menu Koas Bimbingan (Guild) kini tersedia kolom untuk menuliskan kisi-kisi ujian lisan Anda. Kisi-kisi bersifat rahasia dan akan diolah menjadi latihan soal Bisikan Angel of Wisdom bagi koas bimbingan Anda."]]],
   ["1.29.0", "10 Des 2026", [["koas", "🌙", "Level Mythic baru", "Di atas Anesthesia Legend kini ada Lv8 Guardian of Sleep (3.600 XP), Lv9 Lord of the Airway (5.000 XP), dan Lv10 Immortal Anesthesiologist (6.800 XP). Setelah itu, setiap +300 XP menambah satu bintang ★."]]],
   ["1.28.0", "10 Des 2026", [["koas", "👼", "Bisikan Angel of Wisdom", "Sesekali kuis harian menyelipkan soal yang \"kabarnya sering ditanyakan Guardian-mu\". Kumpulkan semuanya di Kitab Bisikan, Markas Guild."]]],
