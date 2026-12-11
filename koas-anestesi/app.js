@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.35.0";
+const APP_VERSION = "1.36.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -608,7 +608,7 @@ ROUTES.home = async () => {
     <div id="lenc"></div>
     <div id="ffbox">${faktaCard()}</div>
     <div class="sec">Menu cepat</div>
-    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
+    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party") + tile("kuliah", "🎓", "Kuliah", "kulBadge")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
     let sekali = false;
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
@@ -656,8 +656,8 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("pembagian", "⚔️", "Quest Party (Pembagian)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
-        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
+        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Pembagian)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("kuliah", "🎓", "Kuliah") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
         CACHE.dash = d;
@@ -714,7 +714,7 @@ function perluTindakan(d) {
     .map(k => ({ k, belum: d.koas.filter(ko => !(d.pembagian || []).some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, ko.nim)))).length })).filter(x => x.belum > 0);
   const pjMat = (d.pembagian || []).some(x => x.jenis === "Materi" && x.pembimbing === saya) && !(d.kuliah || []).some(k => k.dokter === saya);
   const L = [
-    ...(pjMat ? [item("🎓", "Catat kuliah materi", "Anda pengisi Materi / Kuliah gelombang ini · belum ada kuliah tercatat", `go('materi')`)] : []),
+    ...(pjMat ? [item("🎓", "Catat kuliah materi", "Anda pengisi Materi / Kuliah gelombang ini · belum ada kuliah tercatat", `go('kuliah')`)] : []),
     ...pjSaya.map(x => item(x.k.ic, `Bagi koas & judul ${x.k.quest}`, `${x.k.asli} · ${x.belum} koas belum punya Party`, `go('pembagian')`)),
     ...koreksi.map(x => item("✏️", `Koreksi makalah ${x.kat.nama}`, esc(x.k.nama) + " · v" + x.t.versi, `go('monitor/tugasku')`)),
     ...ajuan.map(x => item("🎤", `Pengajuan presentasi ${x.kat.nama}`, esc(x.p.nama || x.k.nama) + " · " + jam(x.p.waktu), `go('monitor/tugasku')`)),
@@ -2240,7 +2240,8 @@ function raporData(src, nim) {
   const revisi = (src.tugas || []).filter(t => sameNim(t.nim, nim) && t.status === "Revisi").length;
   const catatan = (src.rapor || []).find(x => sameNim(x.nim, nim));
   return { g, k, kz, hs, hk, pHari, sy, pTugas, up, wajibUp, bt, w: +lv.w || 0, rajin, paham, tot, ben, topik: topikKuis(kz), skill: ap.filter(a => a.jenis === "skill"), bintang: ap.filter(a => a.jenis === "bintang"),
-    ach: (Array.isArray(ach) ? ach : Object.keys(ach)).filter(id => ACH_FORMAL[id]).map(id => ({ id, s: ACH_FORMAL[id] })), revisi, catatan, xp: +lv.xp || +k.xp || 0 };
+    ach: (Array.isArray(ach) ? ach : Object.keys(ach)).filter(id => ACH_FORMAL[id]).map(id => ({ id, s: ACH_FORMAL[id] })), revisi, catatan, xp: +lv.xp || +k.xp || 0,
+    kul: (() => { const sah = (src.kuliah || []).filter(x => x.sah); return { n: sah.length, hadir: sah.filter(x => x.saya !== undefined ? x.saya : (x.hadir || []).some(m => sameNim(m, nim))).length }; })() };
 }
 function raporNarasi(r) {
   const nm = String(r.k.nama).split(" ")[0], [pr] = predikat(r.rajin), [pp] = predikat(r.paham);
@@ -2263,7 +2264,7 @@ function raporHTML(r, bisaCatat) {
   <table class="rpid"><tr><td>Nama</td><td><b>${esc(r.k.nama)}</b></td></tr><tr><td>NIM</td><td>${esc(r.k.nim)}</td></tr><tr><td>Periode</td><td>${r.g.mulai ? tgl(tglObj(r.g.mulai)) + " – " + tgl(tglObj(r.g.selesai || hariIni())) : "-"}</td></tr><tr><td>Dokter pembimbing</td><td>${esc(r.k.dpk || "-")}</td></tr></table>
   <h4>A. Kerajinan dan keterlibatan</h4>
   <div class="rpsum"><b>${r.rajin}</b><span class="bdg ${cr === "ok" ? "green" : cr === "mid" ? "amber" : "red"}">${pr}</span></div>${bar(r.rajin, cr)}
-  <ul class="rpl"><li>Keikutsertaan kuis harian: <b>${r.hk} dari ${r.hs} hari</b> (${r.pHari}%)</li><li>Kelengkapan unggahan tugas: <b>${r.up} dari ${r.wajibUp}</b> berkas (${r.pTugas}%)</li><li>Partisipasi kuis tanding antar-koas: ${r.bt} kali</li></ul>
+  <ul class="rpl"><li>Keikutsertaan kuis harian: <b>${r.hk} dari ${r.hs} hari</b> (${r.pHari}%)</li><li>Kelengkapan unggahan tugas: <b>${r.up} dari ${r.wajibUp}</b> berkas (${r.pTugas}%)</li><li>Partisipasi kuis tanding antar-koas: ${r.bt} kali</li>${r.kul.n ? `<li>Kehadiran kuliah: <b>${r.kul.hadir} dari ${r.kul.n}</b> sesi kuliah terverifikasi</li>` : ""}</ul>
   <h4>B. Penguasaan materi</h4>
   ${r.tot ? `<div class="rpsum"><b>${r.paham}%</b><span class="bdg ${cp === "ok" ? "green" : cp === "mid" ? "amber" : "red"}">${pp}</span></div>${bar(r.paham, cp)}<p class="small muted">${r.ben} jawaban benar dari ${r.tot} soal kuis.</p>
   <table class="rptop"><tr><th>Topik</th><th>Benar</th><th>%</th><th>Keterangan</th></tr>${r.topik.map(t => { const [kt, kc] = kuasai(t.p); return `<tr><td>${esc(t.k)}</td><td>${t.b}/${t.n}</td><td>${t.p}%</td><td class="${kc}">${kt}</td></tr>`; }).join("")}</table>` : `<p class="small muted">Belum ada data kuis.</p>`}
@@ -2633,6 +2634,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.36.0", "11 Des 2026", [["semua", "🎓", "Menu Kuliah tersendiri", "Pencatatan kuliah & konfirmasi kehadiran kini punya menu sendiri (🎓 Kuliah) di Beranda, terpisah dari Materi. Kehadiran kuliah ikut tercantum di rapor."]]],
   ["1.35.0", "11 Des 2026", [["koas", "🎓", "Konfirmasi kehadiran kuliah", "Setelah dokter mencatat kuliah, centang Saya ikut kuliah ini di menu Materi (batas 3 hari). Bila kuliah tidak terjadi, laporkan dengan satu tombol."], ["staf", "🎓", "Catat kuliah & upload materi", "Dokter pengisi materi kini bisa mencatat kuliah dan mengunggah slide PDF. Kuliah sah bila minimal separuh koas mengonfirmasi hadir. Materi dikelompokkan per dokter."]]],
   ["1.34.0", "11 Des 2026", [["semua", "📎", "Artikel untuk Review Article", "Party Review Article (Scholar's Review Quest) kini bisa dilampiri artikel yang perlu dibahas (PDF). Diunggah dokter, admin, atau koas; anggota Party mendapat notifikasi dan bisa membukanya di menu Quest Party."]]],
   ["1.33.0", "11 Des 2026", [["staf", "👨‍⚕️", "Tugas dokter penanggung jawab", "Dokter penanggung jawab quest kini mendapat notifikasi saat ditetapkan, dan Beranda-nya menampilkan tindakan Bagi koas & judul sampai semua koas punya Party. Koas & admin tetap bisa membantu mengisi."]]],
@@ -2820,7 +2822,8 @@ window.onApkGagal = m => { const st = $("#apkst"); if (st) st.textContent = "Gag
 // v1.35: koas — konfirmasi kehadiran kuliah yang masih dibuka
 function kulKoasCard(kul) {
   const el = $("#kulcard"); if (!el) return; const l = (kul || []).filter(k => k.buka && !k.saya && !k.lapor);
-  el.innerHTML = l.length ? `<button class="card pjr" onclick="go('materi')"><div class="lbh"><b>🎓 Konfirmasi kehadiran kuliah</b><span class="bdg amber">${l.length}</span></div>${l.map(k => `<div><span>${esc(k.judul)}</span><b>${esc(drPendek(k.dokter))}</b></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk untuk centang bila kamu ikut — batas 3 hari setelah kuliah.</p></button>` : "";
+  const bd = $("#kulBadge"); if (bd) bd.textContent = l.length || "";
+  el.innerHTML = l.length ? `<button class="card pjr" onclick="go('kuliah')"><div class="lbh"><b>🎓 Konfirmasi kehadiran kuliah</b><span class="bdg amber">${l.length}</span></div>${l.map(k => `<div><span>${esc(k.judul)}</span><b>${esc(drPendek(k.dokter))}</b></div>`).join("")}<p class="small muted" style="margin:6px 0 0">Ketuk untuk centang bila kamu ikut — batas 3 hari setelah kuliah.</p></button>` : "";
 }
 function pjRingkas(pembagian) {
   const el = $("#pjcard"); if (!el) return; const rows = pembagian || [], pendek = n => String(n || "").replace(/,.*$/, "").replace(/^dr\.\s*(Hj\.\s*)?/i, "dr. ");
@@ -2942,10 +2945,21 @@ function itemKuliah(k) {
     ${admin || milik ? `<div class="two" style="margin-top:6px">${admin ? `<button class="btn sm ghost" onclick="koreksiKuliah('${k.id}')">✏️ Koreksi hadir</button>` : ""}<button class="btn sm ghost" onclick="hapusKuliah('${k.id}')">🗑 Hapus sesi</button></div>` : ""}</div></div>`;
 }
 function drawMateri(d) {
-  const el = $("#ml"); if (!el) return; const kul = d.kuliah || [], staf = isStaff();
-  el.innerHTML = (staf ? `<div class="card"><b>👨‍⚕️ Untuk dokter pengisi materi</b><p class="small muted" style="margin-top:2px">Setelah memberi kuliah, tekan <b>Catat kuliah</b>. Kuliah sah bila minimal separuh koas mengonfirmasi hadir dari akun masing-masing (batas 3 hari). Slide boleh diunggah, boleh tidak — wajib PDF bila diunggah.</p><div class="two"><button class="btn" onclick="formKuliah()">🎓 Catat kuliah</button><button class="btn ghost" onclick="formMateri()">📤 Upload materi (PDF)</button></div></div>` : "")
-    + (kul.length || !staf ? `<div class="sec">🎓 Sesi kuliah gelombang ini</div>${kul.length ? kul.map(itemKuliah).join("") : `<p class="small muted">Belum ada sesi kuliah yang dicatat.</p>`}` : "")
+  const el = $("#ml"); if (!el) return;
+  el.innerHTML = (isStaff() ? `<div class="card"><b>📤 Slide materi (PDF)</b><p class="small muted" style="margin-top:2px">Unggah sekali, bisa dipakai lagi di gelombang berikutnya. Kuliahnya dicatat di menu <b>🎓 Kuliah</b>.</p><button class="btn" onclick="formMateri()">📤 Upload materi (PDF)</button></div>` : "")
     + (d.materi && d.materi.length ? grupMateri(d.materi, itemMateri) : kosong("Belum ada materi", "", "kosong"));
+}
+// v1.36: menu khusus Kuliah — catat (dokter/admin), konfirmasi hadir (koas), status sah
+ROUTES.kuliah = async () => {
+  shell("Kuliah", `<div id="ml">${SK(4)}</div>`);
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { CACHE.matD = d; drawKuliah(d); });
+};
+function drawKuliah(d) {
+  const el = $("#ml"); if (!el) return; const kul = d.kuliah || [], staf = isStaff();
+  el.innerHTML = (staf
+      ? `<div class="card"><b>👨‍⚕️ Untuk dokter pengisi materi</b><p class="small muted" style="margin-top:2px">Setelah memberi kuliah, tekan <b>Catat kuliah</b>. Kuliah sah bila minimal separuh koas mengonfirmasi hadir dari akun masing-masing (batas 3 hari). Slide boleh diunggah, boleh tidak — wajib PDF bila diunggah.</p><button class="btn" onclick="formKuliah()">🎓 Catat kuliah</button></div>`
+      : `<div class="card small">Setelah dokter mencatat kuliah, centang <b>✅ Saya ikut kuliah ini</b> paling lambat 3 hari setelah kuliah. Kuliah sah bila minimal separuh koas mengonfirmasi. Bila kuliah tidak terjadi, tekan <b>⚠️ Kuliah ini tidak terjadi</b>.</div>`)
+    + `<div class="sec">🎓 Sesi kuliah gelombang ini</div>${kul.length ? kul.map(itemKuliah).join("") : kosong("Belum ada kuliah tercatat", staf ? "Tekan Catat kuliah setelah memberi kuliah." : "Sesi muncul di sini setelah dokter mencatat kuliah.", "kosong")}`;
 }
 async function pdfB64(f, maks) {
   if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) throw new Error("File harus PDF");
@@ -2993,7 +3007,7 @@ function koreksiKuliah(id) {
 }
 async function kirimKoreksi(id) { const hadir = [...document.querySelectorAll(".kkh:checked")].map(c => c.value).join(","); closeModal(); await run(() => api("koreksiKuliah", { id, hadir })); toast("Koreksi tersimpan ✓"); render(); }
 ROUTES.kelolamateri = async () => {
-  shell("Kelola Materi", `<div class="card"><label>Judul</label><input id="mj" placeholder="mis. Terapi Cairan & Syok">
+  shell("Kelola Materi", `<div class="card"><b>📤 Upload slide (PDF)</b><p class="small muted" style="margin-top:2px">Tercatat atas nama dokter yang mengunggah.</p><button class="btn" onclick="CACHE.matD=null;formMateri()">📤 Upload materi (PDF)</button></div><div class="card"><b>🔗 Tambah dari link Drive</b><label>Judul</label><input id="mj" placeholder="mis. Terapi Cairan & Syok">
   <label>Kategori</label><select id="mk"><option>Materi</option><option>Referensi</option><option>Template</option></select>
   <label>Link Google Drive (set "Siapa saja yang memiliki link")</label><input id="mu" placeholder="https://drive.google.com/…">
   <button class="btn" onclick="addMateri()">Tambah materi</button></div>
@@ -3142,7 +3156,7 @@ function statusBagi() {
   const bar = KATEGORI.map(k => { const sudah = ks.filter(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim)))), belum = ks.filter(x => !sudah.includes(x)), ok = sudah.length === n;
     return `<div class="row bagi"><span class="ic">${ok ? "✅" : "⏳"}</span><div><b>${k.ic} ${k.quest}</b><span class="small muted">${k.asli} · ${sudah.length}/${n} koas sudah punya Party${pjMap()[k.bagi] ? "" : " · dokter belum ditentukan"}${!ok && belum.length <= 6 ? " · belum: " + esc(belum.map(x => String(x.nama).split(" ")[0]).join(", ")) : ""}</span></div></div>`; }).join("");
   const kul = CACHE.kulBagi || [], kSah = kul.filter(k => k.sah).length, mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing, mat = !!mDr && kSah > 0, semua = KATEGORI.every(k => pjMap()[k.bagi] && ks.every(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim))))) && mat;
-  return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<button class="row bagi" onclick="go('materi')"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${!mDr ? "dokter belum ditentukan" : esc(String(mDr).replace(/,.*$/, "")) + " · " + (kSah ? kSah + " kuliah terverifikasi" : kul.length ? kul.length + " kuliah menunggu konfirmasi koas" : "belum ada kuliah tercatat")}</span></div><span class="go">›</span></button></div>`;
+  return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<button class="row bagi" onclick="go('kuliah')"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${!mDr ? "dokter belum ditentukan" : esc(String(mDr).replace(/,.*$/, "")) + " · " + (kSah ? kSah + " kuliah terverifikasi" : kul.length ? kul.length + " kuliah menunggu konfirmasi koas" : "belum ada kuliah tercatat")}</span></div><span class="go">›</span></button></div>`;
 }
 function pjCard() {
   const pj = pjMap(), pendek = n => String(n || "").replace(/,.*$/, ""), materi = BAGI.filter(x => x.jenis === "Materi").map(x => pendek(x.pembimbing));
