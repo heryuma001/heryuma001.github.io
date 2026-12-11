@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.33.0";
+const APP_VERSION = "1.33.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -3057,7 +3057,7 @@ function pjMap() { const m = {}; BAGI.filter(isPJ).forEach(x => m[x.jenis] = x.p
 function statusBagi() {
   const ks = CACHE.koas || [], n = ks.length; if (!n) return "";
   const bar = KATEGORI.map(k => { const sudah = ks.filter(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim)))), belum = ks.filter(x => !sudah.includes(x)), ok = sudah.length === n;
-    return `<div class="row bagi"><span class="ic">${ok ? "✅" : "⏳"}</span><div><b>${k.ic} ${k.quest}</b><span class="small muted">${k.asli}</span><span class="small muted">${sudah.length}/${n} koas sudah punya Party${pjMap()[k.bagi] ? "" : " · dokter belum ditentukan"}${!ok && belum.length <= 6 ? " · belum: " + esc(belum.map(x => String(x.nama).split(" ")[0]).join(", ")) : ""}</span></div></div>`; }).join("");
+    return `<div class="row bagi"><span class="ic">${ok ? "✅" : "⏳"}</span><div><b>${k.ic} ${k.quest}</b><span class="small muted">${k.asli} · ${sudah.length}/${n} koas sudah punya Party${pjMap()[k.bagi] ? "" : " · dokter belum ditentukan"}${!ok && belum.length <= 6 ? " · belum: " + esc(belum.map(x => String(x.nama).split(" ")[0]).join(", ")) : ""}</span></div></div>`; }).join("");
   const mat = BAGI.some(x => x.jenis === "Materi"), semua = KATEGORI.every(k => pjMap()[k.bagi] && ks.every(x => BAGI.some(b => b.jenis === k.bagi && splitNims(b.nim).some(m => sameNim(m, x.nim))))) && mat;
   return `<div class="card"><div class="lbh"><b>📋 Status penugasan</b><span class="bdg ${semua ? "green" : "amber"}">${semua ? "Lengkap ✓" : "Belum lengkap"}</span></div>${bar}<div class="row bagi"><span class="ic">${mat ? "✅" : "⏳"}</span><div><b>👨‍⚕️ Materi / Kuliah</b><span class="small muted">${mat ? "dokter sudah ditentukan" : "dokter belum ditentukan"}</span></div></div></div>`;
 }
