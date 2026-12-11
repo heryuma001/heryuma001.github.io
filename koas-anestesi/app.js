@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.33.1";
+const APP_VERSION = "1.34.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -308,8 +308,8 @@ window.addEventListener("popstate", e => {
 });
 function ask(msg) { return new Promise(res => { modal(`<p style="font-size:16px">${esc(msg)}</p><div class="two"><button class="btn ghost" id="an">Batal</button><button class="btn" id="ay">Ya</button></div>`); $("#an").onclick = () => { closeModal(); res(false); }; $("#ay").onclick = () => { closeModal(); res(true); }; }); }
 function b64ToBlob(b64) { const bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: "application/pdf" }); }
-async function bukaFile(id, unduh) {
-  const f = await run(() => api("getFile", { id }));
+async function bukaFile(id, unduh, aksi = "getFile") {
+  const f = await run(() => api(aksi, { id, gelombangId: isStaff() ? S.gid : S.gelombangId }));
   if (NATIVE) { NATIVE.saveFile(f.name, f.base64, "application/pdf", !unduh); return; }
   const url = URL.createObjectURL(b64ToBlob(f.base64));
   const a = document.createElement("a"); a.href = url; if (unduh) a.download = f.name; else a.target = "_blank";
@@ -2630,6 +2630,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.34.0", "11 Des 2026", [["semua", "📎", "Artikel untuk Review Article", "Party Review Article (Scholar's Review Quest) kini bisa dilampiri artikel yang perlu dibahas (PDF). Diunggah dokter, admin, atau koas; anggota Party mendapat notifikasi dan bisa membukanya di menu Quest Party."]]],
   ["1.33.0", "11 Des 2026", [["staf", "👨‍⚕️", "Tugas dokter penanggung jawab", "Dokter penanggung jawab quest kini mendapat notifikasi saat ditetapkan, dan Beranda-nya menampilkan tindakan Bagi koas & judul sampai semua koas punya Party. Koas & admin tetap bisa membantu mengisi."]]],
   ["1.32.5", "11 Des 2026", [["semua", "👨‍⚕️", "Dokter penanggung jawab di Beranda", "Beranda kini menampilkan dokter penanggung jawab tiap tugas: Case Review, Jurnal, Penyuluhan, dan Materi/Kuliah."]]],
   ["1.32.4", "11 Des 2026", [["semua", "📋", "Status penugasan", "Di menu Quest Party kini tampil status penugasan: berapa koas yang sudah punya Party di tiap quest, siapa yang belum, dan tanda Lengkap ✓ bila semuanya sudah terbagi."]]],
@@ -3020,7 +3021,7 @@ ROUTES.pembagian = async () => {
   BAGI_UBAH = false;
   await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
     if (BAGI_UBAH || !$("#pb")) return;               // jangan timpa isian yang sedang diedit
-    BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing }));
+    BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" }));
     CACHE.koas = d.koas || store.get("koasPub_" + gid, []);
     if (!d.koas) api("listKoasPublik", { gelombangId: gid }).then(l => { store.set("koasPub_" + gid, l); if (!BAGI_UBAH && JSON.stringify(l) !== JSON.stringify(CACHE.koas)) { CACHE.koas = l; drawBagi(); } }).catch(() => {});
     drawBagi();
@@ -3033,7 +3034,7 @@ function drawBagi() {
     const isi = items.map(({ x, i }) => j === "Materi"
       ? `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(x.pembimbing || "-")}</b><span class="small muted">Dokter pengisi materi</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`
       : `<div class="row bagi ${!isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)) ? "me" : ""}"><div><b>${esc(x.topik || "-")}</b>
-        <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span></div>
+        <span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).length ? splitNims(x.nim).map(n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : koasNama(n)).join(", ") : "belum ditentukan")} · 👨‍⚕️ ${esc(x.pembimbing || "-")}</span>${j === "Journal Reading" ? artikelBaris(x, i) : ""}</div>
         <button class="ib sm" onclick="BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()">✕</button></div>`).join("");
     const kq = KATEGORI.find(k => k.bagi === j);
     return `<div class="sec">${kq ? `${kq.ic} ${kq.quest} <small class="muted">(${kq.asli})</small>` : "👨‍⚕️ Materi"}</div>${isi || `<p class="small muted">Belum ada Party.</p>`}`;
@@ -3100,6 +3101,19 @@ function addBagi() {
     BAGI.push({ jenis, topik, nim, pembimbing });
   }
   BAGI_UBAH = true; drawBagi(); toast("Ditambahkan — tekan Simpan semua");
+}
+// v1.34: artikel sumber Review Article — diunggah dokter/admin/koas, dibuka semua koas & staf
+function artikelBaris(x, i) {
+  const ada = x.artikelId, unggah = `<label class="lnk artup">📎 ${ada ? "Ganti" : "Upload artikel yang dibahas"} (PDF)<input type="file" accept="application/pdf" hidden onchange="unggahArtikel(${i}, this)"></label>`;
+  return `<span class="artrow">${ada ? `<button class="lnk" onclick="bukaFile('${esc(x.artikelId)}', false, 'getArtikel')">📄 ${esc(String(x.artikelNama || "Artikel").replace(/^Artikel_/, ""))}</button> · ` : `<span class="small muted">Belum ada artikel · </span>`}${unggah}</span>`;
+}
+async function unggahArtikel(i, inp) {
+  const f = inp.files && inp.files[0]; inp.value = ""; if (!f) return; const x = BAGI[i]; if (!x) return;
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return toast("File harus PDF", true);
+  if (f.size > 10 * 1024 * 1024) return toast("Ukuran PDF maksimal 10 MB", true);
+  const base64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+  const o = await run(() => api("uploadArtikel", { gelombangId: isStaff() ? S.gid : S.gelombangId, base64, nama: f.name, topik: x.topik, nims: x.nim }));
+  Object.assign(x, { artikelId: o.artikelId, artikelNama: o.artikelNama }); await saveBagi(); drawBagi(); toast("Artikel terunggah ✓ — anggota Party diberi tahu");
 }
 async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); BAGI_UBAH = false; toast("Pembagian disimpan ✓"); }
 
