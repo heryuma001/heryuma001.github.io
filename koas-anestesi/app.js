@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.32.1";
+const APP_VERSION = "1.32.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -3041,11 +3041,13 @@ function pjCard() {
   const baris = KATEGORI.map(k => true   // v1.32.1: koas & admin juga boleh mengisi (mis. bila dokter berhalangan)
     ? `<label>${k.ic} ${k.quest} <small class="muted">(${k.asli})</small></label><select id="pj_${k.id}"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${pj[k.bagi] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`
     : `<div class="row bagi"><span class="ic">${k.ic}</span><div><b>${k.quest}</b><span class="small muted">${k.asli} · 👨‍⚕️ ${esc(pendek(pj[k.bagi]) || "belum ditentukan")}</span></div></div>`).join("");
-  const kul = `<div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>Materi / Kuliah</b><span class="small muted">${materi.length ? esc(materi.join(", ")) : "belum ditentukan"} · atur lewat form di bawah (jenis: Materi)</span></div></div>`;
+  const mSet = BAGI.filter(x => x.jenis === "Materi").map(x => x.pembimbing);
+  const kul = `<label>👨‍⚕️ Materi / Kuliah <small class="muted">(boleh lebih dari satu dokter)</small></label><div class="cklist">${DPK_LIST.map(n => `<label class="ck"><input type="checkbox" class="pjm" value="${esc(n)}" ${mSet.includes(n) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div>`;
   return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Bisa diisi dokter, admin, maupun koas. Saat koas membentuk Party, dokternya terisi otomatis." : "Sesuai pembagian SMF Anestesi — kamu juga bisa mengisi/mengubahnya bila dokter berhalangan. Saat membentuk Party, dokternya terisi otomatis."}</p>${baris}${kul}<button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button></div>`;
 }
 async function simpanPJ() {
-  BAGI = BAGI.filter(x => !isPJ(x));
+  BAGI = BAGI.filter(x => !isPJ(x) && x.jenis !== "Materi");
+  document.querySelectorAll(".pjm:checked").forEach(c => BAGI.push({ jenis: "Materi", topik: "", nim: "", pembimbing: c.value }));
   KATEGORI.forEach(k => { const v = $("#pj_" + k.id) && $("#pj_" + k.id).value; if (v) BAGI.push({ jenis: k.bagi, topik: "", nim: "", pembimbing: v }); });
   await saveBagi(); drawBagi();
 }
