@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.38.1";
+const APP_VERSION = "1.38.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2323,13 +2323,17 @@ async function cetakPDF() {
   const tema = document.documentElement.dataset.theme, buka = [...el.querySelectorAll("details:not([open])")];
   await run(async () => {
     await muatSkrip(new URL("html2pdf.bundle.min.js", location.href).href);
-    document.documentElement.dataset.theme = "light"; buka.forEach(d => d.open = true); document.body.classList.add("cetakpdf");
+    document.documentElement.dataset.theme = "light"; buka.forEach(d => d.open = true);
+    // salinan di pojok kiri atas dokumen, lebar tetap seperti kertas A4: hasil tidak bergeser walau halaman sedang digulir
+    const box = document.createElement("div"); box.style.cssText = "width:720px;background:#fff;color:#0f172a";
+    box.appendChild(el.cloneNode(true)); box.querySelectorAll(".noprint").forEach(x => x.remove());
+    const sx = scrollX, sy = scrollY; scrollTo(0, 0);
     try {
       const uri = await window.html2pdf().set({ margin: [10, 8, 12, 8], filename: nama, image: { type: "jpeg", quality: .95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", ignoreElements: x => x.classList && x.classList.contains("noprint") },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"], avoid: [".card", "tr", ".rpgrid"] } }).from(el).outputPdf("datauristring");
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"], avoid: [".card", "tr", ".rpgrid", ".rphead"] } }).from(box).outputPdf("datauristring");
       NATIVE.saveFile(nama, uri.split(",")[1], "application/pdf", true);
-    } finally { document.documentElement.dataset.theme = tema; buka.forEach(d => d.open = false); document.body.classList.remove("cetakpdf"); }
+    } finally { box.remove(); scrollTo(sx, sy); document.documentElement.dataset.theme = tema; buka.forEach(d => d.open = false); }
   });
 }
 ROUTES.rapor = async (nim) => {
@@ -2682,6 +2686,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.38.2", "14 Des 2026", [["staf", "🖨️", "PDF rapor lebih rapi", "PDF rapor dari aplikasi HP kini dimulai dari atas halaman dan memuat seluruh isi rapor, tidak terpotong lagi."]]],
   ["1.38.1", "14 Des 2026", [["staf", "🖨️", "Cetak rapor dari aplikasi HP", "Tombol Cetak / PDF di Rapor, Rapor Kelompok, dan Rapor DPK kini berfungsi di aplikasi Android: PDF dibuat di HP lalu bisa disimpan atau dibagikan."]]],
   ["1.38.0", "11 Des 2026", [["koas", "📚", "Bank soal kuis harian bertambah", "Mulai 12 Des, kuis harian mengambil dari 477 soal (sebelumnya 207), disusun dari materi kuliah. Soal yang belum pernah kamu kerjakan selalu didahulukan, jadi tidak ada soal berulang sampai akhir stase."], ["koas", "👼", "Kisi-kisi semua Guardian masuk kuis", "Soal kisi-kisi ujian lisan dari semua Guardian kini bisa muncul di kuis harianmu. Bisikan Angel of Wisdom tetap hanya muncul untuk soal dari Guardian Guild-mu sendiri."], ["staf", "📚", "Bank soal & kisi-kisi untuk semua koas", "Bank soal kuis harian kini 477 soal dari materi kuliah; tiap koas tidak mendapat soal berulang selama stase. Soal kisi-kisi dari semua DPK ikut keluar di kuis semua koas, tetapi bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.37.0", "11 Des 2026", [["staf", "📝", "Tab Bimbingan sesuai penugasan", "Menu Bimbingan kini menampilkan tab sesuai tugas Anda bulan ini — mis. 🩺 Case Review, 📰 Journal Reading, atau 🎓 Kuliah — lengkap dengan progres koas. Tab Semua tugas tetap ada untuk memantau semuanya."]]],
