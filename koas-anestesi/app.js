@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.38.0";
+const APP_VERSION = "1.38.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2313,7 +2313,25 @@ function raporHTML(r, bisaCatat) {
   <p class="rpfoot">Rapor ini disusun otomatis dari aktivitas koas di aplikasi Koas Anestesi pada ${tgl(new Date())}.</p></div>`;
 }
 async function simpanCatatan(nim) { await run(() => api("simpanCatatanRapor", { gelombangId: S.gid, nim, catatan: $("#rpcat").value })); dcClear(); toast("Catatan tersimpan ✓"); render(); }
-const RP_BTN = `<div class="two noprint"><button class="btn ghost" onclick="history.back()">‹ Kembali</button><button class="btn" onclick="window.print()">🖨️ Cetak / PDF</button></div>`;
+const RP_BTN = `<div class="two noprint"><button class="btn ghost" onclick="history.back()">‹ Kembali</button><button class="btn" onclick="cetakPDF()">🖨️ Cetak / PDF</button></div>`;
+// Cetak / PDF: di browser memakai dialog cetak; di APK (WebView tidak mendukung window.print) PDF dibuat di HP lalu disimpan/dibuka lewat aplikasi.
+function muatSkrip(src) { return new Promise((ok, gagal) => { if ([...document.scripts].some(x => x.src === src)) return ok(); const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = () => gagal(new Error("Gagal memuat pembuat PDF. Periksa koneksi internet.")); document.head.appendChild(el); }); }
+async function cetakPDF() {
+  if (!NATIVE || !NATIVE.saveFile) { window.print(); return; }
+  const el = $("main .rapor") || $("main"); if (!el) return;
+  const judul = (($("header .t1") || {}).textContent || "Rapor").trim(), nama = `${judul} ${hariIni()}.pdf`.replace(/[^\w .-]+/g, " ").replace(/\s+/g, " ");
+  const tema = document.documentElement.dataset.theme, buka = [...el.querySelectorAll("details:not([open])")];
+  await run(async () => {
+    await muatSkrip(new URL("html2pdf.bundle.min.js", location.href).href);
+    document.documentElement.dataset.theme = "light"; buka.forEach(d => d.open = true); document.body.classList.add("cetakpdf");
+    try {
+      const uri = await window.html2pdf().set({ margin: [10, 8, 12, 8], filename: nama, image: { type: "jpeg", quality: .95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", ignoreElements: x => x.classList && x.classList.contains("noprint") },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"], avoid: [".card", "tr", ".rpgrid"] } }).from(el).outputPdf("datauristring");
+      NATIVE.saveFile(nama, uri.split(",")[1], "application/pdf", true);
+    } finally { document.documentElement.dataset.theme = tema; buka.forEach(d => d.open = false); document.body.classList.remove("cetakpdf"); }
+  });
+}
 ROUTES.rapor = async (nim) => {
   const staf = S.role !== "koas"; nim = staf ? nim : S.nim;
   shell(staf ? "Rapor Koas" : "Rapor Stase Saya", `<div id="rpw">${SK(4)}</div>`); await gelPastikan();
@@ -2388,7 +2406,7 @@ ROUTES.kinerja = async (bulan) => {
       <p class="small muted">Apresiasi: 🌟 ${k.bintang} bintang · 🩺 ${k.skill} lencana · 🎁 ${k.kotak} kotak · 👋 ${k.colek} colek</p></details>`).join("")}
     <div class="sec">🟢 Staf terakhir aktif</div><div class="card">${online.length ? online.map(s => `<div class="row" style="border:0;padding:6px 0"><div><b>${esc(dpkDari(s.nama))}</b></div>${aktifTeks({ aktif: s.aktif }, null)}</div>`).join("") : `<p class="small muted">Belum ada data. Tercatat sejak server v18.</p>`}</div>
     <p class="small muted">Waktu koreksi dan respons presentasi dihitung untuk aktivitas sejak server v18 dipasang.</p>
-    <button class="btn noprint" onclick="window.print()">🖨️ Cetak laporan</button>`;
+    <button class="btn noprint" onclick="cetakPDF()">🖨️ Cetak laporan</button>`;
   });
 };
 
@@ -2664,6 +2682,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.38.1", "14 Des 2026", [["staf", "🖨️", "Cetak rapor dari aplikasi HP", "Tombol Cetak / PDF di Rapor, Rapor Kelompok, dan Rapor DPK kini berfungsi di aplikasi Android: PDF dibuat di HP lalu bisa disimpan atau dibagikan."]]],
   ["1.38.0", "11 Des 2026", [["koas", "📚", "Bank soal kuis harian bertambah", "Mulai 12 Des, kuis harian mengambil dari 477 soal (sebelumnya 207), disusun dari materi kuliah. Soal yang belum pernah kamu kerjakan selalu didahulukan, jadi tidak ada soal berulang sampai akhir stase."], ["koas", "👼", "Kisi-kisi semua Guardian masuk kuis", "Soal kisi-kisi ujian lisan dari semua Guardian kini bisa muncul di kuis harianmu. Bisikan Angel of Wisdom tetap hanya muncul untuk soal dari Guardian Guild-mu sendiri."], ["staf", "📚", "Bank soal & kisi-kisi untuk semua koas", "Bank soal kuis harian kini 477 soal dari materi kuliah; tiap koas tidak mendapat soal berulang selama stase. Soal kisi-kisi dari semua DPK ikut keluar di kuis semua koas, tetapi bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.37.0", "11 Des 2026", [["staf", "📝", "Tab Bimbingan sesuai penugasan", "Menu Bimbingan kini menampilkan tab sesuai tugas Anda bulan ini — mis. 🩺 Case Review, 📰 Journal Reading, atau 🎓 Kuliah — lengkap dengan progres koas. Tab Semua tugas tetap ada untuk memantau semuanya."]]],
   ["1.36.0", "11 Des 2026", [["semua", "🎓", "Menu Kuliah tersendiri", "Pencatatan kuliah & konfirmasi kehadiran kini punya menu sendiri (🎓 Kuliah) di Beranda, terpisah dari Materi. Kehadiran kuliah ikut tercantum di rapor."]]],
