@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.38.2";
+const APP_VERSION = "1.39.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -1292,12 +1292,12 @@ function pfSet(patch) {
 }
 const BINGKAI = [
   ["", "Tanpa bingkai", "Polos"],
-  ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mythic"],
+  ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mythic"], ["guardian", "Moonlight Guardian", "Capai Level 8 · Guardian of Sleep"], ["lord", "Royal Airway", "Capai Level 9 · Lord of the Airway"], ["immortal", "Immortal Phoenix", "Capai Level 10 · Immortal Anesthesiologist"],
   ["mahkota", "Mahkota", "Jadi juara mingguan"], ["aurora", "Aurora", "Super langka — hanya dari kotak misteri"], ["galaxy", "Galaxy", "Super langka — hanya dari kotak misteri"], ["annihilator", "Boss Annihilator", "Eksklusif — tumbangkan semua boss"]
 ];
 function bkMilikSaya(dk) {
   const lv = hitungXP(dk || PF_DK || {}).lv, pf = pfGet(dk), own = new Set([""]);
-  if (lv >= 3) own.add("perak"); if (lv >= 5) own.add("amethyst"); if (lv >= 7) own.add("inferno");
+  if (lv >= 3) own.add("perak"); if (lv >= 5) own.add("amethyst"); if (lv >= 7) own.add("inferno"); if (lv >= 8) own.add("guardian"); if (lv >= 9) own.add("lord"); if (lv >= 10) own.add("immortal");
   if (achMilik(dk || PF_DK)["king"]) own.add("mahkota"); if (achMilik(dk || PF_DK)["annihilator"]) own.add("annihilator"); (pf.bkMilik || []).forEach(x => own.add(x));
   return own;
 }
@@ -1306,7 +1306,7 @@ function bkOf(nim) {
   return BKMAP[normNim(nim)] || "";
 }
 function bingkai(html, nim, sz) { const b = nim !== undefined ? bkOf(nim) : ""; return b ? bkHtml(b, html, sz) : html; }
-function bkHtml(b, html, sz) { return b === "annihilator" ? `<span class="bkw bk-annihilator" style="--sz:${sz}px">${html}<img class="bkimg" src="bk-annihilator.webp" alt=""></span>` : `<span class="bkw bk-${b}" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}</span>`; }
+function bkHtml(b, html, sz) { if (b === "immortal") return `<span class="bkw bk-immortal" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}<i class="bkx"></i><i class="bkx bkx2"></i></span>`; return b === "annihilator" ? `<span class="bkw bk-annihilator" style="--sz:${sz}px">${html}<img class="bkimg" src="bk-annihilator.webp" alt=""></span>` : `<span class="bkw bk-${b}" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}</span>`; }
 // ---------------- KARTU LEGENDA & CLINICAL PEARL ----------------
 const LEGENDA = [
   ["William T.G. Morton", "1846", "Mendemonstrasikan anestesi eter di depan publik di Massachusetts General Hospital, 16 Oktober 1846 — kini dikenang sebagai Ether Day."],
@@ -2686,6 +2686,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.39.0", "14 Des 2026", [["koas", "🔥", "Bingkai Mythic tertinggi", "Tiga bingkai avatar baru: Moonlight Guardian (Lv8), Royal Airway (Lv9), dan Immortal Phoenix (Lv10), bingkai api abadi paling istimewa. Pasang lewat menu Etalase & bingkai."], ["staf", "🔥", "Bingkai Mythic tertinggi", "Koas Lv8–Lv10 kini bisa memasang bingkai Moonlight Guardian, Royal Airway, dan Immortal Phoenix."]]],
   ["1.38.2", "14 Des 2026", [["staf", "🖨️", "PDF rapor lebih rapi", "PDF rapor dari aplikasi HP kini dimulai dari atas halaman dan memuat seluruh isi rapor, tidak terpotong lagi."]]],
   ["1.38.1", "14 Des 2026", [["staf", "🖨️", "Cetak rapor dari aplikasi HP", "Tombol Cetak / PDF di Rapor, Rapor Kelompok, dan Rapor DPK kini berfungsi di aplikasi Android: PDF dibuat di HP lalu bisa disimpan atau dibagikan."]]],
   ["1.38.0", "11 Des 2026", [["koas", "📚", "Bank soal kuis harian bertambah", "Mulai 12 Des, kuis harian mengambil dari 477 soal (sebelumnya 207), disusun dari materi kuliah. Soal yang belum pernah kamu kerjakan selalu didahulukan, jadi tidak ada soal berulang sampai akhir stase."], ["koas", "👼", "Kisi-kisi semua Guardian masuk kuis", "Soal kisi-kisi ujian lisan dari semua Guardian kini bisa muncul di kuis harianmu. Bisikan Angel of Wisdom tetap hanya muncul untuk soal dari Guardian Guild-mu sendiri."], ["staf", "📚", "Bank soal & kisi-kisi untuk semua koas", "Bank soal kuis harian kini 477 soal dari materi kuliah; tiap koas tidak mendapat soal berulang selama stase. Soal kisi-kisi dari semua DPK ikut keluar di kuis semua koas, tetapi bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
