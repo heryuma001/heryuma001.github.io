@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.39.1";
+const APP_VERSION = "1.39.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2187,7 +2187,7 @@ async function kirimPgGuild() { const isi = $("#pgg").value.trim(); if (!isi) re
 function kisiCard(d) {
   if (d.server < 20) return "";
   const milik = (d.kisi || []).filter(k => k.dpk === S.nama);
-  return `<div class="card"><b>🗝️ Kisi-kisi Ujian Lisan</b><p class="small muted">Silakan tuliskan pokok bahasan atau contoh pertanyaan yang biasa Anda ajukan saat ujian lisan, dengan format bebas. Kisi-kisi ini <b>bersifat rahasia</b> (tidak dapat dilihat koas) dan akan diolah menjadi latihan soal "Bisikan Angel of Wisdom" khusus untuk koas bimbingan Anda.</p>
+  return `<div class="card"><b>🗝️ Kisi-kisi Ujian Lisan</b><p class="small muted">Silakan tuliskan pokok bahasan atau contoh pertanyaan yang biasa Anda ajukan saat ujian lisan, dengan format bebas. Kisi-kisi ini <b>bersifat rahasia</b> (tidak dapat dilihat koas) dan akan diolah menjadi soal pilihan ganda yang keluar di <b>kuis harian semua koas</b>. Petunjuk "Bisikan Angel of Wisdom" hanya muncul untuk <b>koas bimbingan Anda</b>.</p>
   <textarea id="kisi" rows="6" placeholder="Contoh:\n1. Primary dan secondary survey pada trauma\n2. Interpretasi analisis gas darah\n3. Penanganan syok hemoragik"></textarea><button class="btn" onclick="kirimKisi()">Kirim kisi-kisi</button>
   ${milik.length ? `<div class="sec" style="margin-top:10px">Riwayat kiriman Anda</div>` + milik.map(k => `<details class="bsk"><summary>${tgl(k.waktu)} · ${k.status === "diolah" ? "✅ sudah diolah menjadi soal Bisikan" : "⏳ menunggu diolah"}</summary><div class="small" style="white-space:pre-wrap">${esc(k.isi)}</div></details>`).join("") : ""}</div>`;
 }
@@ -2686,6 +2686,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.39.2", "16 Des 2026", [["staf", "🗝️", "Keterangan kisi-kisi diperbarui", "Kartu Kisi-kisi Ujian Lisan kini menjelaskan bahwa soal hasil olahan keluar di kuis harian semua koas, sedangkan Bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.39.1", "15 Des 2026", [["staf", "📜", "Pengumuman khusus Guild lebih privat", "Pengumuman yang ditujukan ke koas bimbingan seorang DPK kini hanya terlihat oleh DPK tersebut dan admin. Tombol hapus hanya muncul pada pengumuman milik sendiri."]]],
   ["1.39.0", "14 Des 2026", [["koas", "🔥", "Bingkai Mythic tertinggi", "Tiga bingkai avatar baru: Moonlight Guardian (Lv8), Royal Airway (Lv9), dan Immortal Phoenix (Lv10), bingkai api abadi paling istimewa. Pasang lewat menu Etalase & bingkai."], ["staf", "🔥", "Bingkai Mythic tertinggi", "Koas Lv8–Lv10 kini bisa memasang bingkai Moonlight Guardian, Royal Airway, dan Immortal Phoenix."]]],
   ["1.38.2", "14 Des 2026", [["staf", "🖨️", "PDF rapor lebih rapi", "PDF rapor dari aplikasi HP kini dimulai dari atas halaman dan memuat seluruh isi rapor, tidak terpotong lagi."]]],
