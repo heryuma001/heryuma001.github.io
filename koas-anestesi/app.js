@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.39.0";
+const APP_VERSION = "1.39.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2686,6 +2686,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.39.1", "15 Des 2026", [["staf", "📜", "Pengumuman khusus Guild lebih privat", "Pengumuman yang ditujukan ke koas bimbingan seorang DPK kini hanya terlihat oleh DPK tersebut dan admin. Tombol hapus hanya muncul pada pengumuman milik sendiri."]]],
   ["1.39.0", "14 Des 2026", [["koas", "🔥", "Bingkai Mythic tertinggi", "Tiga bingkai avatar baru: Moonlight Guardian (Lv8), Royal Airway (Lv9), dan Immortal Phoenix (Lv10), bingkai api abadi paling istimewa. Pasang lewat menu Etalase & bingkai."], ["staf", "🔥", "Bingkai Mythic tertinggi", "Koas Lv8–Lv10 kini bisa memasang bingkai Moonlight Guardian, Royal Airway, dan Immortal Phoenix."]]],
   ["1.38.2", "14 Des 2026", [["staf", "🖨️", "PDF rapor lebih rapi", "PDF rapor dari aplikasi HP kini dimulai dari atas halaman dan memuat seluruh isi rapor, tidak terpotong lagi."]]],
   ["1.38.1", "14 Des 2026", [["staf", "🖨️", "Cetak rapor dari aplikasi HP", "Tombol Cetak / PDF di Rapor, Rapor Kelompok, dan Rapor DPK kini berfungsi di aplikasi Android: PDF dibuat di HP lalu bisa disimpan atau dibagikan."]]],
@@ -2893,9 +2894,11 @@ function pgCard(list) {
   el.innerHTML = `<div class="pg"><div class="lbh"><b>📢 Pengumuman</b>${list.length > 2 ? `<button class="lnk" onclick="go('pengumuman')">Semua ›</button>` : ""}</div>
   ${list.slice(0, 2).map(p => `<div class="pgi ${p.untuk ? "dec" : ""} ${p.untuk && S.role === "koas" && !String(p.baca || "").split(",").some(n => sameNim(n, S.nim)) && !store.get("dec_" + p.id) ? "baru" : ""}" ${p.untuk ? `onclick="go('guild')"` : ""}>${p.untuk ? `<small class="dect">📜 GUARDIAN'S DECREE</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>`).join("")}</div>`;
 }
+// Pengumuman khusus Guild hanya terlihat oleh DPK pemilik Guild (dan admin); pengumuman umum terlihat semua
+function pgUntukSaya(p) { return !p.untuk || S.role !== "dpk" || p.untuk === S.nama || p.oleh === S.nama || dpkCocokW(p.untuk, S.nama); }
 ROUTES.pengumuman = async () => {
   shell("Pengumuman", `${isStaff() ? `<div class="card"><label style="margin-top:0">Tulis pengumuman untuk koas gelombang ini</label><textarea id="pgi" rows="4" placeholder="mis. Kuliah besok dipindah ke jam 10.00 di ruang diklat"></textarea><button class="btn" onclick="kirimPg()">📢 Kirim pengumuman</button></div>` : ""}<div id="pgl">${SK(2)}</div>`);
-  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const el = $("#pgl"); if (el) el.innerHTML = d.pengumuman.map(p => `<div class="row"><span class="ic">${p.untuk ? "📜" : "📢"}</span><div>${p.untuk ? `<small class="muted">${S.role === "koas" ? "Guardian's Decree" : "Khusus koas bimbingan " + esc(dpkDari(p.untuk))}</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>${isStaff() ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || kosong("Belum ada pengumuman", "", "kosong"); });
+  await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: S.gid } : {}, d => { const el = $("#pgl"); if (el) el.innerHTML = d.pengumuman.filter(pgUntukSaya).map(p => `<div class="row"><span class="ic">${p.untuk ? "📜" : "📢"}</span><div>${p.untuk ? `<small class="muted">${S.role === "koas" ? "Guardian's Decree" : "Khusus koas bimbingan " + esc(dpkDari(p.untuk))}</small>` : ""}<div>${esc(p.isi).replace(/\n/g, "<br>")}</div><span class="small muted">${namaStaf(p.oleh)} · ${jam(p.waktu)}</span></div>${S.role === "admin" || (isStaff() && p.oleh === S.nama) ? `<button class="ib sm" onclick="hapusPg('${p.id}')">🗑</button>` : ""}</div>`).join("") || kosong("Belum ada pengumuman", "", "kosong"); });
 };
 async function kirimPg() { const isi = $("#pgi").value.trim(); if (!isi) return toast("Isi pengumuman kosong", true); await run(() => api("addPengumuman", { gelombangId: S.gid, isi })); toast("Pengumuman terkirim"); render(); }
 async function hapusPg(id) { if (await ask("Hapus pengumuman ini?")) { await run(() => api("delPengumuman", { id })); render(); } }
