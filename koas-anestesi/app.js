@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.40.0";
+const APP_VERSION = "1.41.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -677,11 +677,11 @@ ROUTES.home = async () => {
   }
 };
 // Sorotan & pengingat untuk dokter/admin (7 hari terakhir)
-function soroStaf(d) {
-  const el = $("#soro"); if (!el || !d.sorotan) return;
-  const key = "soStaf_" + S.role + "_" + (S.nama || "") + "_" + S.gid, lihat = store.get(key, null), list = d.sorotan.filter(s => Date.now() - new Date(s.waktu) < 7 * 864e5);
-  if (lihat === null) { store.set(key, list.map(s => s.id)); }
-  const baru = lihat ? list.filter(s => !lihat.includes(s.id)) : [];
+// v1.41: notifikasi HP sorotan juga dicek tiap menit (refreshNotif), tidak hanya saat Beranda dibuka
+function soroNotif(d) {
+  if (!d || !d.sorotan || !S.gid) return;
+  const key = "soStaf_" + S.role + "_" + (S.nama || "") + "_" + S.gid, lihat = store.get(key, null); if (lihat === null) return;
+  const baru = d.sorotan.filter(s => Date.now() - new Date(s.waktu) < 7 * 864e5 && !lihat.includes(s.id));
   const sdh = store.get(key + "_n", []), blmNotif = baru.filter(s => !sdh.includes(s.id));
   if (blmNotif.length) {
     store.set(key + "_n", [...sdh, ...blmNotif.map(s => s.id)].slice(-200));
@@ -692,6 +692,14 @@ function soroStaf(d) {
     if (NATIVE) NATIVE.notify(judul, kirim.join("\n"));
     else if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification(judul, { body: kirim.join("\n"), icon: "icon-192.png", tag: "sorotan" })).catch(() => {});
   }
+}
+function soroStaf(d) {
+  if (!d.sorotan) return;
+  const key = "soStaf_" + S.role + "_" + (S.nama || "") + "_" + S.gid, lihat = store.get(key, null), list = d.sorotan.filter(s => Date.now() - new Date(s.waktu) < 7 * 864e5);
+  if (lihat === null) { store.set(key, list.map(s => s.id)); }
+  soroNotif(d);
+  const el = $("#soro"); if (!el) return;
+  const baru = lihat ? list.filter(s => !lihat.includes(s.id)) : [];
   if (!list.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="card soro"><div class="lbh"><b>✨ Sorotan & pengingat</b>${baru.length ? `<button class="lnk" onclick="store.set('${key}', ${JSON.stringify(list.map(s => s.id)).replace(/"/g, "&quot;")});soroStaf(CACHE.dash)">Tandai dibaca</button>` : ""}</div>
   ${list.slice(0, 5).map(s => `<div class="sorow ${baru.includes(s) ? "baru" : ""}"><span class="ic">${s.ic}</span><div><div>${esc(s.pesan)}</div><span class="small muted">${jam(s.waktu)}</span></div>${s.jenis === "sorot" && /sempurna/.test(s.pesan) ? `<button class="tpk" onclick="go('leaderboard')">👏</button>` : ""}</div>`).join("")}</div>`;
@@ -2696,6 +2704,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.41.0", "16 Des 2026", [["staf", "📥", "Kabar bahan kuis untuk pengelola soal", "Setiap ada materi kuliah baru (upload PDF atau link Drive) atau kisi-kisi dari DPK, pengelola bank soal langsung mendapat notifikasi di HP, kartu Sorotan & pengingat, dan email, agar segera diolah menjadi soal kuis harian."], ["staf", "🔔", "Notifikasi sorotan lebih cepat", "Sorotan & pengingat kini dicek tiap menit selama aplikasi terbuka, tidak hanya saat membuka Beranda."]]],
   ["1.40.0", "16 Des 2026", [["koas", "📚", "78 soal baru dari materi dr. Nisa", "Mulai 17 Des, kuis harian juga mengambil soal dari materi Sejarah, Ruang Lingkup & Keselamatan Pasien serta Dasar-dasar & Interpretasi EKG. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "📚", "Bank soal bertambah 78 soal", "Soal kuis harian dari materi dr. Hj. Khairunnisai T. (Sejarah & keselamatan pasien, EKG & aritmia) masuk bank mulai 17 Des 2026. Total bank kuis harian 555 soal."]]],
   ["1.39.2", "16 Des 2026", [["staf", "🗝️", "Keterangan kisi-kisi diperbarui", "Kartu Kisi-kisi Ujian Lisan kini menjelaskan bahwa soal hasil olahan keluar di kuis harian semua koas, sedangkan Bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.39.1", "15 Des 2026", [["staf", "📜", "Pengumuman khusus Guild lebih privat", "Pengumuman yang ditujukan ke koas bimbingan seorang DPK kini hanya terlihat oleh DPK tersebut dan admin. Tombol hapus hanya muncul pada pengumuman milik sendiri."]]],
@@ -3090,7 +3099,7 @@ ROUTES.kelolamateri = async () => {
 async function addMateri() {
   const judul = $("#mj").value.trim(), url = $("#mu").value.trim();
   if (!judul || !url) return toast("Judul & link wajib diisi", true);
-  await run(() => api("addMateri", { judul, kategori: $("#mk").value, url })); toast("Materi ditambahkan"); render();
+  await run(() => api("addMateri", { judul, kategori: $("#mk").value, url, gid: S.gid })); toast("Materi ditambahkan"); render();
 }
 async function syncMateri() {
   const r = await run(() => api("syncMateri"));
@@ -3432,6 +3441,7 @@ async function refreshNotif() {
   if (!isStaff() || !S.gid) return;
   try {
     const d = await api("dashboardStaff", { gelombangId: S.gid });
+    soroNotif(d);
     const unread = d.notif.filter(n => !isTrue(n.dibaca));
     ["notifBadge", "notifBadge2", "notifBadge3"].forEach(id => { const b = document.getElementById(id); if (b) { b.textContent = unread.length || ""; b.style.display = unread.length ? "flex" : "none"; } });
     const newest = d.notif[0];
