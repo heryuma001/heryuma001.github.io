@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.41.0";
+const APP_VERSION = "1.42.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -1774,8 +1774,12 @@ ROUTES.bossinfo = async () => {
 // ---------- ARENA ----------
 let BS = null;
 const bsKey = () => "boss_" + normNim(S.nim) + "_" + (BS ? BS.jumat : "");
+// v1.42: mulai boss 18 Des 2026, soal boss diambil dari 80 soal PALING SULIT menurut data jawaban kuis semua koas
+// (persentase benar terendah, disesuaikan dengan rata-rata topiknya). Diperbarui berkala dari Sheet Kuis.
+const BOSS_SULIT_MULAI = "2026-12-18", BOSS_SULIT = [11,113,14,83,162,90,117,80,6,119,364,73,10,15,37,173,65,24,97,29,60,67,71,122,131,16,158,115,118,197,430,51,204,145,47,449,9,375,376,305,313,316,66,136,36,163,52,48,3,144,125,91,110,179,180,50,141,78,84,92,265,105,109,161,165,18,401,403,420,283,291,178,181,440,443,21,100,393,62,72];
 function bossSoal(seed, tg) {
-  const rnd = seeded("boss|" + seed), urut = SOAL.slice(0, bankN(tg)).map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(bankN(tg) * .5))).map(x => x[0]);
+  const n = bankN(tg), sulit = String(tg) >= BOSS_SULIT_MULAI ? BOSS_SULIT.filter(i => i < n) : [];
+  const rnd = seeded("boss|" + seed), urut = sulit.length >= 30 ? sulit.slice() : SOAL.slice(0, n).map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(n * .5))).map(x => x[0]);
   for (let i = urut.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [urut[i], urut[j]] = [urut[j], urut[i]]; }
   return urut.slice(0, 12).map(i => { const s = SOAL[i], ord = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; } return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
 }
@@ -2704,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.42.0", "16 Des 2026", [["koas", "🐉", "Boss makin ganas", "Mulai Jumat 18 Des, boss hanya menyerang dengan soal-soal paling sulit: soal yang paling sering dijawab salah oleh koas di kuis harian. Siapkan dirimu!"], ["staf", "🐉", "Soal boss = soal tersulit", "Mulai boss 18 Des, soal boss diambil dari 80 soal dengan persentase benar terendah di kuis harian semua koas (bukan lagi berdasarkan panjang soal)."]]],
   ["1.41.0", "16 Des 2026", [["staf", "📥", "Kabar bahan kuis untuk pengelola soal", "Setiap ada materi kuliah baru (upload PDF atau link Drive) atau kisi-kisi dari DPK, pengelola bank soal langsung mendapat notifikasi di HP, kartu Sorotan & pengingat, dan email, agar segera diolah menjadi soal kuis harian."], ["staf", "🔔", "Notifikasi sorotan lebih cepat", "Sorotan & pengingat kini dicek tiap menit selama aplikasi terbuka, tidak hanya saat membuka Beranda."]]],
   ["1.40.0", "16 Des 2026", [["koas", "📚", "78 soal baru dari materi dr. Nisa", "Mulai 17 Des, kuis harian juga mengambil soal dari materi Sejarah, Ruang Lingkup & Keselamatan Pasien serta Dasar-dasar & Interpretasi EKG. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "📚", "Bank soal bertambah 78 soal", "Soal kuis harian dari materi dr. Hj. Khairunnisai T. (Sejarah & keselamatan pasien, EKG & aritmia) masuk bank mulai 17 Des 2026. Total bank kuis harian 555 soal."]]],
   ["1.39.2", "16 Des 2026", [["staf", "🗝️", "Keterangan kisi-kisi diperbarui", "Kartu Kisi-kisi Ujian Lisan kini menjelaskan bahwa soal hasil olahan keluar di kuis harian semua koas, sedangkan Bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
