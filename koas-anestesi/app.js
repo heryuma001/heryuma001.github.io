@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.42.0";
+const APP_VERSION = "1.43.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.43.0", "16 Des 2026", [["koas", "🫁", "54 soal baru: jalan napas & fisiologi pernapasan", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa: Anatomi & Fisiologi Jalan Napas serta Fisiologi Pernapasan. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "🫁", "Bank soal kini 609 soal", "54 soal baru disusun dari materi Anatomi & Fisiologi Jalan Napas dan Fisiologi Pernapasan (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
   ["1.42.0", "16 Des 2026", [["koas", "🐉", "Boss makin ganas", "Mulai Jumat 18 Des, boss hanya menyerang dengan soal-soal paling sulit: soal yang paling sering dijawab salah oleh koas di kuis harian. Siapkan dirimu!"], ["staf", "🐉", "Soal boss = soal tersulit", "Mulai boss 18 Des, soal boss diambil dari 80 soal dengan persentase benar terendah di kuis harian semua koas (bukan lagi berdasarkan panjang soal)."]]],
   ["1.41.0", "16 Des 2026", [["staf", "📥", "Kabar bahan kuis untuk pengelola soal", "Setiap ada materi kuliah baru (upload PDF atau link Drive) atau kisi-kisi dari DPK, pengelola bank soal langsung mendapat notifikasi di HP, kartu Sorotan & pengingat, dan email, agar segera diolah menjadi soal kuis harian."], ["staf", "🔔", "Notifikasi sorotan lebih cepat", "Sorotan & pengingat kini dicek tiap menit selama aplikasi terbuka, tidak hanya saat membuka Beranda."]]],
   ["1.40.0", "16 Des 2026", [["koas", "📚", "78 soal baru dari materi dr. Nisa", "Mulai 17 Des, kuis harian juga mengambil soal dari materi Sejarah, Ruang Lingkup & Keselamatan Pasien serta Dasar-dasar & Interpretasi EKG. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "📚", "Bank soal bertambah 78 soal", "Soal kuis harian dari materi dr. Hj. Khairunnisai T. (Sejarah & keselamatan pasien, EKG & aritmia) masuk bank mulai 17 Des 2026. Total bank kuis harian 555 soal."]]],
