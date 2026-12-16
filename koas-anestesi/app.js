@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.39.2";
+const APP_VERSION = "1.40.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -900,25 +900,35 @@ function fcJawab(j) {
 // ---------------- KUIS HARIAN & LEADERBOARD ----------------
 function seeded(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // Bank soal per tanggal: sebelum 12 Des 2026 hanya 207 soal lama (agar kuis/battle/boss lama tetap sama)
-function bankN(tg) { return String(tg || "") < KISI_SEMUA_MULAI ? SOAL_DASAR_N : SOAL.length; }
+// Versi bank soal per tanggal: <12 Des 207 soal, 12–16 Des 477 soal, mulai 17 Des seluruh bank (v1.40).
+// Kuis/battle/boss bertanggal lama tetap memakai bank pada masanya agar konsisten.
+const BANK_V140_MULAI = "2026-12-17";
+function bankN(tg) { tg = String(tg || ""); return tg < KISI_SEMUA_MULAI ? SOAL_DASAR_N : tg < BANK_V140_MULAI ? SOAL_N_1216 : SOAL.length; }
 function permBank(gid, nim, n) {
   const rnd = seeded(gid + "|" + normNim(nim) + "|bank"), idx = []; for (let i = 0; i < n; i++) idx.push(i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   return idx;
 }
 const hariKe = tg => Math.floor((new Date(tg) - new Date("2026-01-01")) / 864e5);
+const tglKe = h => new Date(Date.UTC(2026, 0, 1) + h * 864e5).toISOString().slice(0, 10);
 // Urutan 10 soal hari tg. Sejak v1.38: soal yang belum pernah dikerjakan koas ini didahulukan (tidak berulang sampai bank habis).
+// v1.40: disimulasikan hari demi hari, sehingga bank yang bertambah tidak mengulang soal yang sudah keluar.
 function urutBank(gid, nim, tg) {
   const n = bankN(tg), hari = hariKe(tg);
   if (n === SOAL_DASAR_N) { const idx = permBank(gid, nim, n), out = []; for (let k = 0; k < 10; k++) out.push(idx[(hari * 10 + k) % n]); return out; }
-  const ck = gid + "|" + normNim(nim) + "|" + tg; urutBank.c = urutBank.c || {}; if (urutBank.c[ck]) return urutBank.c[ck];
+  const key = gid + "|" + normNim(nim), c = (urutBank.c = urutBank.c || {});
+  if (c[key + "|" + tg]) return c[key + "|" + tg];
   // soal lama yang (mungkin) sudah keluar: simulasi pola lama sejak awal gelombang sampai 11 Des
   const lama = permBank(gid, nim, SOAL_DASAR_N), sudah = new Set();
   const m = /^G(\d{4})(\d{2})(\d{2})/.exec(String(gid || "")), h0 = m ? hariKe(`${m[1]}-${m[2]}-${m[3]}`) - 3 : hariKe(KISI_SEMUA_MULAI) - 7, h1 = hariKe(KISI_SEMUA_MULAI);
   for (let h = Math.max(h0, h1 - 40); h < h1; h++) for (let k = 0; k < 10; k++) sudah.add(lama[(h * 10 + k) % SOAL_DASAR_N]);
-  const semua = permBank(gid, nim, n), urut = [...semua.filter(i => !sudah.has(i)), ...semua.filter(i => sudah.has(i))];
-  const out = []; for (let k = 0; k < 10; k++) out.push(urut[((hari - h1) * 10 + k) % n]);
-  return (urutBank.c[ck] = out);
+  const perms = {}; let out = [];
+  for (let h = h1; h <= hari; h++) {
+    const nh = bankN(tglKe(h)), p = perms[nh] || (perms[nh] = permBank(gid, nim, nh));
+    let calon = p.filter(i => !sudah.has(i)); if (calon.length < 10) { sudah.clear(); calon = p; }
+    out = calon.slice(0, 10); out.forEach(i => sudah.add(i)); c[key + "|" + tglKe(h)] = out;
+  }
+  return out;
 }
 function soalHariIni(gid, nim, tg = hariIni(), dpk = S && S.dpk) {   // tiap koas punya urutan bank sendiri → soal harian beda antar koas
   const hari = Math.floor((new Date(tg) - new Date("2026-01-01")) / 864e5);
@@ -2686,6 +2696,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.40.0", "16 Des 2026", [["koas", "📚", "78 soal baru dari materi dr. Nisa", "Mulai 17 Des, kuis harian juga mengambil soal dari materi Sejarah, Ruang Lingkup & Keselamatan Pasien serta Dasar-dasar & Interpretasi EKG. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "📚", "Bank soal bertambah 78 soal", "Soal kuis harian dari materi dr. Hj. Khairunnisai T. (Sejarah & keselamatan pasien, EKG & aritmia) masuk bank mulai 17 Des 2026. Total bank kuis harian 555 soal."]]],
   ["1.39.2", "16 Des 2026", [["staf", "🗝️", "Keterangan kisi-kisi diperbarui", "Kartu Kisi-kisi Ujian Lisan kini menjelaskan bahwa soal hasil olahan keluar di kuis harian semua koas, sedangkan Bisikan hanya untuk koas bimbingan DPK pemilik soal."]]],
   ["1.39.1", "15 Des 2026", [["staf", "📜", "Pengumuman khusus Guild lebih privat", "Pengumuman yang ditujukan ke koas bimbingan seorang DPK kini hanya terlihat oleh DPK tersebut dan admin. Tombol hapus hanya muncul pada pengumuman milik sendiri."]]],
   ["1.39.0", "14 Des 2026", [["koas", "🔥", "Bingkai Mythic tertinggi", "Tiga bingkai avatar baru: Moonlight Guardian (Lv8), Royal Airway (Lv9), dan Immortal Phoenix (Lv10), bingkai api abadi paling istimewa. Pasang lewat menu Etalase & bingkai."], ["staf", "🔥", "Bingkai Mythic tertinggi", "Koas Lv8–Lv10 kini bisa memasang bingkai Moonlight Guardian, Royal Airway, dan Immortal Phoenix."]]],
