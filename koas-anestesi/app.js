@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.46.1";
+const APP_VERSION = "1.46.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.46.2", "17 Des 2026", [["semua", "👤", "Tugas perorangan tetap perorangan", "Bila dokter membagi tugas per orang (Party berisi 1 koas), tampilannya kini ditandai Perorangan, bukan Party, baik di Quest Party maupun di Tugas Bimbingan."]]],
   ["1.46.1", "17 Des 2026", [["staf", "📰", "Artikel Review di kartu Party", "Pada tampilan Tugas Bimbingan per Party, Party Review Article kini menampilkan artikel yang dibahas beserta tombol upload/ganti artikel."]]],
   ["1.46.0", "17 Des 2026", [["staf", "👥", "Tugas bimbingan per Party", "Tugas Bimbingan Saya kini tampil per Party, bukan per koas: satu kartu berisi judul, status makalah, slide & presentasi, serta file Party (satu file untuk semua anggota). Ketuk kartu untuk membuka file dan daftar anggota. Party yang perlu dikoreksi tampil paling atas dan langsung terbuka."]]],
   ["1.45.3", "17 Des 2026", [["semua", "👨‍⚕️", "Pemateri diatur di tab Dokter", "Dokter pengisi materi kembali diatur di tab 👨‍⚕️ Dokter bersama dokter penanggung jawab quest. Kartu Materi di tab Daftar menampilkan pemateri dan status kuliahnya."]]],
@@ -3239,7 +3240,7 @@ function daftarBagi() {
   const q = qs.find(x => x.k.id === BAGI_Q), terbagi = (CACHE.koas || []).filter(k => q.items.some(o => splitNims(o.x.nim).some(n => sameNim(n, k.nim)))).length;
   const head = `<div class="qhead" style="--qc:${q.k.warna}"><b>${q.k.ic} ${q.k.quest}</b><div class="s">${esc(q.k.asli)}</div><div class="r"><span>👨‍⚕️ ${esc(String(pj[q.k.bagi] || "dokter belum ditentukan").replace(/,.*$/, ""))}</span><span>⚔️ ${q.items.length} Party</span>${nK ? `<span>${terbagi === nK ? "✅" : "⏳"} ${terbagi}/${nK} koas</span>` : ""}</div></div>`;
   const kartu = q.items.length ? q.items.map(({ x, i }, no) => { const mine = !isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)), ang = splitNims(x.nim);
-    return `<div class="card" style="border-left:4px solid ${q.k.warna};${mine ? "box-shadow:0 0 0 1.5px " + q.k.warna : ""}"><div class="lbh"><b>Party ${no + 1}${mine ? " · Party-mu" : ""}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
+    return `<div class="card" style="border-left:4px solid ${q.k.warna};${mine ? "box-shadow:0 0 0 1.5px " + q.k.warna : ""}"><div class="lbh"><b>${ang.length > 1 ? "Party " + (no + 1) + (mine ? " · Party-mu" : "") : "👤 Perorangan" + (mine ? " · Tugasmu" : "")}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
       <p style="margin:4px 0 8px;font-weight:600;line-height:1.35">${esc(x.topik || "-")}</p>
       <div class="small">${ang.length ? ang.map((n, z) => `<div>${z + 1}. ${esc(nm(n))}</div>`).join("") : "<i>anggota belum ditentukan</i>"}</div>
       <div class="small muted" style="margin-top:6px">👨‍⚕️ ${esc(x.pembimbing || "-")}</div>${x.jenis === "Journal Reading" ? artikelBaris(x, i) : ""}</div>`; }).join("")
@@ -3459,7 +3460,7 @@ function drawMonitor(d, f) {
     const presTxt = !pres ? "" : `<span class="pchip">🎤 ${pr && pr.status === "Selesai" ? "sudah" : pr ? "diajukan" : "belum"}</span>`;
     const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
       : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">${siapMaju ? "Belum" : "Menunggu file"}</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
-    const judul = u.party ? `Party ${no} · ${u.anggota.length} koas` : `Perorangan · ${esc(u.anggota[0].nama)}`;
+    const judul = u.party && u.anggota.length > 1 ? `Party ${no} · ${u.anggota.length} koas` : `Perorangan · ${esc(u.anggota[0].nama)}`;
     return `<details class="card pc" style="--kc:${kat.warna}" ${perluU(u) ? "open" : ""}><summary>
       <div class="lbh"><b>${kat.ic} ${judul}</b><span class="bdg ${st[0]}">${st[1]}</span></div>
       ${u.party && u.party.topik ? `<div class="pt">${esc(u.party.topik)}</div>` : ""}
@@ -3467,15 +3468,15 @@ function drawMonitor(d, f) {
       <div class="small muted">👥 ${esc(u.anggota.map(a => String(a.nama).split(" ").slice(0, 2).join(" ")).join(", "))}${pb.length ? " · 👨‍⚕️ " + esc(pb.map(n => n.replace(/,.*$/, "")).join(", ")) : ""}</div>
       <div class="pmore">Ketuk untuk buka file & anggota ▾</div></summary>
       ${kat.id === "JR" && u.party ? (bi => bi >= 0 ? `<div class="small" style="margin:8px 0 2px">📰 Artikel yang dibahas: ${artikelBaris(BAGI[bi], bi)}</div>` : "")(BAGI.findIndex(x => (u.party.id && x.id === u.party.id) || (x.jenis === u.party.jenis && x.topik === u.party.topik && x.nim === u.party.nim))) : ""}
-      <div class="kt" style="--kc:${kat.warna}"><div class="small muted" style="margin-bottom:2px">📂 File Party (satu file untuk semua anggota)</div>
+      <div class="kt" style="--kc:${kat.warna}"><div class="small muted" style="margin-bottom:2px">${u.anggota.length > 1 ? "📂 File Party (satu file untuk semua anggota)" : "📂 File tugas"}</div>
       ${tg.map(({ j, t }) => `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi} · ${"diunggah " + esc(String(t.nama || "").split(" ").slice(0, 2).join(" "))}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`).join("")}${presRow}</div>
-      <div class="small muted" style="margin:10px 0 2px">👥 Anggota</div>
+      <div class="small muted" style="margin:10px 0 2px">${u.anggota.length > 1 ? "👥 Anggota" : "👤 Koas"}</div>
       ${u.anggota.map(k => `<div class="th kh" style="margin:6px 0">${avatar(k.nama, 32, k.nim)}<div><b style="font-size:14px">${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? String(k.dpk).replace(/,.*$/, "") : "belum pilih")}${k.nama !== k.nim ? " · " + aktifTeks(k, d.kuis) : ""}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>`).join("")}
     </details>`;
   };
   const urut = arr => arr.slice().sort((a, b) => perluU(b) - perluU(a));
   const isi = KATEGORI.map(kat => { const us = units.filter(u => u.kat.id === kat.id); if (!us.length) return "";
-    let n = 0; const no = new Map(us.map(u => [u, u.party ? ++n : 0]));
+    let n = 0; const no = new Map(us.map(u => [u, u.party && u.anggota.length > 1 ? ++n : 0]));
     const diam = us.filter(u => !u.party && !tugasOf(u).some(x => x.t)), tampil = us.filter(u => !diam.includes(u));
     const ringkas = diam.length ? `<div class="card pc" style="--kc:${kat.warna}"><div class="lbh"><b>${kat.ic} Belum punya Party & belum upload</b><span class="bdg gray">${diam.length} koas</span></div><div class="small muted" style="margin-top:4px">${esc(diam.map(u => String(u.anggota[0].nama).split(" ").slice(0, 2).join(" ")).join(", "))}</div></div>` : "";
     return `${qk ? "" : `<div class="sec">${kat.ic} ${kat.quest} <small class="muted">(${kat.asli})</small></div>`}${urut(tampil).map(u => kartu(u, no.get(u))).join("")}${ringkas}`; }).join("");
