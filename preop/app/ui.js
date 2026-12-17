@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const CHANGELOG = {
   '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
@@ -175,12 +175,15 @@ function checkIn(force) {
 
 /* ---------- beranda ---------- */
 async function pageHome() {
-  if (LS.get('dutyDone', '') !== todayIso()) return checkIn(false);
+  const hasToday = !!(await IDB.get('day:' + todayIso()));
+  try { window.Android && Android.setToday && Android.setToday(hasToday ? todayIso() : ''); } catch (e) {}
+  if (hasToday && LS.get('dutyDone', '') !== todayIso()) return checkIn(false);
   setTitle('Heryuma PREOP', false);
   const days = await Sync.days();
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
-  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button></div>` : '') + dutyCard();
+  let h0 = hasToday ? dutyCard() : '';
+  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button></div>` : '') + h0;
   if (!ST.day) {
     main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
@@ -507,21 +510,21 @@ async function sendRecap() {
   }
 }
 const TOUR = {
-  penata: [['📅', 'Jadwal operasi', 'Daftar pasien muncul otomatis dari dokter. Label <b>BARU / BERUBAH</b> menandai yang berubah sejak terakhir dibuka. Tanda <span class="fl r">⚠ merah</span> = perlu perhatian, <span class="fl y">kuning</span> = waspada.'],
-    ['🩺', 'Detail pasien', 'Ketuk kartu pasien: lab, foto (geser & cubit untuk zoom), rencana anestesi, kotak pediatri, dan <b>kalkulator darah</b> dengan alarm Siapkan / Masukkan darah.'],
-    ['📝', 'Batal & catatan', 'Tombol <b>Batal / tunda</b> dan <b>Tambah catatan</b> langsung terkirim ke seluruh tim.'],
-    ['👥', 'Absen OK', 'Setiap hari pilih OK tempat bertugas (atau Libur). Daftar petugas terlihat di beranda.'],
-    ['🎯', 'Kuis & level', 'Kuis bebas kapan saja, naik level dari Rookie sampai Mythic. Hasil Anda pribadi, peringkat tim bisa dilihat semua.'],
-    ['🆘', 'Kartu darurat', 'Langkah singkat anafilaksis, LAST, high spinal, MH, dan lain-lain — bisa dibuka tanpa internet.']],
-  dokter: [['🩺', 'Menu dokter', 'Kartu <b>Menu dokter</b> di beranda: impor chat & susun jadwal (Android), dan <b>Evaluasi kuis</b> seluruh penata.'],
-    ['📅', 'Jadwal tim', 'Jadwal yang dokter bagikan langsung muncul di HP semua penata, iPhone maupun Android.'],
-    ['📊', 'Evaluasi kuis', 'Lihat level, % benar, dan topik terlemah tiap penata dan seluruh tim.']],
+  penata: [['tour1', 'Jadwal operasi', 'Daftar pasien muncul otomatis dari dokter. Label <b>BARU / BERUBAH</b> menandai yang berubah sejak terakhir dibuka. Tanda <span class="fl r">⚠ merah</span> = perlu perhatian, <span class="fl y">kuning</span> = waspada.'],
+    ['tour2', 'Detail pasien', 'Ketuk kartu pasien: lab, foto (geser & cubit untuk zoom), rencana anestesi, kotak pediatri, dan <b>kalkulator darah</b> dengan alarm Siapkan / Masukkan darah.'],
+    ['tour3', 'Batal & catatan', 'Tombol <b>Batal / tunda</b> dan <b>Tambah catatan</b> langsung terkirim ke seluruh tim.'],
+    ['tour4', 'Absen OK', 'Saat dokter jaga & jadwal hari ini sudah dibagikan, pilih OK tempat bertugas (atau Libur). Daftar petugas terlihat di beranda.'],
+    ['tour5', 'Kuis & level', 'Kuis bebas kapan saja, naik level dari Rookie sampai Mythic. Hasil Anda pribadi, peringkat tim bisa dilihat semua.'],
+    ['tour6', 'Kartu darurat', 'Langkah singkat anafilaksis, LAST, high spinal, MH, dan lain-lain — bisa dibuka tanpa internet.']],
+  dokter: [['tour2', 'Menu dokter', 'Kartu <b>Menu dokter</b> di beranda: impor chat & susun jadwal (Android), dan <b>Evaluasi kuis</b> seluruh penata.'],
+    ['tour1', 'Jadwal tim', 'Jadwal yang dokter bagikan langsung muncul di HP semua penata, iPhone maupun Android.'],
+    ['tour5', 'Evaluasi kuis', 'Lihat level, % benar, dan topik terlemah tiap penata dan seluruh tim.']],
 };
 function tour(role) {
   const sl = TOUR[role === 'dokter' ? 'dokter' : 'penata']; let i = 0;
   const ov = document.createElement('div'); ov.className = 'ov tour'; ov.style.touchAction = 'auto';
   const draw = () => { const [ic, t, d] = sl[i];
-    ov.innerHTML = `<div class="tcard"><div class="tic">${ic}</div><div class="tt">${t}</div><div class="td">${d}</div><div class="dots">${sl.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+    ov.innerHTML = `<div class="tcard"><img class="timg" src="${ic}.png" alt=""><div class="tt">${t}</div><div class="td">${d}</div><div class="dots">${sl.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
       <div class="row"><button class="btn o" id="tsk">${i ? '‹ Kembali' : 'Lewati'}</button><button class="btn" id="tnx">${i + 1 < sl.length ? 'Lanjut ›' : 'Mulai 🚀'}</button></div></div>`;
     ov.querySelector('#tnx').onclick = () => { if (++i < sl.length) draw(); else ov.remove(); };
     ov.querySelector('#tsk').onclick = () => { if (i) { i--; draw(); } else ov.remove(); }; };
