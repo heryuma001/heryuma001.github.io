@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.46.0";
+const APP_VERSION = "1.46.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.46.1", "17 Des 2026", [["staf", "📰", "Artikel Review di kartu Party", "Pada tampilan Tugas Bimbingan per Party, Party Review Article kini menampilkan artikel yang dibahas beserta tombol upload/ganti artikel."]]],
   ["1.46.0", "17 Des 2026", [["staf", "👥", "Tugas bimbingan per Party", "Tugas Bimbingan Saya kini tampil per Party, bukan per koas: satu kartu berisi judul, status makalah, slide & presentasi, serta file Party (satu file untuk semua anggota). Ketuk kartu untuk membuka file dan daftar anggota. Party yang perlu dikoreksi tampil paling atas dan langsung terbuka."]]],
   ["1.45.3", "17 Des 2026", [["semua", "👨‍⚕️", "Pemateri diatur di tab Dokter", "Dokter pengisi materi kembali diatur di tab 👨‍⚕️ Dokter bersama dokter penanggung jawab quest. Kartu Materi di tab Daftar menampilkan pemateri dan status kuliahnya."]]],
   ["1.45.2", "17 Des 2026", [["semua", "📚", "Materi masuk ke Daftar", "Dokter pengisi materi kini ada di tab 📜 Daftar sebagai pilihan ke-4 (Materi), sejajar dengan Review Article, Case Review, dan Penyuluhan."]]],
@@ -3443,6 +3444,7 @@ function drawMonitor(d, f) {
   if (qk && !list.length) { el.innerHTML = qHead + kosong("Belum ada Party " + qk.asli, "Bagi koas & judul dulu — koas atau admin juga bisa membantu mengisi.", "monitor"); return; }
   if (!list.length) { el.innerHTML = kosong("Belum ada tugas yang Anda bimbing", "Tugas muncul di sini bila nama Anda dipilih sebagai dokter pembimbing di menu Pembagian Tugas.") + `<button class="btn ghost" onclick="go('pembagian')">Buka Pembagian Tugas</button>`; return; }
   // v1.46: tugas ditampilkan per Party (satu kartu per kelompok) — koas tanpa Party tampil perorangan
+  BAGI = (d.pembagian || []).map(bagiRow); BAGI_BASE = BAGI.map(x => x.id).filter(Boolean);   // untuk unggah artikel Review Article
   const units = unitMonitor(d, list), tugasOf = u => JENIS.filter(j => j.kat === u.kat.id).map(j => ({ j, t: latest(d.tugas, u.nim0, j.id) }));
   const total = units.reduce((a, u) => a + tugasOf(u).length, 0), up = units.reduce((a, u) => a + tugasOf(u).filter(x => x.t).length, 0);
   const perluU = u => tugasOf(u).some(x => x.j.koreksi && x.t && x.t.status === "Terupload"), perlu = units.filter(perluU).length;
@@ -3464,6 +3466,7 @@ function drawMonitor(d, f) {
       <div class="pchips">${mk ? chip("📄", "Makalah", mk.t, mk.j) : ""}${sl ? chip("🖥️", "Slide", sl.t, sl.j) : ""}${presTxt}</div>
       <div class="small muted">👥 ${esc(u.anggota.map(a => String(a.nama).split(" ").slice(0, 2).join(" ")).join(", "))}${pb.length ? " · 👨‍⚕️ " + esc(pb.map(n => n.replace(/,.*$/, "")).join(", ")) : ""}</div>
       <div class="pmore">Ketuk untuk buka file & anggota ▾</div></summary>
+      ${kat.id === "JR" && u.party ? (bi => bi >= 0 ? `<div class="small" style="margin:8px 0 2px">📰 Artikel yang dibahas: ${artikelBaris(BAGI[bi], bi)}</div>` : "")(BAGI.findIndex(x => (u.party.id && x.id === u.party.id) || (x.jenis === u.party.jenis && x.topik === u.party.topik && x.nim === u.party.nim))) : ""}
       <div class="kt" style="--kc:${kat.warna}"><div class="small muted" style="margin-bottom:2px">📂 File Party (satu file untuk semua anggota)</div>
       ${tg.map(({ j, t }) => `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi} · ${"diunggah " + esc(String(t.nama || "").split(" ").slice(0, 2).join(" "))}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`).join("")}${presRow}</div>
       <div class="small muted" style="margin:10px 0 2px">👥 Anggota</div>
@@ -3473,7 +3476,9 @@ function drawMonitor(d, f) {
   const urut = arr => arr.slice().sort((a, b) => perluU(b) - perluU(a));
   const isi = KATEGORI.map(kat => { const us = units.filter(u => u.kat.id === kat.id); if (!us.length) return "";
     let n = 0; const no = new Map(us.map(u => [u, u.party ? ++n : 0]));
-    return `${qk ? "" : `<div class="sec">${kat.ic} ${kat.quest} <small class="muted">(${kat.asli})</small></div>`}${urut(us).map(u => kartu(u, no.get(u))).join("")}`; }).join("");
+    const diam = us.filter(u => !u.party && !tugasOf(u).some(x => x.t)), tampil = us.filter(u => !diam.includes(u));
+    const ringkas = diam.length ? `<div class="card pc" style="--kc:${kat.warna}"><div class="lbh"><b>${kat.ic} Belum punya Party & belum upload</b><span class="bdg gray">${diam.length} koas</span></div><div class="small muted" style="margin-top:4px">${esc(diam.map(u => String(u.anggota[0].nama).split(" ").slice(0, 2).join(" ")).join(", "))}</div></div>` : "";
+    return `${qk ? "" : `<div class="sec">${kat.ic} ${kat.quest} <small class="muted">(${kat.asli})</small></div>`}${urut(tampil).map(u => kartu(u, no.get(u))).join("")}${ringkas}`; }).join("");
   el.innerHTML = qHead + `<div class="stat"><div><b>${up}/${total}</b>file terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>Party perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>` + isi;
 }
 // v1.46: kelompokkan koas per Party untuk satu quest; koas tanpa Party jadi unit perorangan
