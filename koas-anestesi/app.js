@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.44.2";
+const APP_VERSION = "1.45.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -608,7 +608,7 @@ ROUTES.home = async () => {
     <div id="lenc"></div>
     <div id="ffbox">${faktaCard()}</div>
     <div class="sec">Menu cepat</div>
-    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party") + tile("kuliah", "🎓", "Kuliah", "kulBadge")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
+    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah", "kulBadge")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
     let sekali = false;
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
@@ -657,8 +657,8 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Pembagian)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
-        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "🗂️", "Pembagian Tugas") + tile("kuliah", "🎓", "Kuliah") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
+        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
         CACHE.dash = d;
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.45.0", "17 Des 2026", [["semua", "🗂️", "Quest Party lebih rapi", "Quest Party (Tugas Ilmiah Koas) kini dibagi per tab: 📜 Daftar Party per quest, ⚔️ Bentuk Party, 👨‍⚕️ Dokter penanggung jawab, dan 📋 Status penugasan. Party yang baru ditambahkan tampil di daftar \"Siap disimpan\" dan ada pengingat bila ada perubahan yang belum disimpan."]]],
   ["1.44.2", "17 Des 2026", [["staf", "🛡️", "Pengaman Party di server", "Bersama server v26, Party yang belum terlihat oleh penyimpan tidak akan terhapus, dan koas hanya bisa menghapus Party yang ia ikuti."]]],
   ["1.44.1", "17 Des 2026", [["koas", "🛡️", "Party tidak hilang lagi", "Memperbaiki Party yang hilang bila dua orang menyimpan Quest Party hampir bersamaan. Kini Party yang ditambahkan orang lain tetap tersimpan. Bila Party-mu kemarin hilang, silakan isi ulang."]]],
   ["1.44.0", "16 Des 2026", [["koas", "📋", "35 soal baru: kunjungan praanestesia", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa tentang Kunjungan Praanestesia dan Premedikasi: AMPLE, STOP-Bang, Mallampati, ASA, RCRI, puasa, dan obat rutin."], ["staf", "📋", "Bank soal kini 644 soal", "35 soal baru disusun dari materi Kunjungan Praanestesia dan Premedikasi (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
@@ -3199,10 +3200,47 @@ async function upload(jenis, input) {
 }
 
 // ---------------- PEMBAGIAN ----------------
-let BAGI = [], BAGI_UBAH = false, BAGI_BASE = [];
+let BAGI = [], BAGI_UBAH = false, BAGI_BASE = [], BAGI_TAB = "daftar", BAGI_Q = "";
+// v1.45: Quest Party dibagi per tab agar tidak menumpuk dalam satu halaman
+const BAGI_TABS = [["daftar", "📜 Daftar"], ["bentuk", "⚔️ Bentuk"], ["dokter", "👨‍⚕️ Dokter"], ["status", "📋 Status"]];
+function bagiTab(t) { BAGI_TAB = t; drawBagi(); }
+function bagiRender(form) {
+  const tb = $("#bagiTab"); if (tb) tb.innerHTML = BAGI_TABS.map(([k, l]) => `<button class="${BAGI_TAB === k ? "on" : ""}" onclick="bagiTab('${k}')">${l}</button>`).join("");
+  const pending = BAGI_UBAH ? `<div class="card" style="border:1.5px solid #f59e0b"><div class="lbh"><b>⚠️ Ada perubahan yang belum disimpan</b></div><p class="small muted" style="margin:2px 0 8px">Party baru/hapus baru tersimpan setelah tombol ini ditekan.</p><button class="btn" onclick="saveBagi().then(drawBagi)">💾 Simpan semua</button></div>` : "";
+  const intro = `<p class="small muted" style="margin:10px 2px">Satu <b>Party</b> = satu kelompok tugas dari konsultan penanggung jawab. Satu unggahan & presentasi berlaku untuk <b>semua anggota Party</b>. Mengerjakan sendiri? Buat Party berisi 1 orang.</p>`;
+  let isi = "";
+  if (BAGI_TAB === "status") isi = statusBagi() || `<p class="small muted">Belum ada koas terdaftar.</p>`;
+  else if (BAGI_TAB === "dokter") isi = pjCard();
+  else if (BAGI_TAB === "bentuk") isi = intro + form + bagiBaru();
+  else isi = daftarBagi();
+  $("#pb").innerHTML = pending + isi;
+  if (BAGI_TAB === "bentuk") modeBagi();
+}
+function bagiBaru() {
+  const b = BAGI.map((x, i) => ({ x, i })).filter(o => !o.x.id && !isPJ(o.x) && o.x.jenis !== "Materi");
+  if (!b.length) return "";
+  const nm = n => (CACHE.koas.find(k => sameNim(k.nim, n)) || {}).nama || n;
+  return `<div class="sec">🕓 Siap disimpan (${b.length})</div>` + b.map(({ x, i }) => { const kq = KATEGORI.find(k => k.bagi === x.jenis) || {}; return `<div class="row bagi"><div><b>${kq.ic || ""} ${esc(x.topik)}</b><span class="small">${esc(kq.asli || x.jenis)} · 👥 ${esc(splitNims(x.nim).map(nm).join(", "))}</span></div><button class="ib sm" onclick="BAGI.splice(${i},1);drawBagi()">✕</button></div>`; }).join("") + `<button class="btn" onclick="saveBagi().then(()=>{BAGI_TAB='daftar';drawBagi()})">💾 Simpan semua</button>`;
+}
+function daftarBagi() {
+  const nm = n => !isStaff() && sameNim(n, S.nim) ? "Kamu" : ((CACHE.koas.find(k => sameNim(k.nim, n)) || {}).nama || n);
+  const qs = KATEGORI.map(k => ({ k, items: BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === k.bagi && !isPJ(o.x)) }));
+  if (!BAGI_Q || !qs.some(q => q.k.id === BAGI_Q)) BAGI_Q = (qs.find(q => q.items.some(o => !isStaff() && splitNims(o.x.nim).some(n => sameNim(n, S.nim)))) || qs[0]).k.id;
+  const pj = pjMap(), mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing;
+  const chips = `<div class="seg" style="margin-top:12px">${qs.map(q => `<button class="${BAGI_Q === q.k.id ? "on" : ""}" onclick="BAGI_Q='${q.k.id}';drawBagi()">${q.k.ic} ${esc(q.k.nama === "Journal Reading" ? "Review" : q.k.nama)} <small>(${q.items.length})</small></button>`).join("")}</div>`;
+  const q = qs.find(x => x.k.id === BAGI_Q);
+  const kartu = q.items.length ? q.items.map(({ x, i }, no) => { const mine = !isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)), ang = splitNims(x.nim);
+    return `<div class="card" style="${mine ? "border:1.5px solid var(--p)" : ""}"><div class="lbh"><b>Party ${no + 1}${mine ? " · Party-mu" : ""}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
+      <p style="margin:4px 0 8px;font-weight:600;line-height:1.35">${esc(x.topik || "-")}</p>
+      <div class="small">${ang.length ? ang.map((n, z) => `<div>${z + 1}. ${esc(nm(n))}</div>`).join("") : "<i>anggota belum ditentukan</i>"}</div>
+      <div class="small muted" style="margin-top:6px">👨‍⚕️ ${esc(x.pembimbing || "-")}</div>${x.jenis === "Journal Reading" ? artikelBaris(x, i) : ""}</div>`; }).join("")
+    : `<p class="small muted" style="margin:12px 2px">Belum ada Party ${esc(q.k.asli)}. Bentuk lewat tab ⚔️ Bentuk.</p>`;
+  return chips + `<p class="small muted" style="margin:10px 2px 6px">${q.k.ic} <b>${q.k.quest}</b> · ${esc(q.k.asli)} · 👨‍⚕️ ${esc(String(pj[q.k.bagi] || "dokter belum ditentukan").replace(/,.*$/, ""))}</p>` + kartu
+    + `<div class="sec">👨‍⚕️ Dokter pengisi materi</div><div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(mDr || "belum ditentukan")}</b><span class="small muted">Atur di tab 👨‍⚕️ Dokter</span></div></div>`;
+}
 const bagiRow = x => ({ id: x.id || "", jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" });
 ROUTES.pembagian = async () => {
-  shell("Quest Party", `<p class="lead">Satu <b>Party</b> = satu kelompok tugas dari konsultan penanggung jawab. Satu unggahan & presentasi berlaku untuk <b>semua anggota Party</b>. Mengerjakan sendiri? Buat Party berisi 1 orang.</p><div id="pb">${SK(3)}</div>`);
+  shell("Quest Party · Tugas Ilmiah Koas", `<div class="seg" id="bagiTab"></div><div id="pb">${SK(3)}</div>`);
   const gid = isStaff() ? S.gid : S.gelombangId;
   BAGI_UBAH = false;
   await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
@@ -3235,8 +3273,7 @@ function drawBagi() {
     <div id="bart" style="display:none"><label>📎 Artikel yang dibahas (PDF, opsional)</label><input id="bfa" type="file" accept="application/pdf"><p class="small muted" style="margin:2px 0 0">Bisa juga diunggah belakangan di daftar Party atau tab Bimbingan.</p></div>
     <label id="bpl">Dokter</label><div id="bpauto" class="row bagi" style="display:none"></div><select id="bp">${DPK_LIST.map(n => `<option>${esc(n)}</option>`).join("")}</select>
     <button class="btn ghost" onclick="addBagi()">+ Tambah ke daftar</button><button class="btn" onclick="saveBagi()">💾 Simpan semua</button></div>`;
-  $("#pb").innerHTML = statusBagi() + pjCard() + form + groups;
-  modeBagi();
+  bagiRender(form);
 }
 // v1.32: dokter penanggung jawab per jenis quest — boleh diisi dulu, judul & anggota Party menyusul.
 // Disimpan sebagai baris Pembagian tanpa judul & anggota (jenis + pembimbing saja).
@@ -3295,7 +3332,7 @@ async function addBagi() {
     }
     BAGI.push(item);
   }
-  BAGI_UBAH = true; drawBagi(); toast("Ditambahkan — tekan Simpan semua");
+  BAGI_UBAH = true; drawBagi(); toast("Ditambahkan ke daftar — tekan 💾 Simpan semua di bawah");
 }
 // v1.34: artikel sumber Review Article — diunggah dokter/admin/koas, dibuka semua koas & staf
 function artikelBaris(x, i) {
@@ -3320,8 +3357,10 @@ async function saveBagi() {
       const baru = (d.pembagian || []).filter(x => x.id && !BAGI_BASE.includes(x.id) && !punya.has(x.id) && (String(x.nim || "").trim() || String(x.topik || "").trim())).map(bagiRow);
       if (baru.length) BAGI = BAGI.concat(baru);
     } catch (e) {}
-    const rows = BAGI.map(x => { const o = Object.assign({}, x); if (!o.id) delete o.id; return o; });
-    await api("savePembagian", { gelombangId: gid, rows, baseIds: BAGI_BASE.concat(BAGI.map(x => x.id).filter(Boolean)) });
+    BAGI.forEach(x => { if (!x.id) x.id = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); });
+    const rows = BAGI.map(x => Object.assign({}, x));
+    const baseIds = BAGI_BASE.concat(BAGI.map(x => x.id));
+    await api("savePembagian", { gelombangId: gid, rows, baseIds });
   });
   BAGI_UBAH = false; BAGI_BASE = BAGI.map(x => x.id).filter(Boolean); toast("Pembagian disimpan ✓");
 }
