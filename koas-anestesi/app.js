@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.44.0";
+const APP_VERSION = "1.44.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.44.1", "17 Des 2026", [["koas", "🛡️", "Party tidak hilang lagi", "Memperbaiki Party yang hilang bila dua orang menyimpan Quest Party hampir bersamaan. Kini Party yang ditambahkan orang lain tetap tersimpan. Bila Party-mu kemarin hilang, silakan isi ulang."]]],
   ["1.44.0", "16 Des 2026", [["koas", "📋", "35 soal baru: kunjungan praanestesia", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa tentang Kunjungan Praanestesia dan Premedikasi: AMPLE, STOP-Bang, Mallampati, ASA, RCRI, puasa, dan obat rutin."], ["staf", "📋", "Bank soal kini 644 soal", "35 soal baru disusun dari materi Kunjungan Praanestesia dan Premedikasi (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
   ["1.43.0", "16 Des 2026", [["koas", "🫁", "54 soal baru: jalan napas & fisiologi pernapasan", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa: Anatomi & Fisiologi Jalan Napas serta Fisiologi Pernapasan. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "🫁", "Bank soal kini 609 soal", "54 soal baru disusun dari materi Anatomi & Fisiologi Jalan Napas dan Fisiologi Pernapasan (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
   ["1.42.0", "16 Des 2026", [["koas", "🐉", "Boss makin ganas", "Mulai Jumat 18 Des, boss hanya menyerang dengan soal-soal paling sulit: soal yang paling sering dijawab salah oleh koas di kuis harian. Siapkan dirimu!"], ["staf", "🐉", "Soal boss = soal tersulit", "Mulai boss 18 Des, soal boss diambil dari 80 soal dengan persentase benar terendah di kuis harian semua koas (bukan lagi berdasarkan panjang soal)."]]],
@@ -3197,7 +3198,8 @@ async function upload(jenis, input) {
 }
 
 // ---------------- PEMBAGIAN ----------------
-let BAGI = [], BAGI_UBAH = false;
+let BAGI = [], BAGI_UBAH = false, BAGI_BASE = [];
+const bagiRow = x => ({ id: x.id || "", jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" });
 ROUTES.pembagian = async () => {
   shell("Quest Party", `<p class="lead">Satu <b>Party</b> = satu kelompok tugas dari konsultan penanggung jawab. Satu unggahan & presentasi berlaku untuk <b>semua anggota Party</b>. Mengerjakan sendiri? Buat Party berisi 1 orang.</p><div id="pb">${SK(3)}</div>`);
   const gid = isStaff() ? S.gid : S.gelombangId;
@@ -3205,7 +3207,7 @@ ROUTES.pembagian = async () => {
   await live(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {}, async d => {
     if (BAGI_UBAH || !$("#pb")) return;               // jangan timpa isian yang sedang diedit
     CACHE.kulBagi = d.kuliah || [];
-    BAGI = d.pembagian.map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" }));
+    BAGI = d.pembagian.map(bagiRow); BAGI_BASE = BAGI.map(x => x.id).filter(Boolean);
     CACHE.koas = d.koas || store.get("koasPub_" + gid, []);
     if (!d.koas) api("listKoasPublik", { gelombangId: gid }).then(l => { store.set("koasPub_" + gid, l); if (!BAGI_UBAH && JSON.stringify(l) !== JSON.stringify(CACHE.koas)) { CACHE.koas = l; drawBagi(); } }).catch(() => {});
     drawBagi();
@@ -3307,7 +3309,21 @@ async function unggahArtikel(i, inp) {
   const o = await run(() => api("uploadArtikel", { gelombangId: isStaff() ? S.gid : S.gelombangId, base64, nama: f.name, topik: x.topik, nims: x.nim }));
   Object.assign(x, { artikelId: o.artikelId, artikelNama: o.artikelNama }); await saveBagi(); if ($("#pb")) drawBagi(); else render(); toast("Artikel terunggah ✓ — anggota Party diberi tahu");
 }
-async function saveBagi() { await run(() => api("savePembagian", { gelombangId: isStaff() ? S.gid : S.gelombangId, rows: BAGI })); BAGI_UBAH = false; toast("Pembagian disimpan ✓"); }
+// v1.44.1: simpan Party tanpa menimpa Party yang ditambahkan orang lain sejak halaman ini dibuka
+async function saveBagi() {
+  const gid = isStaff() ? S.gid : S.gelombangId;
+  await run(async () => {
+    try {
+      const d = await api(isStaff() ? "dashboardStaff" : "dashboardKoas", isStaff() ? { gelombangId: gid } : {});
+      const punya = new Set(BAGI.map(x => x.id).filter(Boolean));
+      const baru = (d.pembagian || []).filter(x => x.id && !BAGI_BASE.includes(x.id) && !punya.has(x.id) && (String(x.nim || "").trim() || String(x.topik || "").trim())).map(bagiRow);
+      if (baru.length) BAGI = BAGI.concat(baru);
+    } catch (e) {}
+    const rows = BAGI.map(x => { const o = Object.assign({}, x); if (!o.id) delete o.id; return o; });
+    await api("savePembagian", { gelombangId: gid, rows });
+  });
+  BAGI_UBAH = false; BAGI_BASE = BAGI.map(x => x.id).filter(Boolean); toast("Pembagian disimpan ✓");
+}
 
 // ---------------- MONITORING (STAF) ----------------
 ROUTES.monitor = async (f = "") => {
@@ -3320,7 +3336,7 @@ ROUTES.monitor = async (f = "") => {
 };
 // v1.37.1: daftar Party di tab quest (judul, anggota; khusus Review Article + upload artikel)
 function partyList(d, qk) {
-  BAGI = (d.pembagian || []).map(x => ({ jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" }));
+  BAGI = (d.pembagian || []).map(bagiRow); BAGI_BASE = BAGI.map(x => x.id).filter(Boolean);
   const nm = n => ((d.koas || []).find(k => sameNim(k.nim, n)) || {}).nama || n;
   const it = BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === qk.bagi && splitNims(o.x.nim).length);
   return `<div class="sec">${qk.ic} Party ${qk.asli.split(" / ").pop()} (${it.length})</div>${it.length ? it.map(({ x, i }) => `<div class="row bagi"><div><b>${esc(x.topik || "-")}</b><span class="small">${splitNims(x.nim).length > 1 ? "👥" : "👤"} ${esc(splitNims(x.nim).map(nm).join(", "))}</span>${qk.id === "JR" ? artikelBaris(x, i) : ""}</div></div>`).join("") : `<p class="small muted">Belum ada Party.</p>`}`;

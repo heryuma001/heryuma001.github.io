@@ -1,6 +1,6 @@
 {
-  "versi": "1.44.0",
-  "catatan": "35 soal baru: kunjungan praanestesia",
+  "versi": "1.44.1",
+  "catatan": "Perbaikan: Party tidak hilang saat disimpan bersamaan",
   "apk": "1.6",
   "apkUrl": "https://raw.githubusercontent.com/heryuma001/heryuma001.github.io/main/koas-anestesi/Koas-Anestesi.apk",
   "apkCatatan": "Notifikasi khusus 📜 Guardian's Decree dari DPK & kabar Guild. Tekan \"Perbarui\" — data tidak hilang."
