@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.47.0";
+const APP_VERSION = "1.47.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2711,6 +2711,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.47.1", "17 Des 2026", [["staf", "💡", "Kesimpulan & usulan di laporan", "Laporan mingguan dan bulanan kini memuat kesimpulan otomatis, usulan tindak lanjut untuk kelompok, dan usulan singkat untuk tiap koas."]]],
   ["1.47.0", "17 Des 2026", [["koas", "📕", "Buku Salah Saya", "Soal kuis harian yang kamu jawab salah kini terkumpul di menu 📕 Buku Salah, lengkap dengan jawaban dan pembahasan. Ada kuis remedial 5 soal dari topik terlemahmu — jawab benar, soalnya pindah ke daftar sudah dikuasai."], ["koas", "🗳️", "Evaluasi stase (wajib)", "Mulai minggu ke-4, isi evaluasi stase (±2 menit). Jawaban anonim, disimpan tanpa nama dan NIM. Rapor stase terbuka setelah evaluasi diisi."], ["staf", "📊", "Laporan mingguan & bulanan", "Setiap awal minggu dan akhir bulan, kartu Laporan koas muncul di Beranda: laporan seluruh koas siap diunduh PDF. Akun KaSMF juga mendapat rapor DPK."], ["staf", "✏️", "Edit Party", "Judul dan anggota Party kini bisa diubah langsung lewat tombol ✏️ di kartu Party."], ["staf", "🗳️", "Hasil evaluasi stase", "Menu 🗳️ Evaluasi Stase untuk dokter: rekap anonim seluruh koas beserta saran perbaikan."]]],
   ["1.46.2", "17 Des 2026", [["semua", "👤", "Tugas perorangan tetap perorangan", "Bila dokter membagi tugas per orang (Party berisi 1 koas), tampilannya kini ditandai Perorangan, bukan Party, baik di Quest Party maupun di Tugas Bimbingan."]]],
   ["1.46.1", "17 Des 2026", [["staf", "📰", "Artikel Review di kartu Party", "Pada tampilan Tugas Bimbingan per Party, Party Review Article kini menampilkan artikel yang dibahas beserta tombol upload/ganti artikel."]]],
@@ -3859,7 +3860,14 @@ function laporanHTML(d, jenis, a, b, pa, pb) {
   const rows = ks.map(k => { const m = kz.filter(x => sameNim(x.nim, k.nim)), mL = kzLalu.filter(x => sameNim(x.nim, k.nim)), s1 = skor(m), s0 = skor(mL), sy = syaratUjian(tg, d.pembagian, k.nim, d.server ? d.presentasi : undefined);
     const lv = ((d.lb || {}).level || []).find(x => sameNim(x.nim, k.nim)) || {}, catat = [];
     if (m.length <= hari / 2) catat.push("kuis jarang"); if (tg.some(t => sameNim(t.nim, k.nim) && t.status === "Revisi" && latest(tg, t.nim, t.jenis) === t)) catat.push("ada revisi");
-    return { k, hk: new Set(m.map(x => String(x.tanggal).slice(0, 10))).size, s1, d1: s1 !== null && s0 !== null ? s1 - s0 : null, sy, xp: +lv.xp || +k.xp || 0, catat }; })
+    const tk = topikKuis(m).filter(t => t.n >= 2).sort((x, y) => x.p - y.p)[0], us = [], hk = new Set(m.map(x => String(x.tanggal).slice(0, 10))).size;
+    if (hk <= hari / 2) us.push("ikut kuis harian setiap hari");
+    if (tk && tk.p < 60) us.push(`perkuat ${tk.k} lewat 📕 Buku Salah & remedial`);
+    if (catat.includes("ada revisi")) us.push("segera unggah revisi makalah");
+    if (s1 !== null && s0 !== null && s1 - s0 <= -15) us.push("skor turun tajam, perlu ditanya kendalanya");
+    if (!sy.siap && sy.done === 0 && jenis === "bulan") us.push("mulai unggah tugas ilmiah");
+    if (!us.length) us.push(s1 !== null && s1 >= 80 ? "pertahankan, bisa jadi tutor sebaya" : "pertahankan konsistensi");
+    return { k, hk, s1, d1: s1 !== null && s0 !== null ? s1 - s0 : null, sy, xp: +lv.xp || +k.xp || 0, catat, us }; })
     .sort((x, y) => (y.s1 ?? -1) - (x.s1 ?? -1));
   const top = rows.filter(r => r.s1 !== null).slice(0, 3), perhatian = rows.filter(r => r.catat.length);
   const delta = v => v === null ? "" : `<small class="${v > 0 ? "ok" : v < 0 ? "bad" : ""}"> ${v > 0 ? "▲" : v < 0 ? "▼" : "="}${Math.abs(v)}</small>`;
@@ -3875,9 +3883,34 @@ function laporanHTML(d, jenis, a, b, pa, pb) {
   <table class="rpid"><tr><td>Periode</td><td><b>${tgl(tglObj(a))} – ${tgl(tglObj(b))}</b></td></tr><tr><td>Jumlah koas</td><td>${ks.length} orang</td></tr><tr><td>Disusun</td><td>${tgl(new Date())}${d.kasmf ? " · versi KaSMF" : ""}</td></tr></table>
   <h4>A. Ringkasan</h4><div class="rpgrid"><div><small>Rata-rata skor kuis</small><b>${sk === null ? "–" : sk + "%"}</b><span>${skL === null || sk === null ? "&nbsp;" : (sk >= skL ? "▲ " : "▼ ") + Math.abs(sk - skL) + " dari periode lalu"}</span></div><div><small>Keikutsertaan kuis</small><b>${Math.min(100, part)}%</b><span>${kz.length} kuis dikerjakan</span></div><div><small>File tugas masuk</small><b>${up.length}</b><span>${kor.length} dikoreksi · ${acc.length} ACC</span></div><div><small>Presentasi & kuliah</small><b>${pres.length} · ${kul.length}</b><span>presentasi · kuliah</span></div></div>
   <h4>B. Topik yang perlu penguatan</h4>${topik.length ? `<table class="rptop"><tr><th>Topik</th><th>Benar</th><th>%</th></tr>${topik.slice(0, 5).map(t => `<tr><td>${esc(t.k)}</td><td>${t.b}/${t.n}</td><td class="${kuasai(t.p)[1]}">${t.p}%</td></tr>`).join("")}</table>` : `<p class="small muted">Belum cukup data kuis pada periode ini.</p>`}
-  <h4>C. Capaian tiap koas</h4><table class="rptop"><tr><th>Nama</th><th>Hari kuis</th><th>Skor</th><th>Syarat ujian</th><th>XP</th></tr>${rows.map(r => `<tr><td>${esc(r.k.nama)}${r.catat.length ? `<br><small class="bad">${r.catat.join(" · ")}</small>` : ""}</td><td>${r.hk}/${hari}</td><td>${r.s1 === null ? "–" : r.s1 + "%"}${delta(r.d1)}</td><td>${r.sy.done}/${r.sy.total}</td><td>${r.xp}</td></tr>`).join("")}</table>
+  <h4>C. Capaian tiap koas</h4><table class="rptop"><tr><th>Nama</th><th>Hari kuis</th><th>Skor</th><th>Syarat ujian</th><th>XP</th></tr>${rows.map(r => `<tr><td>${esc(r.k.nama)}${r.catat.length ? `<br><small class="bad">${r.catat.join(" · ")}</small>` : ""}<br><small class="muted">💡 ${esc(r.us.join("; "))}</small></td><td>${r.hk}/${hari}</td><td>${r.s1 === null ? "–" : r.s1 + "%"}${delta(r.d1)}</td><td>${r.sy.done}/${r.sy.total}</td><td>${r.xp}</td></tr>`).join("")}</table>
   <h4>D. Sorotan</h4>${top.length ? `<p class="rpnar">🏆 Skor kuis tertinggi: ${top.map(r => `<b>${esc(r.k.nama)}</b> (${r.s1}%)`).join(", ")}.</p>` : ""}${perhatian.length ? `<p class="rpnar">⚠️ Perlu perhatian: ${perhatian.map(r => `${esc(r.k.nama)} (${r.catat.join(", ")})`).join("; ")}.</p>` : `<p class="rpnar">✅ Tidak ada koas yang perlu perhatian khusus.</p>`}
   <h4>E. Tugas ilmiah</h4><p class="rpnar">Pada periode ini masuk ${up.length} file tugas, ${kor.length} makalah dikoreksi (${acc.length} ACC), dan ${pres.length} presentasi selesai. Saat ini ${tunggu.length} makalah menunggu koreksi.</p>
   ${kin}${ev}
+  ${lapKesimpulan({ jenis, sk, skL, part, topik, rows, up, kor, acc, tunggu, pres, kul, d, ks, kasmf: d.kasmf, K: d.kasmf ? kinerjaDpk(d, null, [a, b]) : null })}
   <p class="rpfoot">Laporan ini disusun otomatis dari aktivitas koas di aplikasi Koas Anestesi (SIMKLINIK).</p></div>`;
+}
+// v1.47.1: kesimpulan & usulan otomatis pada laporan berkala
+function lapKesimpulan(x) {
+  const per = x.jenis === "minggu" ? "minggu ini" : "bulan ini", lalu = x.jenis === "minggu" ? "minggu lalu" : "bulan lalu", n = x.ks.length || 1;
+  const lemah = x.topik.filter(t => t.p < 60).slice(0, 3).map(t => t.k), jarang = x.rows.filter(r => r.hk <= (r.hk + 1) && r.catat.includes("kuis jarang")), revisi = x.rows.filter(r => r.catat.includes("ada revisi"));
+  const turun = x.rows.filter(r => r.d1 !== null && r.d1 <= -15), bagus = x.rows.filter(r => r.s1 !== null && r.s1 >= 80);
+  const k = [];
+  if (x.sk === null) k.push(`Belum ada data kuis yang cukup ${per}.`);
+  else k.push(`Rata-rata skor kuis kelompok ${per} <b>${x.sk}%</b>${x.skL === null ? "" : x.sk > x.skL ? `, <b>naik ${x.sk - x.skL} poin</b> dari ${lalu}` : x.sk < x.skL ? `, <b>turun ${x.skL - x.sk} poin</b> dari ${lalu}` : `, sama dengan ${lalu}`}, dengan keikutsertaan kuis ${Math.min(100, x.part)}%.`);
+  k.push(lemah.length ? `Topik yang paling banyak dijawab salah: <b>${lemah.map(esc).join(", ")}</b>.` : x.topik.length ? `Tidak ada topik dengan ketepatan di bawah 60%.` : "");
+  k.push(`Tugas ilmiah: ${x.up.length} file masuk, ${x.kor.length} makalah dikoreksi, ${x.pres.length} presentasi selesai; ${x.tunggu.length} makalah masih menunggu koreksi.`);
+  if (bagus.length) k.push(`${bagus.length} koas mencapai skor ≥ 80%.`);
+  if (jarang.length) k.push(`${jarang.length} dari ${n} koas jarang mengikuti kuis harian.`);
+  const u = [];
+  if (lemah.length) u.push(`Tekankan <b>${lemah.map(esc).join(", ")}</b> pada bimbingan, visite, atau kuliah berikutnya; minta koas mengerjakan kuis remedial di 📕 Buku Salah.`);
+  if (jarang.length) u.push(`Ingatkan ${jarang.map(r => esc(String(r.k.nama).split(" ").slice(0, 2).join(" "))).join(", ")} agar mengikuti kuis harian (bisa lewat fitur colek).`);
+  if (turun.length) u.push(`Tanyakan kendala ${turun.map(r => esc(String(r.k.nama).split(" ").slice(0, 2).join(" "))).join(", ")} karena skornya turun tajam dibanding ${lalu}.`);
+  if (x.tunggu.length) u.push(`Selesaikan koreksi ${x.tunggu.length} makalah yang masih menunggu agar koas bisa lanjut presentasi.`);
+  if (revisi.length) u.push(`Dorong ${revisi.map(r => esc(String(r.k.nama).split(" ").slice(0, 2).join(" "))).join(", ")} segera mengunggah revisi makalah.`);
+  if (x.K) { const lambat = x.K.filter(k => k.lama); if (lambat.length) u.push(`KaSMF: ingatkan ${lambat.map(k => esc(k.pendek)).join(", ")} terkait makalah yang menunggu koreksi lebih dari 2 hari.`); }
+  if (Array.isArray(x.d.evalSudah)) { const bl = x.ks.filter(k => !x.d.evalSudah.some(m => sameNim(m, k.nim))); if (bl.length && x.jenis === "bulan") u.push(`Ingatkan ${bl.length} koas yang belum mengisi evaluasi stase.`); }
+  if (bagus.length) u.push(`Beri apresiasi (🌟 bintang) kepada ${bagus.slice(0, 3).map(r => esc(String(r.k.nama).split(" ").slice(0, 2).join(" "))).join(", ")} dan libatkan sebagai tutor sebaya.`);
+  if (!u.length) u.push("Pertahankan ritme belajar kelompok; tidak ada tindak lanjut khusus.");
+  return `<h4>Kesimpulan ${per}</h4><p class="rpnar">${k.filter(Boolean).join(" ")}</p><h4>Usulan tindak lanjut</h4><ol class="rpl">${u.map(t => `<li>${t}</li>`).join("")}</ol><p class="small muted">Usulan per koas tercantum di tabel capaian (💡).</p>`;
 }
