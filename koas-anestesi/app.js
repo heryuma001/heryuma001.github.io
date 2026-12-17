@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.47.1";
+const APP_VERSION = "1.47.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -58,14 +58,14 @@ let CACHE = {};
 function xpLantai(x) { if (x.hari === undefined) return 0; const bt = (+x.w || 0) + (+x.l || 0) + (+x.seri || 0);
   return (+x.skor || 0) + (+x.streak || 0) * 15 + (+x.tepuk || 0) * 5 + bt * 5 + (+x.w || 0) * 25 + (+x.bintang || 0) * 30 + ((x.skills || []).length) * 50 + (+x.bossM || 0) * 150 + (+x.bossK || 0) * 25; }
 async function api(action, payload = {}) {
-  const body = Object.assign({ action }, payload);
+  const body = Object.assign({ action, v: APP_VERSION }, payload);
   if (S) { if (S.token) body.token = S.token; if (S.role === "koas") { body.nim ??= S.nim; body.gelombangId ??= S.gelombangId; } }
   let data;
   if (!API_URL) data = await MOCK.call(body);
   else {
     const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
     const j = await res.json();
-    if (!j.ok) throw new Error(j.error);
+    if (!j.ok) { if (/versi lama/i.test(j.error || "") && typeof perbarui === "function") setTimeout(perbarui, 2500); throw new Error(j.error); }
     data = j.data;
   }
   if (data && Array.isArray(data.pembagian)) setGrup(data.pembagian);
@@ -2711,6 +2711,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.47.2", "17 Des 2026", [["semua", "🛡️", "Penjaga versi aplikasi", "Bersama server v27, penyimpanan Party, unggah tugas, koreksi, presentasi, dan evaluasi dari aplikasi versi lama ditolak dengan pesan untuk memperbarui, lalu aplikasi memperbarui diri otomatis. Setiap penyimpanan Quest Party juga tercatat."]]],
   ["1.47.1", "17 Des 2026", [["staf", "💡", "Kesimpulan & usulan di laporan", "Laporan mingguan dan bulanan kini memuat kesimpulan otomatis, usulan tindak lanjut untuk kelompok, dan usulan singkat untuk tiap koas."]]],
   ["1.47.0", "17 Des 2026", [["koas", "📕", "Buku Salah Saya", "Soal kuis harian yang kamu jawab salah kini terkumpul di menu 📕 Buku Salah, lengkap dengan jawaban dan pembahasan. Ada kuis remedial 5 soal dari topik terlemahmu — jawab benar, soalnya pindah ke daftar sudah dikuasai."], ["koas", "🗳️", "Evaluasi stase (wajib)", "Mulai minggu ke-4, isi evaluasi stase (±2 menit). Jawaban anonim, disimpan tanpa nama dan NIM. Rapor stase terbuka setelah evaluasi diisi."], ["staf", "📊", "Laporan mingguan & bulanan", "Setiap awal minggu dan akhir bulan, kartu Laporan koas muncul di Beranda: laporan seluruh koas siap diunduh PDF. Akun KaSMF juga mendapat rapor DPK."], ["staf", "✏️", "Edit Party", "Judul dan anggota Party kini bisa diubah langsung lewat tombol ✏️ di kartu Party."], ["staf", "🗳️", "Hasil evaluasi stase", "Menu 🗳️ Evaluasi Stase untuk dokter: rekap anonim seluruh koas beserta saran perbaikan."]]],
   ["1.46.2", "17 Des 2026", [["semua", "👤", "Tugas perorangan tetap perorangan", "Bila dokter membagi tugas per orang (Party berisi 1 koas), tampilannya kini ditandai Perorangan, bukan Party, baik di Quest Party maupun di Tugas Bimbingan."]]],
