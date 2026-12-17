@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.45.3";
+const APP_VERSION = "1.46.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.46.0", "17 Des 2026", [["staf", "👥", "Tugas bimbingan per Party", "Tugas Bimbingan Saya kini tampil per Party, bukan per koas: satu kartu berisi judul, status makalah, slide & presentasi, serta file Party (satu file untuk semua anggota). Ketuk kartu untuk membuka file dan daftar anggota. Party yang perlu dikoreksi tampil paling atas dan langsung terbuka."]]],
   ["1.45.3", "17 Des 2026", [["semua", "👨‍⚕️", "Pemateri diatur di tab Dokter", "Dokter pengisi materi kembali diatur di tab 👨‍⚕️ Dokter bersama dokter penanggung jawab quest. Kartu Materi di tab Daftar menampilkan pemateri dan status kuliahnya."]]],
   ["1.45.2", "17 Des 2026", [["semua", "📚", "Materi masuk ke Daftar", "Dokter pengisi materi kini ada di tab 📜 Daftar sebagai pilihan ke-4 (Materi), sejajar dengan Review Article, Case Review, dan Penyuluhan."]]],
   ["1.45.1", "17 Des 2026", [["semua", "🎨", "Quest Party makin jelas", "Tab baru 📚 Materi untuk dokter pengisi materi, sehingga tidak lagi muncul di setiap halaman. Navigasi tab, pilihan quest, dan judul quest dibuat lebih besar dan berwarna sesuai quest, lengkap dengan dokter penanggung jawab dan jumlah koas yang sudah terbagi."]]],
@@ -3438,22 +3439,57 @@ function drawMonitor(d, f) {
   const katKoas = k => qk ? (punya(k, qk) ? [qk] : []) : f === "tugasku" ? KATEGORI.filter(kat => pembimbingTugas(d.pembagian, k.nim, kat.id).includes(saya)) : KATEGORI;
   const list = d.koas.map(k => ({ k, kats: katKoas(k) })).filter(x => x.kats.length);
   const qHead = !qk ? "" : (() => { const belum = d.koas.filter(k => !punya(k, qk)), party = d.pembagian.filter(b => b.jenis === qk.bagi && splitNims(b.nim).length).length;
-    return `<div class="card"><div class="lbh"><b>${qk.ic} ${qk.quest}</b><span class="bdg ${belum.length ? "amber" : "green"}">${d.koas.length - belum.length}/${d.koas.length} koas</span></div><p class="small muted" style="margin:2px 0 6px">${qk.asli} · Anda dokter penanggung jawab · ${party} Party terbentuk${belum.length ? ` · belum punya Party: ${esc(belum.map(k => String(k.nama).split(" ")[0]).join(", "))}` : " · semua koas sudah terbagi ✓"}</p><button class="btn ${belum.length ? "" : "ghost"}" onclick="go('pembagian')">⚔️ ${belum.length ? "Bagi koas & judul" : "Lihat Quest Party"}</button></div>${partyList(d, qk)}`; })();
+    return `<div class="card"><div class="lbh"><b>${qk.ic} ${qk.quest}</b><span class="bdg ${belum.length ? "amber" : "green"}">${d.koas.length - belum.length}/${d.koas.length} koas</span></div><p class="small muted" style="margin:2px 0 6px">${qk.asli} · Anda dokter penanggung jawab · ${party} Party terbentuk${belum.length ? ` · belum punya Party: ${esc(belum.map(k => String(k.nama).split(" ")[0]).join(", "))}` : " · semua koas sudah terbagi ✓"}</p><button class="btn ${belum.length ? "" : "ghost"}" onclick="go('pembagian')">⚔️ ${belum.length ? "Bagi koas & judul" : "Lihat Quest Party"}</button></div>`; })();
   if (qk && !list.length) { el.innerHTML = qHead + kosong("Belum ada Party " + qk.asli, "Bagi koas & judul dulu — koas atau admin juga bisa membantu mengisi.", "monitor"); return; }
   if (!list.length) { el.innerHTML = kosong("Belum ada tugas yang Anda bimbing", "Tugas muncul di sini bila nama Anda dipilih sebagai dokter pembimbing di menu Pembagian Tugas.") + `<button class="btn ghost" onclick="go('pembagian')">Buka Pembagian Tugas</button>`; return; }
-  const jenisDi = x => JENIS.filter(j => x.kats.some(k => k.id === j.kat));
-  const total = list.reduce((a, x) => a + jenisDi(x).length, 0), up = list.reduce((a, x) => a + jenisDi(x).filter(j => latest(d.tugas, x.k.nim, j.id)).length, 0);
-  const perlu = list.reduce((a, x) => a + jenisDi(x).filter(j => { const t = latest(d.tugas, x.k.nim, j.id); return j.koreksi && t && t.status === "Terupload"; }).length, 0);
-  const ajuan = pres ? list.reduce((a, x) => a + x.kats.filter(k => presOf(pres, x.k.nim, k.id)?.status === "Diajukan").length, 0) : 0;
-  el.innerHTML = qHead + `<div class="stat"><div><b>${up}/${total}</b>terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>
-  ${list.map(x => { const k = x.k; return `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? k.dpk.replace(/,.*$/, "") : "belum pilih")}<br>${aktifTeks(k, d.kuis)}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>
-  ${x.kats.map(kat => { const bg = d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).some(n => sameNim(n, k.nim))), pb = pembimbingTugas(d.pembagian, k.nim, kat.id);
-    const pr = pres ? presOf(pres, k.nim, kat.id) : null, siapMaju = !!pr || siapPresentasi(d.tugas, k.nim, kat.id);
+  // v1.46: tugas ditampilkan per Party (satu kartu per kelompok) — koas tanpa Party tampil perorangan
+  const units = unitMonitor(d, list), tugasOf = u => JENIS.filter(j => j.kat === u.kat.id).map(j => ({ j, t: latest(d.tugas, u.nim0, j.id) }));
+  const total = units.reduce((a, u) => a + tugasOf(u).length, 0), up = units.reduce((a, u) => a + tugasOf(u).filter(x => x.t).length, 0);
+  const perluU = u => tugasOf(u).some(x => x.j.koreksi && x.t && x.t.status === "Terupload"), perlu = units.filter(perluU).length;
+  const ajuan = pres ? units.filter(u => presOf(pres, u.nim0, u.kat.id)?.status === "Diajukan").length : 0;
+  const kartu = (u, no) => {
+    const kat = u.kat, tg = tugasOf(u), pb = pembimbingTugas(d.pembagian, u.nim0, kat.id), mk = tg.find(x => x.j.koreksi), sl = tg.find(x => !x.j.koreksi);
+    const pr = pres ? presOf(pres, u.nim0, kat.id) : null, siapMaju = !!pr || siapPresentasi(d.tugas, u.nim0, kat.id);
     const bolehTandai = isDpk() && siapMaju && (pb.includes(saya) || !pb.length || f === "semua");
-    const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
-      : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">${siapMaju ? "Belum" : "Menunggu file"}</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(k.nim)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
-    return `<div class="kt" style="--kc:${kat.warna}"><div class="small"><b>${kat.ic} ${kat.nama}</b>${bg.length ? " · " + esc(bg.map(b => b.topik).join(" · ")) : ""}${pb.length ? ` · 👨‍⚕️ ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}` : ""}</div>` +
-    JENIS.filter(j => j.kat === kat.id).map(j => { const t = latest(d.tugas, k.nim, j.id); return `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`; }).join("") + presRow + `</div>`; }).join("")}</div>`; }).join("")}`;
+    const selesai = mk && mk.t && mk.t.status === "ACC" && (!sl || sl.t) && (!pres || (pr && pr.status === "Selesai"));
+    const st = selesai ? ["green", "Selesai ✓"] : perluU(u) ? ["amber", "Perlu koreksi"] : mk && mk.t && mk.t.status === "Revisi" ? ["red", "Revisi"] : tg.some(x => x.t) ? ["blue", "Berjalan"] : ["gray", "Belum upload"];
+    const chip = (ic, l, t, j) => `<span class="pchip">${ic} ${l}${t ? " v" + t.versi : ""}: ${t ? (t.status === "ACC" ? "ACC" : t.status === "Revisi" ? "Revisi" : j && j.koreksi ? "menunggu koreksi" : "ada") : "belum"}</span>`;
+    const presTxt = !pres ? "" : `<span class="pchip">🎤 ${pr && pr.status === "Selesai" ? "sudah" : pr ? "diajukan" : "belum"}</span>`;
+    const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
+      : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">${siapMaju ? "Belum" : "Menunggu file"}</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
+    const judul = u.party ? `Party ${no} · ${u.anggota.length} koas` : `Perorangan · ${esc(u.anggota[0].nama)}`;
+    return `<details class="card pc" style="--kc:${kat.warna}" ${perluU(u) ? "open" : ""}><summary>
+      <div class="lbh"><b>${kat.ic} ${judul}</b><span class="bdg ${st[0]}">${st[1]}</span></div>
+      ${u.party && u.party.topik ? `<div class="pt">${esc(u.party.topik)}</div>` : ""}
+      <div class="pchips">${mk ? chip("📄", "Makalah", mk.t, mk.j) : ""}${sl ? chip("🖥️", "Slide", sl.t, sl.j) : ""}${presTxt}</div>
+      <div class="small muted">👥 ${esc(u.anggota.map(a => String(a.nama).split(" ").slice(0, 2).join(" ")).join(", "))}${pb.length ? " · 👨‍⚕️ " + esc(pb.map(n => n.replace(/,.*$/, "")).join(", ")) : ""}</div>
+      <div class="pmore">Ketuk untuk buka file & anggota ▾</div></summary>
+      <div class="kt" style="--kc:${kat.warna}"><div class="small muted" style="margin-bottom:2px">📂 File Party (satu file untuk semua anggota)</div>
+      ${tg.map(({ j, t }) => `<div class="mrow" ${t ? `onclick="detailTugas('${t.id}')"` : ""}><span>${t ? "✅" : "⬜"} ${j.koreksi ? "Makalah" : "Slide"}${t ? ` <span class="small muted">v${t.versi} · ${"diunggah " + esc(String(t.nama || "").split(" ").slice(0, 2).join(" "))}</span>` : ""}</span>${statusBadge(t, j.id)}</div>`).join("")}${presRow}</div>
+      <div class="small muted" style="margin:10px 0 2px">👥 Anggota</div>
+      ${u.anggota.map(k => `<div class="th kh" style="margin:6px 0">${avatar(k.nama, 32, k.nim)}<div><b style="font-size:14px">${esc(k.nama)}</b><span class="small muted">${esc(k.nim)} · DPK: ${esc(k.dpk ? String(k.dpk).replace(/,.*$/, "") : "belum pilih")}${k.nama !== k.nim ? " · " + aktifTeks(k, d.kuis) : ""}</span></div><button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾</button></div>`).join("")}
+    </details>`;
+  };
+  const urut = arr => arr.slice().sort((a, b) => perluU(b) - perluU(a));
+  const isi = KATEGORI.map(kat => { const us = units.filter(u => u.kat.id === kat.id); if (!us.length) return "";
+    let n = 0; const no = new Map(us.map(u => [u, u.party ? ++n : 0]));
+    return `${qk ? "" : `<div class="sec">${kat.ic} ${kat.quest} <small class="muted">(${kat.asli})</small></div>`}${urut(us).map(u => kartu(u, no.get(u))).join("")}`; }).join("");
+  el.innerHTML = qHead + `<div class="stat"><div><b>${up}/${total}</b>file terupload</div><div><b class="${perlu ? "warn" : ""}">${perlu}</b>Party perlu koreksi</div><div><b class="${ajuan ? "warn" : ""}">${pres ? ajuan : "–"}</b>ajuan presentasi</div></div>` + isi;
+}
+// v1.46: kelompokkan koas per Party untuk satu quest; koas tanpa Party jadi unit perorangan
+function unitMonitor(d, list) {
+  const out = [];
+  KATEGORI.forEach(kat => {
+    const ks = list.filter(x => x.kats.some(c => c.id === kat.id)).map(x => x.k); if (!ks.length) return;
+    const dipakai = [];
+    d.pembagian.filter(b => b.jenis === kat.bagi && splitNims(b.nim).length).forEach(p => {
+      const ang = splitNims(p.nim); if (!ks.some(k => ang.some(n => sameNim(n, k.nim)))) return;
+      const anggota = ang.map(n => d.koas.find(k => sameNim(k.nim, n)) || { nim: n, nama: n });
+      ang.forEach(n => dipakai.push(n)); out.push({ kat, party: p, anggota, nim0: ang[0] });
+    });
+    ks.filter(k => !dipakai.some(n => sameNim(n, k.nim))).forEach(k => out.push({ kat, party: null, anggota: [k], nim0: k.nim }));
+  });
+  return out;
 }
 async function tandaiPres(nim, kat, status) {
   const k = KATEGORI.find(x => x.id === kat);
