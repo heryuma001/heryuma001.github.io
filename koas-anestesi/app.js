@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.45.0";
+const APP_VERSION = "1.45.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.45.1", "17 Des 2026", [["semua", "🎨", "Quest Party makin jelas", "Tab baru 📚 Materi untuk dokter pengisi materi, sehingga tidak lagi muncul di setiap halaman. Navigasi tab, pilihan quest, dan judul quest dibuat lebih besar dan berwarna sesuai quest, lengkap dengan dokter penanggung jawab dan jumlah koas yang sudah terbagi."]]],
   ["1.45.0", "17 Des 2026", [["semua", "🗂️", "Quest Party lebih rapi", "Quest Party (Tugas Ilmiah Koas) kini dibagi per tab: 📜 Daftar Party per quest, ⚔️ Bentuk Party, 👨‍⚕️ Dokter penanggung jawab, dan 📋 Status penugasan. Party yang baru ditambahkan tampil di daftar \"Siap disimpan\" dan ada pengingat bila ada perubahan yang belum disimpan."]]],
   ["1.44.2", "17 Des 2026", [["staf", "🛡️", "Pengaman Party di server", "Bersama server v26, Party yang belum terlihat oleh penyimpan tidak akan terhapus, dan koas hanya bisa menghapus Party yang ia ikuti."]]],
   ["1.44.1", "17 Des 2026", [["koas", "🛡️", "Party tidak hilang lagi", "Memperbaiki Party yang hilang bila dua orang menyimpan Quest Party hampir bersamaan. Kini Party yang ditambahkan orang lain tetap tersimpan. Bila Party-mu kemarin hilang, silakan isi ulang."]]],
@@ -3202,15 +3203,16 @@ async function upload(jenis, input) {
 // ---------------- PEMBAGIAN ----------------
 let BAGI = [], BAGI_UBAH = false, BAGI_BASE = [], BAGI_TAB = "daftar", BAGI_Q = "";
 // v1.45: Quest Party dibagi per tab agar tidak menumpuk dalam satu halaman
-const BAGI_TABS = [["daftar", "📜 Daftar"], ["bentuk", "⚔️ Bentuk"], ["dokter", "👨‍⚕️ Dokter"], ["status", "📋 Status"]];
+const BAGI_TABS = [["daftar", "📜", "Daftar"], ["bentuk", "⚔️", "Bentuk"], ["dokter", "👨‍⚕️", "Dokter"], ["materi", "📚", "Materi"], ["status", "📋", "Status"]];
 function bagiTab(t) { BAGI_TAB = t; drawBagi(); }
 function bagiRender(form) {
-  const tb = $("#bagiTab"); if (tb) tb.innerHTML = BAGI_TABS.map(([k, l]) => `<button class="${BAGI_TAB === k ? "on" : ""}" onclick="bagiTab('${k}')">${l}</button>`).join("");
+  const tb = $("#bagiTab"); if (tb) { tb.className = "qtab"; tb.innerHTML = BAGI_TABS.map(([k, i, l]) => `<button class="${BAGI_TAB === k ? "on" : ""}" onclick="bagiTab('${k}')"><span class="i">${i}</span><span class="t">${l}</span></button>`).join(""); }
   const pending = BAGI_UBAH ? `<div class="card" style="border:1.5px solid #f59e0b"><div class="lbh"><b>⚠️ Ada perubahan yang belum disimpan</b></div><p class="small muted" style="margin:2px 0 8px">Party baru/hapus baru tersimpan setelah tombol ini ditekan.</p><button class="btn" onclick="saveBagi().then(drawBagi)">💾 Simpan semua</button></div>` : "";
   const intro = `<p class="small muted" style="margin:10px 2px">Satu <b>Party</b> = satu kelompok tugas dari konsultan penanggung jawab. Satu unggahan & presentasi berlaku untuk <b>semua anggota Party</b>. Mengerjakan sendiri? Buat Party berisi 1 orang.</p>`;
   let isi = "";
   if (BAGI_TAB === "status") isi = statusBagi() || `<p class="small muted">Belum ada koas terdaftar.</p>`;
   else if (BAGI_TAB === "dokter") isi = pjCard();
+  else if (BAGI_TAB === "materi") isi = materiBagi();
   else if (BAGI_TAB === "bentuk") isi = intro + form + bagiBaru();
   else isi = daftarBagi();
   $("#pb").innerHTML = pending + isi;
@@ -3227,16 +3229,30 @@ function daftarBagi() {
   const qs = KATEGORI.map(k => ({ k, items: BAGI.map((x, i) => ({ x, i })).filter(o => o.x.jenis === k.bagi && !isPJ(o.x)) }));
   if (!BAGI_Q || !qs.some(q => q.k.id === BAGI_Q)) BAGI_Q = (qs.find(q => q.items.some(o => !isStaff() && splitNims(o.x.nim).some(n => sameNim(n, S.nim)))) || qs[0]).k.id;
   const pj = pjMap(), mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing;
-  const chips = `<div class="seg" style="margin-top:12px">${qs.map(q => `<button class="${BAGI_Q === q.k.id ? "on" : ""}" onclick="BAGI_Q='${q.k.id}';drawBagi()">${q.k.ic} ${esc(q.k.nama === "Journal Reading" ? "Review" : q.k.nama)} <small>(${q.items.length})</small></button>`).join("")}</div>`;
-  const q = qs.find(x => x.k.id === BAGI_Q);
+  const kecil = { JR: "Review Article", CR: "Case Review", Penyuluhan: "Penyuluhan" }, nK = (CACHE.koas || []).length;
+  const chips = `<div class="qpick">${qs.map(q => { const mine = !isStaff() && q.items.some(o => splitNims(o.x.nim).some(n => sameNim(n, S.nim)));
+    return `<button style="--qc:${q.k.warna}" class="${BAGI_Q === q.k.id ? "on" : ""}" onclick="BAGI_Q='${q.k.id}';drawBagi()">${mine ? `<span class="me">KAMU</span>` : ""}<span class="i">${q.k.ic}</span><span class="t">${kecil[q.k.id] || q.k.nama}</span><span class="n">${q.items.length} Party</span></button>`; }).join("")}</div>`;
+  const q = qs.find(x => x.k.id === BAGI_Q), terbagi = (CACHE.koas || []).filter(k => q.items.some(o => splitNims(o.x.nim).some(n => sameNim(n, k.nim)))).length;
+  const head = `<div class="qhead" style="--qc:${q.k.warna}"><b>${q.k.ic} ${q.k.quest}</b><div class="s">${esc(q.k.asli)}</div><div class="r"><span>👨‍⚕️ ${esc(String(pj[q.k.bagi] || "dokter belum ditentukan").replace(/,.*$/, ""))}</span><span>⚔️ ${q.items.length} Party</span>${nK ? `<span>${terbagi === nK ? "✅" : "⏳"} ${terbagi}/${nK} koas</span>` : ""}</div></div>`;
   const kartu = q.items.length ? q.items.map(({ x, i }, no) => { const mine = !isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)), ang = splitNims(x.nim);
-    return `<div class="card" style="${mine ? "border:1.5px solid var(--p)" : ""}"><div class="lbh"><b>Party ${no + 1}${mine ? " · Party-mu" : ""}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
+    return `<div class="card" style="border-left:4px solid ${q.k.warna};${mine ? "box-shadow:0 0 0 1.5px " + q.k.warna : ""}"><div class="lbh"><b>Party ${no + 1}${mine ? " · Party-mu" : ""}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
       <p style="margin:4px 0 8px;font-weight:600;line-height:1.35">${esc(x.topik || "-")}</p>
       <div class="small">${ang.length ? ang.map((n, z) => `<div>${z + 1}. ${esc(nm(n))}</div>`).join("") : "<i>anggota belum ditentukan</i>"}</div>
       <div class="small muted" style="margin-top:6px">👨‍⚕️ ${esc(x.pembimbing || "-")}</div>${x.jenis === "Journal Reading" ? artikelBaris(x, i) : ""}</div>`; }).join("")
     : `<p class="small muted" style="margin:12px 2px">Belum ada Party ${esc(q.k.asli)}. Bentuk lewat tab ⚔️ Bentuk.</p>`;
-  return chips + `<p class="small muted" style="margin:10px 2px 6px">${q.k.ic} <b>${q.k.quest}</b> · ${esc(q.k.asli)} · 👨‍⚕️ ${esc(String(pj[q.k.bagi] || "dokter belum ditentukan").replace(/,.*$/, ""))}</p>` + kartu
-    + `<div class="sec">👨‍⚕️ Dokter pengisi materi</div><div class="row bagi"><span class="ic">👨‍⚕️</span><div><b>${esc(mDr || "belum ditentukan")}</b><span class="small muted">Atur di tab 👨‍⚕️ Dokter</span></div></div>`;
+  return chips + head + kartu;
+}
+// v1.45.1: tab Materi — dokter pengisi materi & status kuliah
+function materiBagi() {
+  const mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing, kul = CACHE.kulBagi || [], kSah = kul.filter(k => k.sah).length;
+  return `<div class="qhead" style="--qc:#f59e0b;margin-top:12px"><b>📚 Materi / Kuliah</b><div class="s">Dokter pengisi materi kuliah untuk gelombang ini</div><div class="r"><span>👨‍⚕️ ${esc(String(mDr || "belum ditentukan").replace(/,.*$/, ""))}</span><span>${kSah ? "✅ " + kSah + " kuliah terverifikasi" : kul.length ? "⏳ " + kul.length + " kuliah menunggu konfirmasi" : "⏳ belum ada kuliah tercatat"}</span></div></div>
+    <div class="card"><b>👨‍⚕️ Dokter pengisi materi</b><p class="small muted" style="margin-top:2px">Satu dokter per gelombang. Bisa diisi dokter, admin, maupun koas.</p><select id="pj_Materi"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${mDr === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn" onclick="simpanMateri()">💾 Simpan dokter materi</button></div>
+    <button class="row bagi card" onclick="go('kuliah')"><span class="ic">🎓</span><div><b>Daftar kuliah</b><span class="small muted">Lihat & konfirmasi kuliah yang sudah diberikan</span></div><span class="go">›</span></button>`;
+}
+async function simpanMateri() {
+  const mv = $("#pj_Materi") && $("#pj_Materi").value;
+  BAGI = BAGI.filter(x => x.jenis !== "Materi"); if (mv) BAGI.push({ jenis: "Materi", topik: "", nim: "", pembimbing: mv });
+  await saveBagi(); drawBagi();
 }
 const bagiRow = x => ({ id: x.id || "", jenis: x.jenis, topik: x.topik, nim: x.nim, pembimbing: x.pembimbing, artikelId: x.artikelId || "", artikelNama: x.artikelNama || "" });
 ROUTES.pembagian = async () => {
@@ -3266,7 +3282,7 @@ function drawBagi() {
   }).join("");
   const koasOpts = CACHE.koas.map(k => `<option value="${esc(k.nim)}">${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</option>`).join("");
   const form = `<div class="card"><b>⚔️ Bentuk Party</b><p class="small muted">Sesuai pembagian dari konsultan penanggung jawab. Bisa diisi dokter maupun koas.</p>
-    <label>Jenis quest</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.map(j => { const kq = KATEGORI.find(k => k.bagi === j); return `<option value="${j}">${kq ? kq.quest + " (" + kq.asli + ")" : "Materi (dokter pengisi)"}</option>`; }).join("")}</select>
+    <label>Jenis quest</label><select id="bj" onchange="modeBagi()">${JENIS_BAGI.filter(j => j !== "Materi").map(j => { const kq = KATEGORI.find(k => k.bagi === j); return `<option value="${j}">${kq ? kq.quest + " (" + kq.asli + ")" : "Materi (dokter pengisi)"}</option>`; }).join("")}</select>
     <div id="bjudul"><label>Judul</label><input id="bt" placeholder="mis. Anestesi pada pasien geriatri">
     <div id="bsatu"><label>Koas yang membawakan</label><select id="bn"><option value="">— pilih koas —</option>${koasOpts}</select></div>
     <div id="bbanyak"><label>Anggota Party (centang semua yang ikut — boleh 1 orang)</label><div class="cklist">${CACHE.koas.map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}"> ${esc(k.nama)}${!isStaff() && sameNim(k.nim, S.nim) ? " (saya)" : ""}</label>`).join("") || `<p class="small muted">Belum ada koas terdaftar.</p>`}</div></div></div>
@@ -3294,11 +3310,10 @@ function pjCard() {
     : `<div class="row bagi"><span class="ic">${k.ic}</span><div><b>${k.quest}</b><span class="small muted">${k.asli} · 👨‍⚕️ ${esc(pendek(pj[k.bagi]) || "belum ditentukan")}</span></div></div>`).join("");
   const mSet = BAGI.filter(x => x.jenis === "Materi").map(x => x.pembimbing);
   const kul = `<label>👨‍⚕️ Materi / Kuliah</label><select id="pj_Materi"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${mSet[0] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-  return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Bisa diisi dokter, admin, maupun koas. Saat koas membentuk Party, dokternya terisi otomatis." : "Sesuai pembagian SMF Anestesi — kamu juga bisa mengisi/mengubahnya bila dokter berhalangan. Saat membentuk Party, dokternya terisi otomatis."}</p>${baris}${kul}<button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button></div>`;
+  return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Bisa diisi dokter, admin, maupun koas. Saat koas membentuk Party, dokternya terisi otomatis." : "Sesuai pembagian SMF Anestesi — kamu juga bisa mengisi/mengubahnya bila dokter berhalangan. Saat membentuk Party, dokternya terisi otomatis."}</p>${baris}<p class="small muted" style="margin:8px 0 0">Dokter pengisi materi diatur di tab 📚 Materi.</p><button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button></div>`;
 }
 async function simpanPJ() {
-  BAGI = BAGI.filter(x => !isPJ(x) && x.jenis !== "Materi");
-  const mv = $("#pj_Materi") && $("#pj_Materi").value; if (mv) BAGI.push({ jenis: "Materi", topik: "", nim: "", pembimbing: mv });   // satu dokter materi per gelombang
+  BAGI = BAGI.filter(x => !isPJ(x));   // v1.45.1: dokter materi kini diatur di tab Materi
   KATEGORI.forEach(k => { const v = $("#pj_" + k.id) && $("#pj_" + k.id).value; if (v) BAGI.push({ jenis: k.bagi, topik: "", nim: "", pembimbing: v }); });
   await saveBagi(); drawBagi();
 }
