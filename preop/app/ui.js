@@ -1,5 +1,8 @@
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
+const CHANGELOG = {
+  '1.1.0': ['👶 Kotak pediatri: ukuran ETT, blade, LMA otomatis dari umur & BB', '🔔 Penanda BARU / BERUBAH di pasien sejak terakhir dibuka', '☀ Rekap pagi berisi jumlah operasi & ASA'],
+};
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const main = $('#main');
@@ -20,22 +23,49 @@ function ul(items) { return items.length ? '<ul class="pts">' + items.map(i => '
 function flagHtml(p) { return flags(p).map(([t, r]) => `<span class="fl ${r ? 'r' : 'y'}">${r ? '⚠ ' : ''}${esc(t)}</span>`).join(''); }
 function dayLabel(iso) { if (iso === todayIso()) return 'Hari ini'; if (iso === todayIso(1)) return 'Besok'; const d = new Date(iso + 'T00:00'); return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'numeric' }); }
 
+/* ---------- pediatri (rumus PACE) ---------- */
+function ped(p) {
+  const am = ageMonths(p.age); if (am < 0 || am >= 216) return null;
+  const f1 = x => x.toFixed(1).replace('.', ','), r05 = x => Math.floor(x * 2) / 2, ay = am / 12, a = Math.floor(ay), neo = am < 1, w = num(p.bb);
+  let ett;
+  if (ay >= 16) ett = 'ETT cuff 7,0 – 8,0 • 20 – 23 cm';
+  else if (neo) ett = w == null ? 'ETT neonatus: BB belum ada' : 'ETT ' + (w < 1 ? '2,5' : w < 2 ? '3,0' : w < 3 ? '3,0 – 3,5' : '3,5') + (w >= 3 ? ' (cuff 3,0)' : '') + ' • ' + f1(w + 6) + ' cm';
+  else { let u, c; if (am < 8) { u = 3.5; c = 3; } else if (am < 18) { u = 4; c = 3.5; } else if (am < 24) { u = 4.5; c = 4; } else { u = r05(a / 4 + 4); c = r05(a / 4 + 3.5); }
+    ett = 'ETT ' + f1(u) + ' (cuff ' + f1(c) + ') • ' + (am < 24 ? f1(u * 3) : f1(a / 2 + 12)) + ' cm'; }
+  const blade = neo ? (w == null ? 'Miller 0 – 1' : w < 2.5 ? 'Miller 0' : 'Miller 0 – 1') : am < 12 ? 'Miller 1' : ay < 2 ? 'Miller 1 / Mac 1' : ay < 6 ? 'Mac 2 / Miller 1 – 2' : ay < 12 ? 'Mac 2' : ay < 16 ? 'Mac 3' : 'Mac 3 – 4';
+  let lma = null; if (w != null) for (const t of [[5, 1, 4], [10, 1.5, 7], [20, 2, 10], [30, 2.5, 14], [50, 3, 20], [70, 4, 30], [100, 5, 40], [1e9, 6, 50]]) if (w < t[0]) { lma = 'LMA ' + String(t[1]).replace('.', ',') + ' (cuff maks ' + t[2] + ' ml)'; break; }
+  return [ett, 'Blade ' + blade, lma || '⚠ BB belum ada – LMA & dosis belum bisa dihitung'];
+}
+function pedHtml(p) { const l = ped(p); return l ? `<div class="pedbox"><b>👶 Pediatri</b>${ul(l)}</div>` : ''; }
+
+/* ---------- penanda BARU / BERUBAH ---------- */
+function sig(p) { return [p.rencana, p.rencanaAnestesi, p.asa, p.jamOp, p.dpjp].join('|'); }
+function snapOf(iso) { return LS.get('snap.' + iso, null); }
+function markSeen(iso, ps) { const s = snapOf(iso) || {}; for (const p of ps) s[pkey(p)] = sig(p); LS.set('snap.' + iso, s); }
+function newness(iso, p) { const s = snapOf(iso); if (!s) return ''; const k = pkey(p); return !(k in s) ? 'new' : s[k] !== sig(p) ? 'chg' : ''; }
+
 /* ---------- panduan pasang ---------- */
 function installGuide() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (SHELL || standalone) return '';
   if (ios) {
     const notSafari = /CriOS|FxiOS|EdgiOS|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent);
-    if (notSafari) return `<div class="guide"><b>Buka di Safari dulu</b><br>Link ini terbuka di browser lain. Salin link lalu tempel di <b>Safari</b>.<button class="btn" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>toast('Link disalin. Buka Safari lalu tempel.'))">📋 Salin link</button></div>`;
-    return `<div class="guide"><b>📲 Pasang di layar utama iPhone</b><ol><li>Ketuk tombol <b>Bagikan</b> <span style="font-size:1.2em">⬆︎</span> di bawah layar Safari</li><li>Geser lalu pilih <b>"Tambah ke Layar Utama"</b> (Add to Home Screen)</li><li>Ketuk <b>Tambah</b>, lalu buka PREOP dari ikon barunya</li></ol><span class="mu">Update aplikasi masuk otomatis setiap dibuka.</span></div>`;
+    if (notSafari) return `<div class="guide"><b>Buka di Safari dulu</b><br>Link ini terbuka di browser lain. Supaya bisa dipasang di layar utama, buka lewat <b>Safari</b>.<a class="btn" href="x-safari-https://heryuma001.github.io/preop/app/">🧭 Buka di Safari</a><button class="btn o" onclick="navigator.clipboard.writeText('https://heryuma001.github.io/preop/app/').then(()=>toast('Link disalin. Buka Safari lalu tempel.'))">📋 Salin link</button></div>`;
+    return `<div class="guide"><b>📲 Pasang PREOP di layar utama iPhone</b>
+      <div class="step"><span>1</span><div>Ketuk tombol <b>Bagikan</b> <span class="ico">⬆︎</span> di bawah layar Safari (kotak dengan panah ke atas).</div></div>
+      <div class="step"><span>2</span><div>Geser ke bawah, pilih <b>"Tambah ke Layar Utama"</b> <span class="ico">⊕</span> (Add to Home Screen).</div></div>
+      <div class="step"><span>3</span><div>Ketuk <b>Tambah</b> di pojok kanan atas.</div></div>
+      <div class="step"><span>4</span><div>Tutup Safari, lalu buka <b>PREOP</b> dari ikon baru di layar utama dan masukkan kode tim.</div></div>
+      <div class="arrow">⬇︎</div><span class="mu">Update aplikasi masuk otomatis setiap dibuka, tidak perlu pasang ulang.</span></div>`;
   }
-  return `<div class="guide"><b>📲 Android</b>: pasang aplikasi penata supaya dapat notifikasi.<a class="btn" href="../">Unduh aplikasi Android</a><span class="mu">Atau pakai di Chrome: menu ⋮ → "Tambahkan ke layar utama".</span></div>`;
+  return '';
 }
 
 /* ---------- halaman awal (kode tim) ---------- */
 function pageSetup() {
   setTitle('Heryuma PREOP', false);
-  main.innerHTML = `${installGuide()}<div class="card"><div class="h2">Sambungkan ke tim</div><p class="mu">Masukkan <b>kode tim</b> yang dibagikan dokter anestesi. Jadwal pasien hanya bisa dibuka dengan kode ini dan tersimpan terenkripsi.</p>
+  const g = installGuide();
+  main.innerHTML = `${g}${g ? `<button class="btn o" id="skip" onclick="this.remove();document.getElementById('form').style.display='block'">Pakai di Safari saja (tanpa dipasang)</button>` : ''}<div class="card" id="form" style="display:${g ? 'none' : 'block'}"><div class="h2">Sambungkan ke tim</div><p class="mu">Masukkan <b>kode tim</b> yang dibagikan dokter anestesi. Jadwal pasien hanya bisa dibuka dengan kode ini dan tersimpan terenkripsi.</p>
   <label>Kode tim</label><textarea id="code" rows="2" placeholder="PREOP-XXXX-… atau tempel pesan dari dokter"></textarea>
   <label>Nama Anda</label><input id="nm" placeholder="mis. Penata Andi" value="${esc(LS.get('name', ''))}">
   <button class="btn" id="go">Sambungkan</button><div id="err" class="mu"></div></div>`;
@@ -79,18 +109,22 @@ async function pageHome() {
   const days = await Sync.days();
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
-  let h = installGuide() + dutyCard() + `<div class="row"><button class="btn o" onclick="go('#/kuis')">🎯 Kuis</button><button class="btn o" onclick="go('#/darurat')">🆘 Darurat</button></div>`;
+  let h = dutyCard() + `<div class="row"><button class="btn o" onclick="go('#/kuis')">🎯 Kuis</button><button class="btn o" onclick="go('#/darurat')">🆘 Darurat</button></div>`;
   if (!ST.day) {
     main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
   }
   const s = await IDB.get('day:' + ST.day), evs = (await IDB.get('ev:' + ST.day)) || [];
   const ps = s.patients.filter(p => p.include !== false);
+  if (!snapOf(ST.day)) markSeen(ST.day, ps);
+  const nNew = ps.filter(p => newness(ST.day, p) === 'new').length, nChg = ps.filter(p => newness(ST.day, p) === 'chg').length;
   if (days.length > 1) h += `<div class="chips">${days.map(d => `<button class="chip ${d === ST.day ? 'on' : ''}" onclick="ST.day='${d}';render()">${dayLabel(d)}</button>`).join('')}</div>`;
   h += `<div class="h2" style="margin-top:8px">Operasi ${esc(s.title || ST.day)}</div><div class="mu">${ps.length} pasien${s.publishedIso ? ' · diperbarui ' + esc(s.publishedIso.replace('T', ' ').slice(0, 16)) : ''}</div>`;
   h += `<div class="chips">${SUMMARY.map(([k, l]) => { const n = k === 'semua' ? ps.length : ps.filter(p => sumMatch(p, k)).length; return n || k === 'semua' ? `<button class="chip ${ST.filter === k ? 'on' : ''}" onclick="ST.filter='${k}';render()">${l}${k === 'semua' ? '' : ' (' + n + ')'}</button>` : ''; }).join('')}</div>`;
+  if (nNew + nChg) h += `<div class="card news"><div class="row"><b class="grow">🔔 Sejak terakhir dibuka: ${nNew ? nNew + ' pasien baru' : ''}${nNew && nChg ? ' · ' : ''}${nChg ? nChg + ' berubah' : ''}</b><button class="btn sm o" id="rd">Tandai dibaca</button></div></div>`;
   h += `<input id="q" placeholder="🔍 Cari nama, No. RM, dokter" value="${esc(ST.q)}" style="margin:6px 0"><div id="list"></div>`;
   main.innerHTML = h;
+  if ($('#rd')) $('#rd').onclick = () => { markSeen(ST.day, ps); render(); };
   const list = $('#list');
   const fill = () => {
     const q = norm(ST.q); let n = 0, out = '';
@@ -101,10 +135,11 @@ async function pageHome() {
       const key = pkey(p), stt = evStatus(evs, key), notes = evs.filter(e => e.key === key && e.type === 'note');
       const sub = [p.jamOp ? '🕗 ' + p.jamOp : '', p.age, p.rm ? 'RM ' + p.rm : '', p.ruangan].filter(Boolean).join(' • ');
       let rad = 0, ekg = 0; (p.images || []).forEach(i => (i.startsWith('ekg|') ? ekg++ : rad++));
-      out += `<div class="card ${stt ? 'strike' : ''}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row"><b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
+      const nw = newness(ST.day, p);
+      out += `<div class="card ${stt ? 'strike' : ''} ${nw}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row"><b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${nw ? `<span class="tag ${nw}">${nw === 'new' ? 'BARU' : 'BERUBAH'}</span>` : ''}${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
         ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${ul([p.rencana, p.dpjp].filter(Boolean))}
         ${p.rencanaAnestesi ? `<div class="plan">📋 ${esc(points(p.rencanaAnestesi, true).join(' · '))}</div>` : ''}
-        ${stt ? `<div class="ev x">${esc(evMessage(stt))}</div>` : ''}${notes.length ? `<div class="ev n">📝 ${esc(notes[notes.length - 1].text)}${notes.length > 1 ? ' (+' + (notes.length - 1) + ')' : ''}</div>` : ''}
+        ${isPed(p) ? pedHtml(p) : ''}${stt ? `<div class="ev x">${esc(evMessage(stt))}</div>` : ''}${notes.length ? `<div class="ev n">📝 ${esc(notes[notes.length - 1].text)}${notes.length > 1 ? ' (+' + (notes.length - 1) + ')' : ''}</div>` : ''}
         ${rad + ekg ? `<div class="mu b">${rad ? '🩻 ' + rad + ' gambar  ' : ''}${ekg ? '📈 EKG ' + ekg : ''}</div>` : ''}</div>`;
     }
     list.innerHTML = out || '<p class="mu">Tidak ditemukan.</p>';
@@ -118,6 +153,7 @@ async function pagePatient(iso, id) {
   const s = await IDB.get('day:' + iso); const p = s && s.patients.find(x => x.id === id);
   if (!p) return go('#/');
   setTitle(p.name, true);
+  if (snapOf(iso)) { const sn = snapOf(iso); sn[pkey(p)] = sig(p); LS.set('snap.' + iso, sn); }
   const evs = (await IDB.get('ev:' + iso)) || [], key = pkey(p), stt = evStatus(evs, key), notes = evs.filter(e => e.key === key && e.type === 'note');
   const sub = [p.age, p.bb ? 'BB ' + p.bb : '', p.rm ? 'RM ' + p.rm : '', p.ruangan, p.jamOp ? '🕗 ' + p.jamOp : ''].filter(Boolean).join(' • ');
   let h = `<div class="h2">${esc(p.name)}</div><div class="mu">${esc(sub)}</div>`;
@@ -127,6 +163,7 @@ async function pagePatient(iso, id) {
   if (p.asa) h += `<div style="margin-top:8px"><span class="asa asa${Math.min(4, asaLevel(p))}" style="font-size:1rem;padding:4px 12px">PS ASA ${esc(p.asa)}</span></div>`;
   h += `<div style="margin-top:6px">${alergiPos(p) ? `<b style="color:#c62828">🚫 Alergi: ${esc(p.alergi)}</b>` : `<span class="mu">Alergi: ${p.alergi ? 'tidak ada' : 'tidak tertulis'}</span>`}</div><div>${flagHtml(p)}</div>`;
   if (p.rencanaAnestesi) h += `<div class="plan">📋 Rencana anestesi${ul(points(p.rencanaAnestesi, true))}</div>`;
+  h += pedHtml(p);
   if (p.komorbid) h += `<div class="sec">Komorbid</div>${ul(points(p.komorbid, true))}`;
   h += bloodHtml(p);
   const labs = p.labs || {}; const lk = Object.keys(labs);
@@ -361,8 +398,27 @@ async function refresh(force) {
       if (window.Android && Android.notify) try { Android.notify(msgs.join('\n')); } catch (e) {}
     }
     if (force && !msgs.length) toast('Jadwal sudah terbaru');
+    sendRecap();
     const h = location.hash || '#/'; if (msgs.length || force || h === '#/' ) if (h === '#/' || h.startsWith('#/p/')) render();
   } catch (e) { if (force) toast('⚠ ' + e.message); }
+}
+async function sendRecap() {
+  if (!(window.Android && Android.setRecap)) return;
+  for (const iso of [todayIso(), todayIso(1)]) {
+    const s = await IDB.get('day:' + iso); if (!s) continue;
+    const ps = s.patients.filter(p => p.include !== false), parts = [];
+    for (let k = 1; k <= 4; k++) { const n = ps.filter(p => sumMatch(p, 'asa' + k)).length; if (n) parts.push('ASA ' + k + ': ' + n); }
+    const cito = ps.filter(p => /\bc[iy]to\b/i.test((p.rencana || '') + ' ' + (p.rawConsult || ''))).length;
+    const ex = [['darah', 'Siapkan darah'], ['icu', 'ICU/HCU'], ['anak', 'Pediatri']].map(([k, l]) => { const n = ps.filter(p => sumMatch(p, k)).length; return n ? l + ': ' + n : ''; }).filter(Boolean);
+    try { Android.setRecap(iso, `Hari ini ${ps.length} operasi${cito ? ' · ' + cito + ' cito' : ''}`, [parts.join(' · '), ex.join(' · ')].filter(Boolean).join('\n')); } catch (e) {}
+  }
+}
+function whatsNew() {
+  const last = LS.get('seenVer', ''); LS.set('seenVer', APP_VERSION);
+  if (!last || last === APP_VERSION || !CHANGELOG[APP_VERSION]) return;
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
+  ov.innerHTML = `<div class="card" style="width:90%;max-width:460px;background:var(--bg)"><div class="h2">✨ Yang baru di PREOP</div>${ul(CHANGELOG[APP_VERSION])}<button class="btn">Oke</button></div>`;
+  ov.querySelector('button').onclick = () => ov.remove(); document.body.appendChild(ov);
 }
 async function checkVersion() {
   try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).version;
@@ -375,7 +431,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
   if (window.Android && Android.setTeam) try { Android.setTeam(''); } catch (e) {}
   await Team.init().catch(() => {});
   if (window.Android && Android.setTeam && Team.id) try { Android.setTeam(Team.id); } catch (e) {}
-  render(); checkVersion(); refresh(false);
+  render(); checkVersion(); refresh(false); whatsNew(); sendRecap();
   setInterval(() => refresh(false), 60000);
   setInterval(checkVersion, 30 * 60000);
 })();
