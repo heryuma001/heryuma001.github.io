@@ -1,0 +1,769 @@
+[
+{
+"id": "q001",
+"t": "laparoskopi",
+"q": "Laparoskopi kolesistektomi, 40 menit setelah insuflasi EtCO₂ naik bertahap dari 35 ke 50 mmHg, SpO₂ dan TD stabil. Langkah pertama yang paling tepat?",
+"o": [
+"Naikkan ventilasi semenit (RR/tidal volume) dan cek kapnografi",
+"Berikan bikarbonat",
+"Segera ekstubasi",
+"Turunkan FiO₂"
+],
+"a": 0,
+"e": "Kenaikan EtCO₂ bertahap saat laparoskopi paling sering karena absorpsi CO₂ dari peritoneum. Atasi dengan menaikkan ventilasi semenit. Kalau tidak turun, curigai emfisema subkutis atau insuflasi ekstraperitoneal dan lapor operator."
+},
+{
+"id": "q002",
+"t": "laparoskopi",
+"q": "Saat insuflasi awal laparoskopi, tiba-tiba EtCO₂ turun drastis, TD drop, SpO₂ turun, terdengar 'mill-wheel murmur'. Curiga apa?",
+"o": [
+"Emboli gas CO₂",
+"Bronkospasme",
+"Hipovolemia biasa",
+"Kedalaman anestesi kurang"
+],
+"a": 0,
+"e": "Ini tanda emboli gas. Minta operator stop insuflasi dan buang pneumoperitoneum, O₂ 100%, posisi Trendelenburg + miring kiri, aspirasi CVC bila ada, dukung hemodinamik."
+},
+{
+"id": "q003",
+"t": "laparoskopi",
+"q": "Pasien laparoskopi tiba-tiba bradikardia berat (HR 38) saat insuflasi. Tindakan awal?",
+"o": [
+"Minta operator turunkan tekanan/stop insuflasi, beri sulfas atropin",
+"Naikkan isofluran",
+"Beri beta blocker",
+"Abaikan, akan pulih sendiri"
+],
+"a": 0,
+"e": "Peregangan peritoneum memicu refleks vagal. Hentikan stimulus (desufflasi) dan beri SA. Biasanya cepat pulih setelah tekanan diturunkan."
+},
+{
+"id": "q004",
+"t": "laparoskopi",
+"q": "Tekanan intraabdomen laparoskopi yang umumnya dianjurkan pada dewasa?",
+"o": [
+"12–15 mmHg",
+"25–30 mmHg",
+"5 mmHg",
+"35–40 mmHg"
+],
+"a": 0,
+"e": "Umumnya 12–15 mmHg. Tekanan lebih tinggi menurunkan venous return, curah jantung, dan compliance paru."
+},
+{
+"id": "q005",
+"t": "laparoskopi",
+"q": "Setelah laparoskopi, SpO₂ turun dan suara napas kanan menghilang, tekanan jalan napas naik. Yang perlu dicurigai?",
+"o": [
+"Pneumotoraks (kapnotoraks) atau ETT masuk bronkus",
+"Alergi obat",
+"Hipotermia",
+"PONV"
+],
+"a": 0,
+"e": "Posisi Trendelenburg + pneumoperitoneum mendorong diafragma sehingga ETT bisa turun ke bronkus. CO₂ juga bisa masuk ke rongga pleura. Cek kedalaman ETT, auskultasi, dan lapor dokter."
+},
+{
+"id": "q006",
+"t": "obstetri",
+"q": "SC dengan SAB, 3 menit setelah penyuntikan TD turun dari 120/80 ke 80/45, pasien mual. Tindakan pertama?",
+"o": [
+"Beri vasopresor (efedrin/fenilefrin) + posisi miring kiri, cairan jalan",
+"Langsung GA",
+"Beri antiemetik saja",
+"Tunggu 10 menit"
+],
+"a": 0,
+"e": "Mual pada SC sering tanda awal hipotensi. Atasi dengan vasopresor, cegah kompresi aortokaval (uterus digeser ke kiri), dan co-load cairan."
+},
+{
+"id": "q007",
+"t": "obstetri",
+"q": "Kenapa ibu hamil aterm saat terlentang harus diganjal / dimiringkan ke kiri?",
+"o": [
+"Mencegah kompresi aortokaval oleh uterus",
+"Supaya blok spinal naik",
+"Mencegah PONV",
+"Memudahkan intubasi"
+],
+"a": 0,
+"e": "Uterus aterm menekan vena cava inferior dan aorta, sehingga venous return turun dan terjadi hipotensi serta gawat janin. Ganjal pinggul kanan ±15°."
+},
+{
+"id": "q008",
+"t": "obstetri",
+"q": "Pada SC, oksitosin sebaiknya diberikan bagaimana?",
+"o": [
+"Bolus pelan dosis kecil lalu drip",
+"Bolus cepat 10 IU",
+"IM 40 IU",
+"Tidak boleh diberikan saat anestesi"
+],
+"a": 0,
+"e": "Bolus cepat oksitosin bisa menyebabkan hipotensi berat dan takikardia. Berikan pelan (mis. 3 IU dalam beberapa menit) lalu lanjut drip sesuai instruksi."
+},
+{
+"id": "q009",
+"t": "obstetri",
+"q": "Pasien PEB on MgSO₄, setelah lahir bayi refleks patela hilang, napas lambat (RR 8). Curiga dan antidotnya?",
+"o": [
+"Toksisitas magnesium, kalsium glukonas 10% 10 ml IV pelan",
+"Hipoglikemia, D40",
+"High spinal, efedrin",
+"Overdosis opioid, nalokson"
+],
+"a": 0,
+"e": "Refleks patela hilang dan depresi napas khas toksisitas Mg. Stop MgSO₄, beri kalsium glukonas, dan bantu napas. MgSO₄ juga memperpanjang efek pelumpuh otot."
+},
+{
+"id": "q010",
+"t": "obstetri",
+"q": "Pada SC cito dengan GA, kenapa ibu hamil berisiko tinggi aspirasi?",
+"o": [
+"Tonus sfingter esofagus bawah turun dan tekanan lambung naik",
+"Karena puasa terlalu lama",
+"Karena hipotensi",
+"Karena posisi miring kiri"
+],
+"a": 0,
+"e": "Progesteron melemahkan sfingter, uterus menekan lambung. Anggap selalu lambung penuh: premed antasida/H2 blocker, RSI dengan cricoid sesuai protokol."
+},
+{
+"id": "q011",
+"t": "obstetri",
+"q": "Saturasi ibu hamil turun lebih cepat saat apnea dibanding orang biasa karena?",
+"o": [
+"FRC turun dan konsumsi O₂ naik",
+"Hb naik",
+"Paru lebih elastis",
+"Jalan napas lebih lebar"
+],
+"a": 0,
+"e": "Itu sebabnya preoksigenasi wajib optimal (EtO₂ >90% atau 3 menit napas tidal). Siapkan alat jalan napas sulit karena edema jalan napas juga sering pada hamil."
+},
+{
+"id": "q012",
+"t": "obstetri",
+"q": "Setelah SAB untuk SC, pasien mengeluh tangan lemas, sulit bicara, sesak. Curiga?",
+"o": [
+"High/total spinal",
+"Anafilaksis lateks",
+"Cemas biasa",
+"Hipoglikemia"
+],
+"a": 0,
+"e": "Blok naik terlalu tinggi sampai servikal. Panggil dokter, O₂ 100%, bantu napas atau intubasi bila perlu, vasopresor dan atropin untuk hipotensi/bradikardia, posisi miring kiri."
+},
+{
+"id": "q013",
+"t": "pediatri",
+"q": "Anak 3 tahun, BB 14 kg, puasa susu formula yang dianjurkan sebelum anestesi?",
+"o": [
+"6 jam",
+"2 jam",
+"1 jam",
+"12 jam"
+],
+"a": 0,
+"e": "Patokan umum: air jernih 1–2 jam, ASI 4 jam, susu formula/makanan ringan 6 jam. Puasa terlalu lama pada anak memicu dehidrasi dan hipoglikemia."
+},
+{
+"id": "q014",
+"t": "pediatri",
+"q": "Saat induksi inhalasi anak, terdengar stridor, dada tertarik, saturasi turun setelah lepas ETT. Curiga laringospasme. Tindakan awal?",
+"o": [
+"Jaw thrust + CPAP O₂ 100% dengan sungkup rapat",
+"Langsung suction dalam",
+"Berikan bronkodilator nebul",
+"Biarkan anak menangis"
+],
+"a": 0,
+"e": "Laringospasme: hentikan stimulasi, jaw thrust (Larson point), CPAP 100%. Bila tidak lepas, dokter memberi propofol atau suksinilkolin dosis kecil."
+},
+{
+"id": "q015",
+"t": "pediatri",
+"q": "Bradikardia pada bayi saat anestesi paling sering disebabkan oleh?",
+"o": [
+"Hipoksia",
+"Hipertermia",
+"Nyeri",
+"Hipervolemia"
+],
+"a": 0,
+"e": "Pada bayi, bradikardia = hipoksia sampai terbukti bukan. Cek jalan napas dan oksigenasi dulu, baru atropin."
+},
+{
+"id": "q016",
+"t": "pediatri",
+"q": "Rumus perkiraan ukuran ETT tanpa cuff untuk anak >2 tahun?",
+"o": [
+"(Umur/4) + 4",
+"(Umur/2) + 2",
+"Umur + 4",
+"BB/4"
+],
+"a": 0,
+"e": "ETT tanpa cuff: umur/4 + 4. Dengan cuff: umur/4 + 3.5. Siapkan juga ukuran setengah nomor lebih kecil dan lebih besar."
+},
+{
+"id": "q017",
+"t": "pediatri",
+"q": "Anak dengan ISPA (batuk pilek) 1 minggu ini datang untuk operasi elektif. Risiko yang paling perlu diwaspadai?",
+"o": [
+"Laringospasme dan bronkospasme",
+"Hipertermia maligna",
+"Hipotensi berat",
+"PONV"
+],
+"a": 0,
+"e": "Jalan napas reaktif hingga beberapa minggu setelah ISPA. Laporkan ke dokter. Bila tetap jalan, siapkan suction, O₂, dan obat untuk spasme."
+},
+{
+"id": "q018",
+"t": "geriatri",
+"q": "Pasien usia 80 tahun setelah GA tampak bingung dan gelisah di RR. Yang dicek pertama?",
+"o": [
+"Oksigenasi, gula darah, nyeri, retensi urin",
+"Langsung beri sedasi kuat",
+"Ikat pasien",
+"Pulangkan ke ruangan"
+],
+"a": 0,
+"e": "Delirium pasca operasi pada lansia sering dipicu hipoksia, hipoglikemia, nyeri, kandung kemih penuh. Cari dan koreksi penyebabnya sebelum memberi sedasi."
+},
+{
+"id": "q019",
+"t": "geriatri",
+"q": "Kenapa dosis induksi pada lansia biasanya diturunkan?",
+"o": [
+"Volume distribusi dan cadangan kardiovaskular turun, lebih mudah hipotensi",
+"Lansia lebih kebal obat",
+"Supaya bangun lebih lama",
+"Karena lansia selalu alergi"
+],
+"a": 0,
+"e": "Lansia lebih sensitif. Induksi pelan dan titrasi, siapkan vasopresor."
+},
+{
+"id": "q020",
+"t": "obesitas",
+"q": "Pasien obesitas (IMT 40), posisi terbaik untuk preoksigenasi dan intubasi?",
+"o": [
+"Ramp/head-up (telinga sejajar sternum)",
+"Trendelenburg",
+"Datar tanpa bantal",
+"Prone"
+],
+"a": 0,
+"e": "Posisi ramp memperbaiki pandangan laringoskopi dan menambah FRC, sehingga waktu apnea aman lebih panjang."
+},
+{
+"id": "q021",
+"t": "obesitas",
+"q": "Pada obesitas, dosis rocuronium umumnya dihitung berdasarkan?",
+"o": [
+"Ideal body weight",
+"Total body weight",
+"Lean body mass dikali 2",
+"Tidak tergantung berat"
+],
+"a": 0,
+"e": "Pelumpuh otot non-depolarisasi umumnya pakai IBW. Suksinilkolin pakai total body weight. Ikuti instruksi dokter."
+},
+{
+"id": "q022",
+"t": "trauma",
+"q": "Pasien trauma cito, belum jelas puasa. Prinsip induksinya?",
+"o": [
+"Anggap lambung penuh, RSI dan suction siap",
+"Induksi inhalasi pelan",
+"Pasang LMA saja",
+"Tunggu puasa 8 jam"
+],
+"a": 0,
+"e": "Pasien emergensi dianggap lambung penuh: preoksigenasi, RSI, suction menyala di samping kepala, posisi head-up."
+},
+{
+"id": "q023",
+"t": "trauma",
+"q": "Pasien perdarahan, TD 80/50, HR 130, akan GA. Yang paling perlu disiapkan penata?",
+"o": [
+"Akses IV besar, cairan hangat, darah, vasopresor, dosis induksi dikurangi",
+"Dosis induksi penuh agar cepat tidur",
+"Hanya 1 jalur IV kecil",
+"Tidak perlu monitor"
+],
+"a": 0,
+"e": "Pasien hipovolemia sangat rentan kolaps saat induksi. Siapkan 2 jalur besar, cairan dan darah, vasopresor siap pakai."
+},
+{
+"id": "q024",
+"t": "hipertensi",
+"q": "Pasien HT datang pagi operasi, TD 190/110 dan belum minum obat. Yang dilakukan penata?",
+"o": [
+"Lapor dokter anestesi sebelum mulai",
+"Langsung induksi",
+"Beri nifedipin sublingual sendiri",
+"Batalkan sendiri operasinya"
+],
+"a": 0,
+"e": "TD ≥180/110 meningkatkan risiko kejadian kardiovaskular. Keputusan tunda atau lanjut ada di dokter."
+},
+{
+"id": "q025",
+"t": "hipertensi",
+"q": "Obat antihipertensi yang biasanya disarankan TETAP diminum pagi hari operasi?",
+"o": [
+"Beta blocker dan calcium channel blocker",
+"Diuretik dosis besar",
+"Semua obat dihentikan",
+"Hanya ACE inhibitor"
+],
+"a": 0,
+"e": "Beta blocker jangan dihentikan mendadak (rebound takikardia). ACEi/ARB sering ditahan pagi itu karena risiko hipotensi saat induksi. Ikuti instruksi dokter."
+},
+{
+"id": "q026",
+"t": "hipertensi",
+"q": "Pasien rutin minum captopril/candesartan pagi ini, setelah induksi TD jatuh dan sulit naik dengan efedrin. Kenapa?",
+"o": [
+"Efek ACEi/ARB menyebabkan hipotensi refrakter",
+"Karena kurang anestesi",
+"Karena alergi efedrin",
+"Karena hipertermia"
+],
+"a": 0,
+"e": "ACEi/ARB menekan sistem renin-angiotensin. Hipotensi bisa butuh fenilefrin/norepinefrin dan cairan. Lapor dokter."
+},
+{
+"id": "q027",
+"t": "dm",
+"q": "Pasien DM on insulin, GDS pagi operasi 55 mg/dL dan berkeringat. Tindakan?",
+"o": [
+"Beri dekstrosa (mis. D40 25–50 ml) dan lapor dokter",
+"Beri insulin",
+"Tunggu setelah operasi",
+"Beri cairan RL saja"
+],
+"a": 0,
+"e": "Hipoglikemia harus dikoreksi segera dan dicek ulang tiap 15–30 menit. Saat teranestesi, tanda hipoglikemia tertutup, jadi pemantauan GDS penting."
+},
+{
+"id": "q028",
+"t": "dm",
+"q": "Target gula darah perioperatif yang umum dipakai?",
+"o": [
+"Sekitar 140–180 mg/dL",
+"< 70 mg/dL",
+"> 300 mg/dL",
+"Tidak perlu dicek"
+],
+"a": 0,
+"e": "Hindari hipoglikemia dan hiperglikemia berat. Cek GDS sebelum, selama operasi panjang, dan di RR."
+},
+{
+"id": "q029",
+"t": "dm",
+"q": "Pasien DM lama, setelah induksi TD turun tajam dan HR tidak naik. Kemungkinan penyebab?",
+"o": [
+"Neuropati otonom diabetik",
+"Overdosis insulin",
+"Hipertermia maligna",
+"Alergi lateks"
+],
+"a": 0,
+"e": "Neuropati otonom membuat respons kompensasi lemah dan pengosongan lambung lambat (gastroparesis, risiko aspirasi)."
+},
+{
+"id": "q030",
+"t": "jantung",
+"q": "Pasien jantung (riwayat infark) saat operasi tiba-tiba ST depresi dan takikardia 120. Yang penting dilakukan?",
+"o": [
+"Lapor dokter, cari penyebab takikardia (nyeri, kurang dalam, hipovolemia), jaga TD",
+"Beri efedrin",
+"Naikkan cairan cepat 2 liter",
+"Diamkan"
+],
+"a": 0,
+"e": "Takikardia meningkatkan kebutuhan O₂ jantung dan mengurangi waktu perfusi koroner. Atasi penyebab dan pertahankan TD diastolik."
+},
+{
+"id": "q031",
+"t": "jantung",
+"q": "Pasien dengan stenosis aorta berat, prinsip hemodinamik yang dijaga?",
+"o": [
+"Hindari hipotensi dan takikardia, jaga irama sinus",
+"Biarkan TD rendah",
+"Takikardia lebih baik",
+"SAB dosis tinggi aman"
+],
+"a": 0,
+"e": "Pada AS berat, hipotensi bisa cepat menyebabkan iskemia dan henti jantung. Vasopresor (fenilefrin) harus siap."
+},
+{
+"id": "q032",
+"t": "jantung",
+"q": "Pasien on antikoagulan/antiplatelet (mis. clopidogrel) direncanakan SAB. Yang perlu dicek penata?",
+"o": [
+"Kapan obat terakhir dihentikan dan lapor dokter",
+"Tidak masalah",
+"Cukup cek TD",
+"Cukup cek GDS"
+],
+"a": 0,
+"e": "Neuraksial pada pasien dengan antiplatelet/antikoagulan berisiko hematoma spinal. Interval berhenti obat harus sesuai panduan; dokter yang memutuskan."
+},
+{
+"id": "q033",
+"t": "paru",
+"q": "Pasien asma, setelah intubasi tekanan jalan napas naik, terdengar wheezing, EtCO₂ berbentuk 'sirip hiu'. Tindakan awal?",
+"o": [
+"O₂ 100%, dalamkan anestesi (volatil), bronkodilator, lapor dokter",
+"Tambah pelumpuh otot saja",
+"Ekstubasi segera",
+"Naikkan PEEP tinggi"
+],
+"a": 0,
+"e": "Itu bronkospasme. Sebelumnya singkirkan ETT tertekuk/masuk bronkus atau sekret. Volatil adalah bronkodilator yang baik."
+},
+{
+"id": "q034",
+"t": "paru",
+"q": "Pada pasien PPOK berat, pengaturan ventilator yang dianjurkan?",
+"o": [
+"Waktu ekspirasi lebih panjang (I:E 1:3), hindari air trapping",
+"RR tinggi, I:E 1:1",
+"Volume tidal besar 15 ml/kg",
+"Tanpa ekspirasi"
+],
+"a": 0,
+"e": "PPOK rawan auto-PEEP. Beri waktu ekspirasi cukup dan terima sedikit hiperkapnia."
+},
+{
+"id": "q035",
+"t": "ginjal",
+"q": "Pasien gagal ginjal kronik, kalium 6,2. Obat yang sebaiknya dihindari?",
+"o": [
+"Suksinilkolin",
+"Propofol",
+"Fentanil",
+"Atrakurium"
+],
+"a": 0,
+"e": "Suksinilkolin menaikkan K ±0,5 mEq/L, bisa memicu aritmia. Atrakurium/cisatrakurium aman karena tidak tergantung ginjal."
+},
+{
+"id": "q036",
+"t": "ginjal",
+"q": "Pasien HD rutin, akses infus dan manset TD tidak boleh di?",
+"o": [
+"Lengan yang ada AV shunt (cimino)",
+"Lengan sebaliknya",
+"Kaki",
+"Leher"
+],
+"a": 0,
+"e": "Lindungi AV shunt: jangan pasang manset, infus, atau tekanan di lengan itu."
+},
+{
+"id": "q037",
+"t": "sab",
+"q": "Sakit kepala 2 hari pasca SAB, memberat saat duduk/berdiri dan membaik saat berbaring. Kemungkinan?",
+"o": [
+"Post-dural puncture headache (PDPH)",
+"Migrain biasa",
+"Meningitis pasti",
+"Hipertensi"
+],
+"a": 0,
+"e": "PDPH khas posisional. Tatalaksana awal: istirahat, hidrasi, analgetik, kafein; bila berat, dokter menilai blood patch."
+},
+{
+"id": "q038",
+"t": "sab",
+"q": "Setelah SAB, HR turun ke 42 dan TD 75/40. Tindakan?",
+"o": [
+"Sulfas atropin/efedrin, O₂, cairan, lapor dokter",
+"Beri beta blocker",
+"Turunkan kepala tanpa obat",
+"Biarkan karena normal"
+],
+"a": 0,
+"e": "Blok simpatis tinggi menyebabkan bradikardia + hipotensi. Atasi cepat; bila makin berat dapat berlanjut henti jantung."
+},
+{
+"id": "q039",
+"t": "sab",
+"q": "Untuk mengecek ketinggian blok SAB, yang biasanya diuji?",
+"o": [
+"Sensasi dingin/tusuk dibandingkan dermatom",
+"Refleks pupil",
+"Kekuatan genggam",
+"Kadar O₂"
+],
+"a": 0,
+"e": "Target SC umumnya sampai T4–T6. Blok terlalu tinggi berisiko gangguan napas."
+},
+{
+"id": "q040",
+"t": "airway",
+"q": "Setelah intubasi, cara paling pasti memastikan ETT di trakea?",
+"o": [
+"Kapnografi EtCO₂ menetap beberapa napas",
+"Suara di lambung",
+"Embun di ETT saja",
+"Dada naik saja"
+],
+"a": 0,
+"e": "EtCO₂ berkelanjutan adalah standar emas. Ditambah auskultasi kedua paru dan kesimetrisan dada."
+},
+{
+"id": "q041",
+"t": "airway",
+"q": "Intubasi gagal 2x dan SpO₂ mulai turun. Langkah penata yang tepat?",
+"o": [
+"Ventilasi sungkup/LMA, minta bantuan, siapkan alat jalan napas sulit",
+"Terus mencoba laringoskopi",
+"Beri pelumpuh otot lagi",
+"Ekstubasi dan pulangkan"
+],
+"a": 0,
+"e": "Prioritas oksigenasi, bukan intubasi. Ikuti algoritma jalan napas sulit: sungkup/LMA, panggil bantuan, siapkan video laringoskop/bougie dan akses darurat."
+},
+{
+"id": "q042",
+"t": "airway",
+"q": "Tanda prediksi sulit intubasi yang perlu dilaporkan?",
+"o": [
+"Mallampati III–IV, buka mulut < 3 jari, leher pendek/kaku",
+"Gigi lengkap rapi",
+"Leher panjang",
+"Mallampati I"
+],
+"a": 0,
+"e": "Laporkan sebelum induksi supaya alat (bougie, video laringoskop, LMA) dan rencana cadangan siap."
+},
+{
+"id": "q043",
+"t": "ga",
+"q": "Pasien GA, di tengah operasi HR dan TD naik tiba-tiba, berkeringat, pupil melebar. Kemungkinan pertama?",
+"o": [
+"Kedalaman anestesi/analgesia kurang",
+"Hipotermia",
+"Overdosis opioid",
+"Hipovolemia"
+],
+"a": 0,
+"e": "Cek vaporizer/infus TIVA jalan, IV tidak macet, dan lapor dokter untuk menambah analgesia/anestesi."
+},
+{
+"id": "q044",
+"t": "ga",
+"q": "Ekstubasi pasien yang bangun penuh syaratnya antara lain?",
+"o": [
+"Napas spontan adekuat, ikut perintah, angkat kepala/genggam kuat, reversal cukup",
+"Masih apnea",
+"Masih tidak sadar dalam",
+"Baru 1 menit setelah pelumpuh otot"
+],
+"a": 0,
+"e": "Ekstubasi dini dengan blokade sisa berisiko hipoksia dan aspirasi. Cek TOF bila ada."
+},
+{
+"id": "q045",
+"t": "darurat",
+"q": "Setelah pemberian antibiotik IV, pasien GA tiba-tiba TD drop, HR naik, tekanan jalan napas naik, kulit kemerahan. Curiga dan obat utamanya?",
+"o": [
+"Anafilaksis, adrenalin",
+"Bronkospasme biasa, aminofilin",
+"Hipovolemia, cairan saja",
+"Kurang dalam, propofol"
+],
+"a": 0,
+"e": "Anafilaksis: stop agen pemicu, panggil bantuan, O₂ 100%, adrenalin (IV titrasi kecil oleh dokter, atau 0,5 mg IM), cairan cepat, posisi kaki naik."
+},
+{
+"id": "q046",
+"t": "darurat",
+"q": "Setelah PNB dengan bupivakain, pasien kejang lalu aritmia. Curiga LAST. Antidot khususnya?",
+"o": [
+"Emulsi lipid 20%",
+"Nalokson",
+"Flumazenil",
+"Neostigmin"
+],
+"a": 0,
+"e": "LAST: stop anestesi lokal, panggil bantuan, jaga jalan napas, atasi kejang (benzodiazepin), dan beri lipid 20% (bolus ±1,5 ml/kg lalu infus)."
+},
+{
+"id": "q047",
+"t": "darurat",
+"q": "Tanda dini hipertermia maligna yang paling awal terlihat penata?",
+"o": [
+"EtCO₂ naik terus tanpa sebab walau ventilasi dinaikkan, takikardia, rigiditas",
+"Hipotermia",
+"Bradikardia",
+"EtCO₂ turun"
+],
+"a": 0,
+"e": "MH: stop volatil dan suksinilkolin, O₂ 100% flow tinggi, panggil bantuan, dantrolen, dinginkan pasien. Suhu tinggi sering muncul belakangan."
+},
+{
+"id": "q048",
+"t": "darurat",
+"q": "Pasien di RR tiba-tiba tidak sadar, nadi karotis tidak teraba. Langkah pertama?",
+"o": [
+"Panggil bantuan/code blue, mulai RJP berkualitas",
+"Cek gula darah dulu",
+"Beri O₂ nasal saja",
+"Tunggu dokter datang"
+],
+"a": 0,
+"e": "Kompresi 100–120/menit, dalam 5–6 cm, minim interupsi; siapkan defibrilator dan adrenalin."
+},
+{
+"id": "q049",
+"t": "darurat",
+"q": "Saat transfusi PRC intraoperatif, muncul hipotensi, urtikaria, dan urin kemerahan. Tindakan?",
+"o": [
+"Stop transfusi, lapor dokter dan bank darah, simpan kantong",
+"Percepat tetesan",
+"Ganti kantong berikutnya",
+"Beri diuretik saja"
+],
+"a": 0,
+"e": "Curiga reaksi transfusi hemolitik. Hentikan segera, ganti selang, cairan, cek identitas, kirim sampel dan kantong ke bank darah."
+},
+{
+"id": "q050",
+"t": "darurat",
+"q": "Pasien GA mendadak SpO₂ turun. Urutan cek cepat yang tepat?",
+"o": [
+"O₂/mesin → sirkuit → ETT (tertekuk/lepas/bronkus/sekret) → paru → sirkulasi",
+"Langsung ganti oksimeter",
+"Tambah propofol",
+"Tunggu 5 menit"
+],
+"a": 0,
+"e": "Pakai pendekatan DOPE: Displacement, Obstruction, Pneumothorax, Equipment. Beri O₂ 100% dan ventilasi manual sambil mencari penyebab."
+},
+{
+"id": "q051",
+"t": "darurat",
+"q": "Setelah ekstubasi pasien dewasa terdengar stridor dan sesak, saturasi turun. Curiga laringospasme. Tindakan awal?",
+"o": [
+"Jaw thrust + CPAP O₂ 100%, panggil dokter",
+"Beri minum",
+"Langsung suction dalam berkali-kali",
+"Duduk tegak tanpa O₂"
+],
+"a": 0,
+"e": "Bila tidak membaik, dokter memberi propofol atau suksinilkolin dosis kecil dan intubasi ulang bila perlu."
+},
+{
+"id": "q052",
+"t": "rutin",
+"q": "Sebelum induksi, alat yang WAJIB menyala dan siap di samping kepala pasien?",
+"o": [
+"Suction",
+"Lampu kepala",
+"Kipas angin",
+"Printer"
+],
+"a": 0,
+"e": "Suction siap pakai bisa menyelamatkan dari aspirasi. Selain itu: O₂, sungkup, laringoskop menyala, ETT + cadangan, obat emergensi."
+},
+{
+"id": "q053",
+"t": "rutin",
+"q": "Sign-in WHO sebelum induksi yang menjadi tanggung jawab tim anestesi antara lain?",
+"o": [
+"Identitas, lokasi operasi, IC, puasa, alergi, risiko jalan napas & perdarahan",
+"Hanya nama pasien",
+"Hanya jenis operasi",
+"Tidak perlu"
+],
+"a": 0,
+"e": "Cek identitas dengan gelang, alergi, puasa, jalan napas sulit, dan risiko perdarahan >500 ml (dewasa) atau >7 ml/kg (anak)."
+},
+{
+"id": "q054",
+"t": "rutin",
+"q": "Penyebab paling sering kesalahan pemberian obat di OK?",
+"o": [
+"Spuit tidak berlabel/label mirip",
+"Obat terlalu mahal",
+"Lampu OK terlalu terang",
+"Pasien banyak tanya"
+],
+"a": 0,
+"e": "Label semua spuit, pisahkan obat high alert (pelumpuh otot, vasopresor, kalium), dan baca ulang sebelum menyuntik."
+},
+{
+"id": "q055",
+"t": "rutin",
+"q": "Pasien mengaku makan nasi 3 jam lalu dan dijadwalkan elektif. Yang dilakukan?",
+"o": [
+"Lapor dokter, umumnya ditunda sampai puasa cukup (±6–8 jam)",
+"Langsung induksi",
+"Beri obat pencahar",
+"Suruh muntah"
+],
+"a": 0,
+"e": "Untuk elektif, puasa makanan padat ±6–8 jam. Keputusan akhir oleh dokter anestesi."
+},
+{
+"id": "q056",
+"t": "rr",
+"q": "Kriteria pasien boleh pindah dari RR ke ruangan (Aldrete) antara lain?",
+"o": [
+"Sadar, napas adekuat, SpO₂ baik, hemodinamik stabil, nyeri & mual terkontrol",
+"Masih mengantuk berat",
+"SpO₂ 85% tanpa O₂",
+"TD tidak stabil"
+],
+"a": 0,
+"e": "Skor Aldrete ≥9 umumnya syarat pindah. Untuk pasca SAB, nilai juga regresi blok (Bromage)."
+},
+{
+"id": "q057",
+"t": "rr",
+"q": "Pasien di RR menggigil hebat setelah operasi panjang. Penanganan yang tepat?",
+"o": [
+"Hangatkan (selimut/warmer), O₂, lapor bila perlu obat (mis. petidin)",
+"Kompres es",
+"Dibiarkan",
+"Beri cairan dingin"
+],
+"a": 0,
+"e": "Menggigil meningkatkan konsumsi O₂ hingga berkali lipat. Hipotermia juga mengganggu pembekuan darah dan memperlambat pulih."
+},
+{
+"id": "q058",
+"t": "rr",
+"q": "Faktor risiko PONV menurut Apfel?",
+"o": [
+"Perempuan, tidak merokok, riwayat PONV/mabuk perjalanan, opioid pascaoperasi",
+"Laki-laki perokok",
+"Usia tua",
+"Operasi singkat"
+],
+"a": 0,
+"e": "Makin banyak faktor, makin tinggi risiko. Profilaksis antiemetik multimodal sesuai instruksi dokter."
+},
+{
+"id": "q059",
+"t": "rr",
+"q": "Pasien di RR setelah opioid, RR 6x/menit, pupil pinpoint, sulit dibangunkan. Tindakan?",
+"o": [
+"Bantu napas/O₂, lapor dokter, siapkan nalokson",
+"Beri opioid lagi untuk nyeri",
+"Biarkan tidur",
+"Beri kopi"
+],
+"a": 0,
+"e": "Depresi napas akibat opioid. Nalokson dititrasi kecil supaya nyeri tidak muncul mendadak."
+}
+]

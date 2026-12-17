@@ -1,0 +1,381 @@
+'use strict';
+const APP_VERSION = '1.0.0';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const main = $('#main');
+const SHELL = /shell=android/.test(location.search) || LS.get('shell', false);
+if (/shell=android/.test(location.search)) LS.set('shell', true);
+const ST = { day: null, filter: 'semua', q: '', urls: [] };
+const PLACES = ['OK 1', 'OK 2', 'OK 3', 'OK 4', 'OK 5', 'OK 6', 'OK 7', 'OK 8', 'OK 9', 'Dokter anestesi'];
+
+function toast(m, ms = 3000) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = 'none'), ms); }
+function setTitle(t, back) { $('#title').textContent = t; $('#back').style.visibility = back ? 'visible' : 'hidden'; }
+function go(h) { location.hash = h; }
+$('#back').onclick = () => history.length > 1 ? history.back() : go('#/');
+$('#menu').onclick = () => go('#/set');
+function applyLook() { document.documentElement.classList.toggle('dark', LS.get('dark', false)); document.documentElement.style.setProperty('--fs', (16 * LS.get('fs', 1)) + 'px'); }
+applyLook();
+function points(t, commas) { return (t || '').split(commas ? /\n|;|, (?!\d)/ : /\n|;/).map(s => s.replace(/^[\s\-•*]+/, '').trim()).filter(Boolean); }
+function ul(items) { return items.length ? '<ul class="pts">' + items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : ''; }
+function flagHtml(p) { return flags(p).map(([t, r]) => `<span class="fl ${r ? 'r' : 'y'}">${r ? '⚠ ' : ''}${esc(t)}</span>`).join(''); }
+function dayLabel(iso) { if (iso === todayIso()) return 'Hari ini'; if (iso === todayIso(1)) return 'Besok'; const d = new Date(iso + 'T00:00'); return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'numeric' }); }
+
+/* ---------- panduan pasang ---------- */
+function installGuide() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (SHELL || standalone) return '';
+  if (ios) {
+    const notSafari = /CriOS|FxiOS|EdgiOS|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent);
+    if (notSafari) return `<div class="guide"><b>Buka di Safari dulu</b><br>Link ini terbuka di browser lain. Salin link lalu tempel di <b>Safari</b>.<button class="btn" onclick="navigator.clipboard.writeText(location.href.split('#')[0]).then(()=>toast('Link disalin. Buka Safari lalu tempel.'))">📋 Salin link</button></div>`;
+    return `<div class="guide"><b>📲 Pasang di layar utama iPhone</b><ol><li>Ketuk tombol <b>Bagikan</b> <span style="font-size:1.2em">⬆︎</span> di bawah layar Safari</li><li>Geser lalu pilih <b>"Tambah ke Layar Utama"</b> (Add to Home Screen)</li><li>Ketuk <b>Tambah</b>, lalu buka PREOP dari ikon barunya</li></ol><span class="mu">Update aplikasi masuk otomatis setiap dibuka.</span></div>`;
+  }
+  return `<div class="guide"><b>📲 Android</b>: pasang aplikasi penata supaya dapat notifikasi.<a class="btn" href="../">Unduh aplikasi Android</a><span class="mu">Atau pakai di Chrome: menu ⋮ → "Tambahkan ke layar utama".</span></div>`;
+}
+
+/* ---------- halaman awal (kode tim) ---------- */
+function pageSetup() {
+  setTitle('Heryuma PREOP', false);
+  main.innerHTML = `${installGuide()}<div class="card"><div class="h2">Sambungkan ke tim</div><p class="mu">Masukkan <b>kode tim</b> yang dibagikan dokter anestesi. Jadwal pasien hanya bisa dibuka dengan kode ini dan tersimpan terenkripsi.</p>
+  <label>Kode tim</label><textarea id="code" rows="2" placeholder="PREOP-XXXX-… atau tempel pesan dari dokter"></textarea>
+  <label>Nama Anda</label><input id="nm" placeholder="mis. Penata Andi" value="${esc(LS.get('name', ''))}">
+  <button class="btn" id="go">Sambungkan</button><div id="err" class="mu"></div></div>`;
+  $('#go').onclick = async () => {
+    const c = normalizeCode($('#code').value), nm = $('#nm').value.trim();
+    if (!c) { $('#err').textContent = '⚠ Kode tim tidak terbaca. Tempel lagi kode dari dokter.'; return; }
+    if (!nm) { $('#err').textContent = '⚠ Isi nama Anda.'; return; }
+    LS.set('name', nm); $('#go').textContent = 'Menyambungkan…'; $('#go').disabled = true;
+    try { await Team.set(c); await Sync.run(true); toast('☁ Tersambung (ID tim ' + Team.fingerprint() + ')'); go('#/'); render(); }
+    catch (e) { $('#err').textContent = '⚠ ' + e.message; $('#go').textContent = 'Sambungkan'; $('#go').disabled = false; }
+  };
+}
+
+/* ---------- absen petugas ---------- */
+function dutyCard() {
+  const duty = LS.get('duty.' + todayIso(), {}), by = {};
+  for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-') continue; (by[e.place] = by[e.place] || []).push(e.name); }
+  const rows = PLACES.filter(p => by[p]).map(p => `<div class="row"><b style="min-width:110px">${esc(p)}</b><span class="grow">${esc(by[p].join(', '))}</span></div>`).join('');
+  return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
+}
+function checkIn(force) {
+  if (!force && LS.get('dutyDone', '') === todayIso()) return;
+  setTitle('Absen hari ini', true);
+  let pick = '';
+  main.innerHTML = `<div class="card"><div class="h2">Selamat bertugas 👋</div><label>Nama</label><input id="nm" value="${esc(LS.get('name', ''))}">
+  <label>Tugas hari ini</label><div class="grid2">${PLACES.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('')}<button class="chip" data-p="-">Tidak bertugas</button></div>
+  <button class="btn" id="ok">Simpan</button></div>`;
+  main.querySelectorAll('[data-p]').forEach(b => (b.onclick = () => { pick = b.dataset.p; main.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); }));
+  $('#ok').onclick = async () => {
+    const nm = $('#nm').value.trim(); if (!nm || !pick) { toast('Isi nama dan pilih tugas'); return; }
+    LS.set('name', nm); $('#ok').textContent = 'Menyimpan…';
+    try { await Sync.duty(nm, pick); } catch (e) { toast('⚠ Gagal kirim: ' + e.message); LS.set('dutyDone', todayIso()); }
+    go('#/'); render();
+  };
+}
+
+/* ---------- beranda ---------- */
+async function pageHome() {
+  if (LS.get('dutyDone', '') !== todayIso()) return checkIn(false);
+  setTitle('Heryuma PREOP', false);
+  const days = await Sync.days();
+  const upcoming = days.filter(d => d >= todayIso(-1));
+  if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
+  let h = installGuide() + dutyCard() + `<div class="row"><button class="btn o" onclick="go('#/kuis')">🎯 Kuis</button><button class="btn o" onclick="go('#/darurat')">🆘 Darurat</button></div>`;
+  if (!ST.day) {
+    main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
+    return;
+  }
+  const s = await IDB.get('day:' + ST.day), evs = (await IDB.get('ev:' + ST.day)) || [];
+  const ps = s.patients.filter(p => p.include !== false);
+  if (days.length > 1) h += `<div class="chips">${days.map(d => `<button class="chip ${d === ST.day ? 'on' : ''}" onclick="ST.day='${d}';render()">${dayLabel(d)}</button>`).join('')}</div>`;
+  h += `<div class="h2" style="margin-top:8px">Operasi ${esc(s.title || ST.day)}</div><div class="mu">${ps.length} pasien${s.publishedIso ? ' · diperbarui ' + esc(s.publishedIso.replace('T', ' ').slice(0, 16)) : ''}</div>`;
+  h += `<div class="chips">${SUMMARY.map(([k, l]) => { const n = k === 'semua' ? ps.length : ps.filter(p => sumMatch(p, k)).length; return n || k === 'semua' ? `<button class="chip ${ST.filter === k ? 'on' : ''}" onclick="ST.filter='${k}';render()">${l}${k === 'semua' ? '' : ' (' + n + ')'}</button>` : ''; }).join('')}</div>`;
+  h += `<input id="q" placeholder="🔍 Cari nama, No. RM, dokter" value="${esc(ST.q)}" style="margin:6px 0"><div id="list"></div>`;
+  main.innerHTML = h;
+  const list = $('#list');
+  const fill = () => {
+    const q = norm(ST.q); let n = 0, out = '';
+    for (const p of ps) {
+      if (!sumMatch(p, ST.filter)) continue;
+      if (q && !q.split(' ').every(w => norm([p.name, p.rm, p.dpjp, p.rencana, p.ruangan, p.rencanaAnestesi, p.advice].join(' ')).includes(w))) continue;
+      n++;
+      const key = pkey(p), stt = evStatus(evs, key), notes = evs.filter(e => e.key === key && e.type === 'note');
+      const sub = [p.jamOp ? '🕗 ' + p.jamOp : '', p.age, p.rm ? 'RM ' + p.rm : '', p.ruangan].filter(Boolean).join(' • ');
+      let rad = 0, ekg = 0; (p.images || []).forEach(i => (i.startsWith('ekg|') ? ekg++ : rad++));
+      out += `<div class="card ${stt ? 'strike' : ''}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row"><b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
+        ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${ul([p.rencana, p.dpjp].filter(Boolean))}
+        ${p.rencanaAnestesi ? `<div class="plan">📋 ${esc(points(p.rencanaAnestesi, true).join(' · '))}</div>` : ''}
+        ${stt ? `<div class="ev x">${esc(evMessage(stt))}</div>` : ''}${notes.length ? `<div class="ev n">📝 ${esc(notes[notes.length - 1].text)}${notes.length > 1 ? ' (+' + (notes.length - 1) + ')' : ''}</div>` : ''}
+        ${rad + ekg ? `<div class="mu b">${rad ? '🩻 ' + rad + ' gambar  ' : ''}${ekg ? '📈 EKG ' + ekg : ''}</div>` : ''}</div>`;
+    }
+    list.innerHTML = out || '<p class="mu">Tidak ditemukan.</p>';
+  };
+  fill();
+  $('#q').oninput = e => { ST.q = e.target.value; fill(); };
+}
+
+/* ---------- detail pasien ---------- */
+async function pagePatient(iso, id) {
+  const s = await IDB.get('day:' + iso); const p = s && s.patients.find(x => x.id === id);
+  if (!p) return go('#/');
+  setTitle(p.name, true);
+  const evs = (await IDB.get('ev:' + iso)) || [], key = pkey(p), stt = evStatus(evs, key), notes = evs.filter(e => e.key === key && e.type === 'note');
+  const sub = [p.age, p.bb ? 'BB ' + p.bb : '', p.rm ? 'RM ' + p.rm : '', p.ruangan, p.jamOp ? '🕗 ' + p.jamOp : ''].filter(Boolean).join(' • ');
+  let h = `<div class="h2">${esc(p.name)}</div><div class="mu">${esc(sub)}</div>`;
+  h += `<div class="row" style="margin-top:6px">${stt ? `<button class="btn o" onclick="addEv('aktif')">↺ Jadi dioperasi</button>` : `<button class="btn o" onclick="addEv('batal')">⛔ Batal / tunda</button>`}<button class="btn o" onclick="addEv('note')">📝 Tambah catatan</button></div>`;
+  if (stt) h += `<div class="ev x" style="font-size:1rem">${esc(evMessage(stt))} · ${esc((stt.time || '').slice(11, 16))}</div>`;
+  if (notes.length) h += `<div class="card">${notes.map(e => `<div>• ${esc(e.text)} <span class="mu">— ${esc(e.by ? e.by + ', ' : '')}${esc((e.time || '').slice(11, 16))}</span></div>`).join('')}</div>`;
+  if (p.asa) h += `<div style="margin-top:8px"><span class="asa asa${Math.min(4, asaLevel(p))}" style="font-size:1rem;padding:4px 12px">PS ASA ${esc(p.asa)}</span></div>`;
+  h += `<div style="margin-top:6px">${alergiPos(p) ? `<b style="color:#c62828">🚫 Alergi: ${esc(p.alergi)}</b>` : `<span class="mu">Alergi: ${p.alergi ? 'tidak ada' : 'tidak tertulis'}</span>`}</div><div>${flagHtml(p)}</div>`;
+  if (p.rencanaAnestesi) h += `<div class="plan">📋 Rencana anestesi${ul(points(p.rencanaAnestesi, true))}</div>`;
+  if (p.komorbid) h += `<div class="sec">Komorbid</div>${ul(points(p.komorbid, true))}`;
+  h += bloodHtml(p);
+  const labs = p.labs || {}; const lk = Object.keys(labs);
+  if (lk.length) h += `<div class="sec">Lab${p.labDate ? ' · ' + esc(p.labDate) : ''}</div><div class="labs">${lk.map(k => `<div class="lab"><b>${esc(k)}</b>${esc(labs[k])}</div>`).join('')}</div>`;
+  const kinds = [['radio', 'Radiologi'], ['ekg', 'EKG'], ['echo', 'Echo'], ['lain', 'Foto lain']];
+  for (const [k, l] of kinds) { const f = (p.images || []).filter(r => r.startsWith(k + '|')).map(r => r.slice(r.indexOf('|') + 1)); if (f.length) h += `<div class="sec">${l} (${f.length}) – ketuk untuk memperbesar</div><div class="thumbs" data-k="${k}">${f.map((n, i) => `<img data-n="${esc(n)}" data-i="${i}" alt="">`).join('')}</div>`; }
+  const sec = (t, v, c) => (v ? `<div class="sec">${t}</div>${ul(points(v, c))}` : '');
+  h += sec('Diagnosis', p.diagnosis) + sec('Rencana operasi', p.rencana) + sec('DPJP / operator', p.dpjp);
+  const vit = [p.td ? 'TD ' + p.td : '', p.nadi ? 'N ' + p.nadi : '', p.rr ? 'RR ' + p.rr : '', p.suhu ? 'S ' + p.suhu : '', p.spo2 ? 'SpO₂ ' + p.spo2 : ''].filter(Boolean);
+  if (vit.length) h += `<div class="sec">Tanda vital</div><div>${esc(vit.join(' · '))}</div>`;
+  h += sec('Riwayat penyakit dahulu', p.rpd, true) + sec('Advice TS', p.advice) + sec('Radiologi', p.radiologi) + sec('Echo', p.echo);
+  if (p.rawConsult) h += `<details style="margin-top:14px"><summary class="mu b">Teks konsul asli</summary><pre style="white-space:pre-wrap;font-family:inherit;font-size:.85rem">${esc(p.rawConsult)}</pre></details>`;
+  main.innerHTML = h;
+  window.addEv = (type) => evDialog(iso, p, type);
+  bloodWire(p);
+  main.querySelectorAll('.thumbs').forEach(t => {
+    const names = [...t.querySelectorAll('img')].map(i => i.dataset.n);
+    t.querySelectorAll('img').forEach(async img => {
+      try { const u = await Sync.image(iso, img.dataset.n); if (u) { img.src = u; ST.urls.push(u); } } catch (e) {}
+      img.onclick = () => gallery(iso, names, +img.dataset.i);
+    });
+  });
+}
+function evDialog(iso, p, type) {
+  const chips = type === 'note' ? ['PNB', 'CVC', 'Arteri line', 'ICU post op', 'Siapkan PRC'] : [];
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
+  ov.innerHTML = `<div class="card" style="width:92%;max-width:480px;background:var(--bg)"><div class="h2">${type === 'note' ? '📝 Catatan' : type === 'aktif' ? '↺ Jadi dioperasi' : '⛔ Batal / tunda'}</div><div class="mu">${esc(p.name)}</div>
+    ${type === 'batal' ? `<div class="row"><button class="chip on" data-t="batal">Batal</button><button class="chip" data-t="tunda">Tunda</button></div>` : ''}
+    ${chips.length ? `<div class="chips" style="flex-wrap:wrap">${chips.map(c => `<button class="chip" data-c="${c}">+ ${c}</button>`).join('')}</div>` : ''}
+    ${type !== 'aktif' ? `<label>${type === 'note' ? 'Catatan' : 'Alasan (boleh kosong)'}</label><textarea id="evt" rows="3"></textarea>` : ''}
+    ${!LS.get('name', '') ? `<label>Nama Anda</label><input id="evn">` : ''}
+    <div class="row"><button class="btn o" id="cc">Batal</button><button class="btn" id="ss">Kirim</button></div></div>`;
+  document.body.appendChild(ov);
+  let t = type;
+  ov.querySelectorAll('[data-t]').forEach(b => (b.onclick = () => { t = b.dataset.t; ov.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); }));
+  ov.querySelectorAll('[data-c]').forEach(b => (b.onclick = () => { const a = ov.querySelector('#evt'); a.value = (a.value ? a.value + ', ' : '') + b.dataset.c; }));
+  ov.querySelector('#cc').onclick = () => ov.remove();
+  ov.querySelector('#ss').onclick = async () => {
+    const txt = ov.querySelector('#evt') ? ov.querySelector('#evt').value : '';
+    if (t === 'note' && !txt.trim()) { toast('Isi catatan dulu'); return; }
+    const n = ov.querySelector('#evn'); if (n) { if (!n.value.trim()) { toast('Isi nama'); return; } LS.set('name', n.value.trim()); }
+    ov.querySelector('#ss').textContent = 'Mengirim…';
+    try { await Sync.event(iso, t, p, txt); toast('Terkirim ke tim'); ov.remove(); render(); } catch (e) { toast('⚠ Gagal: ' + e.message); ov.querySelector('#ss').textContent = 'Kirim'; }
+  };
+}
+
+/* ---------- galeri: geser & cubit ---------- */
+async function gallery(iso, names, idx) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = '<button class="x">✕</button><img><div class="cnt"></div>';
+  document.body.appendChild(ov);
+  const img = ov.querySelector('img'); let sc = 1, tx = 0, ty = 0, st = null;
+  const apply = () => (img.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`);
+  const show = async () => { sc = 1; tx = 0; ty = 0; img.style.transformOrigin = 'center'; apply(); img.src = (await Sync.image(iso, names[idx])) || ''; ov.querySelector('.cnt').textContent = `${idx + 1} / ${names.length}${names.length > 1 ? '  ‹ geser ›' : ''} · cubit untuk zoom`; };
+  ov.querySelector('.x').onclick = () => ov.remove();
+  const d = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  ov.addEventListener('touchstart', e => { if (e.touches.length === 2) st = { d: d(e.touches[0], e.touches[1]), sc }; else st = { x: e.touches[0].clientX, y: e.touches[0].clientY, tx, ty, t: Date.now() }; }, { passive: true });
+  ov.addEventListener('touchmove', e => { if (!st) return; if (e.touches.length === 2 && st.d) { sc = Math.min(6, Math.max(1, st.sc * d(e.touches[0], e.touches[1]) / st.d)); apply(); } else if (e.touches.length === 1 && st.x != null && sc > 1) { tx = st.tx + e.touches[0].clientX - st.x; ty = st.ty + e.touches[0].clientY - st.y; apply(); } }, { passive: true });
+  ov.addEventListener('touchend', e => {
+    if (st && st.x != null && sc <= 1.01 && e.changedTouches.length) { const dx = e.changedTouches[0].clientX - st.x; if (Math.abs(dx) > 60) { const n = idx + (dx < 0 ? 1 : -1); if (n >= 0 && n < names.length) { idx = n; show(); } } }
+    if (sc <= 1.01) { sc = 1; tx = 0; ty = 0; apply(); } st = null;
+  });
+  img.ondblclick = () => { sc = sc > 1 ? 1 : 2.5; if (sc === 1) { tx = 0; ty = 0; } apply(); };
+  show();
+}
+
+/* ---------- kalkulator darah ---------- */
+function bloodHtml(p) {
+  const am = ageMonths(p.age), t = (p.name + ' ' + p.rawConsult + ' ' + p.diagnosis).toLowerCase();
+  const f = /(^|[^a-z])(ny|nn|nona|perempuan|wanita|ibu|g\d+\s*p\d+)([^a-z]|$)/.test(t), m = /(^|[^a-z])(tn|laki|pria|bpk|bapak|sdr)([^a-z]|$)/.test(t);
+  const sv = LS.get('blood.' + pkey(p), {});
+  const sex = sv.sex || (f && !m ? 'P' : m && !f ? 'L' : '');
+  const hb = sv.hb != null ? sv.hb : (p.labs && p.labs.Hb ? num(p.labs.Hb) : '');
+  return `<div class="card" style="border:1.5px solid #e7b4b4;margin-top:14px"><div class="b" style="color:#c62828">🩸 EBV, MABL & perkiraan Hb</div>
+  <div class="grid2"><div><label>Berat badan (kg)</label><input id="bb" inputmode="decimal" value="${esc(sv.bb != null ? sv.bb : num(p.bb) || '')}"></div>
+  <div><label>Jenis kelamin</label><div class="row"><button class="chip ${sex === 'L' ? 'on' : ''}" data-s="L">L</button><button class="chip ${sex === 'P' ? 'on' : ''}" data-s="P">P</button></div></div>
+  <div><label>Hb awal</label><input id="hb0" inputmode="decimal" value="${esc(hb)}"></div><div><label>Hb target</label><input id="hbt" inputmode="decimal" value="${esc(sv.ht || 8)}"></div></div>
+  <label>Perdarahan (ml)</label><div class="row"><button class="btn sm o" data-d="-50">−</button><input id="loss" inputmode="numeric" style="text-align:center;font-size:1.4rem;font-weight:800" value="${sv.loss || 0}"><button class="btn sm o" data-d="50">+</button></div>
+  <div class="chips">${[50, 100, 250, 500].map(v => `<button class="chip" data-d="${v}">+${v}</button>`).join('')}<button class="chip" data-r="1">reset</button></div>
+  <div id="bout"></div></div>`;
+}
+function bloodWire(p) {
+  let sex = main.querySelector('[data-s].on') ? main.querySelector('[data-s].on').dataset.s : '';
+  const am = ageMonths(p.age), V = id => num($('#' + id).value) || 0, k = 'blood.' + pkey(p);
+  let lastLvl = 0;
+  const calc = () => {
+    const bb = V('bb'), hb0 = V('hb0'), ht = V('hbt'), loss = V('loss');
+    LS.set(k, { bb: $('#bb').value, hb: $('#hb0').value, ht: $('#hbt').value, loss, sex });
+    const fac = am >= 0 && am < 1 ? 90 : am >= 1 && am < 12 ? 80 : am >= 12 && am < 144 ? 75 : sex === 'P' ? 65 : 70;
+    if (!bb || !hb0) { $('#bout').innerHTML = `<div class="mu">Isi BB dan Hb awal. Faktor ${fac} ml/kg${!sex && (am < 0 || am >= 144) ? ' (⚠ pilih L / P)' : ''}.</div>`; return; }
+    const ebv = bb * fac, mabl = hb0 > ht ? ebv * (hb0 - ht) / hb0 : 0, hbA = Math.max(0, hb0 * (ebv - loss) / ebv), fr = mabl ? loss / mabl : 0;
+    const lvl = fr >= 1 ? 2 : fr >= 0.8 ? 1 : 0;
+    if (lvl > lastLvl && navigator.vibrate) navigator.vibrate(lvl === 2 ? [400, 150, 400, 150, 400] : [300]);
+    lastLvl = lvl;
+    $('#bout').innerHTML = `${lvl === 2 ? '<div class="alarm r">🩸 MASUKKAN DARAH – perdarahan melewati MABL</div>' : lvl === 1 ? '<div class="alarm o">⚠ SIAPKAN DARAH – perdarahan ≥ 80% MABL</div>' : ''}
+      <div class="bar" style="background:#eee"><i style="width:${Math.min(100, fr * 100)}%;background:${lvl === 2 ? '#c62828' : lvl ? '#fb8c00' : '#43a047'}"></i></div>
+      <div class="grid2" style="margin-top:8px;grid-template-columns:1fr 1fr 1fr"><div class="tile">EBV<b>${Math.round(ebv)}</b>ml</div><div class="tile">MABL<b>${Math.round(mabl)}</b>ml</div><div class="tile">Hb perkiraan<b>${hbA.toFixed(1)}</b>g/dL</div></div>
+      <div class="mu">Perdarahan ${Math.round(loss / ebv * 100)}% EBV · faktor ${fac} ml/kg · sisa sebelum MABL ${Math.max(0, Math.round(mabl - loss))} ml</div>`;
+  };
+  main.querySelectorAll('[data-s]').forEach(b => (b.onclick = () => { sex = b.dataset.s; main.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b)); calc(); }));
+  main.querySelectorAll('[data-d]').forEach(b => (b.onclick = () => { $('#loss').value = Math.max(0, V('loss') + +b.dataset.d); calc(); }));
+  main.querySelector('[data-r]').onclick = () => { $('#loss').value = 0; calc(); };
+  ['bb', 'hb0', 'hbt', 'loss'].forEach(id => ($('#' + id).oninput = calc));
+  calc();
+}
+
+/* ---------- kuis ---------- */
+const LEVELS = [[0, 'Rookie'], [100, 'Watcher'], [300, 'Airway Keeper'], [600, 'Vital Guardian'], [1000, 'Induction Master'], [1500, 'Sentinel'], [2200, 'Legend'], [3000, 'Mythic']];
+const TOPICS = { laparoskopi: 'Laparoskopi', obstetri: 'SC & obstetri', pediatri: 'Pediatri', geriatri: 'Geriatri', obesitas: 'Obesitas', trauma: 'Trauma & cito', hipertensi: 'Hipertensi', dm: 'Diabetes', jantung: 'Jantung', paru: 'Asma & PPOK', ginjal: 'Ginjal', sab: 'Spinal (SAB)', ga: 'Anestesi umum', airway: 'Jalan napas', darurat: 'Kegawatan', rutin: 'Persiapan & keselamatan', rr: 'Ruang pulih (RR)' };
+let BANK = null;
+async function bank() { if (!BANK) BANK = await (await fetch('kuis.json?v=' + APP_VERSION)).json(); return BANK; }
+const Q = { get: () => LS.get('kuis', { xp: 0, ok: {}, wrong: {}, ans: 0, cor: 0, wk: '', wxp: 0 }), set: v => LS.set('kuis', v) };
+function lvIdx(xp) { let i = 0; LEVELS.forEach((l, k) => { if (xp >= l[0]) i = k; }); return i; }
+function week() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), w1 = new Date(y, 0, 4); const w = 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); return y + '-W' + String(w).padStart(2, '0'); }
+function addXp(s, g) { if (s.wk !== week()) { s.wk = week(); s.wxp = 0; } s.xp += g; s.wxp += g; }
+async function pushScore() { if (!Team.key || !LS.get('name', '')) return; const s = Q.get(), on = LS.get('rankOn', true); try { await FS.put('/kuis/' + week(), { x: '1' }); await FS.put('/kuis/' + week() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', w: on ? (s.wk === week() ? s.wxp : 0) : -1, xp: s.xp, lv: lvIdx(s.xp) }))) }); } catch (e) {} }
+async function todayTopics() {
+  const s = (await IDB.get('day:' + todayIso())) || (ST.day && (await IDB.get('day:' + ST.day))); const t = new Set(); if (!s) return t;
+  for (const p of s.patients) { if (p.include === false) continue; const x = [p.diagnosis, p.rencana, p.rpd, p.komorbid, p.rencanaAnestesi].join(' ').toLowerCase();
+    if (/\b(sc|sectio|seksio|g\d+p\d+|gravid|peb|kuret|mow)\b/.test(x)) t.add('obstetri'); if (/laparos|kolesistektomi/.test(x)) t.add('laparoskopi'); if (isPed(p)) t.add('pediatri');
+    if (/\b(dm|diabetes)\b/.test(x)) t.add('dm'); if (/\b(ht|hipertensi|hhd)\b/.test(x)) t.add('hipertensi'); if (/\b(chf|chd|cad|jantung|af|stenosis)\b/.test(x)) t.add('jantung');
+    if (/\b(asma|ppok|copd)\b/.test(x)) t.add('paru'); if (/\b(ckd|hd|gagal ginjal)\b/.test(x)) t.add('ginjal'); if (/\b(sab|spinal)\b/.test(x)) t.add('sab'); if (/\b(c[iy]to|trauma|fraktur)\b/.test(x)) t.add('trauma'); if (/obes/.test(x)) t.add('obesitas'); }
+  return t;
+}
+function pick(b, topics, n) { const s = Q.get(); const pool = b.filter(q => !topics || !topics.size || topics.has(q.t)); const fresh = pool.filter(q => !s.ok[q.id]).sort(() => Math.random() - 0.5), seen = pool.filter(q => s.ok[q.id]).sort(() => Math.random() - 0.5); return fresh.concat(seen).slice(0, n); }
+async function pageKuis() {
+  setTitle('🎯 Kuis Penata', true);
+  const b = await bank(), s = Q.get(), li = lvIdx(s.xp), nx = LEVELS[li + 1];
+  const mastered = b.filter(q => s.ok[q.id]).length, wrong = b.filter(q => s.wrong[q.id]), due = wrong.filter(q => Date.now() - s.wrong[q.id] > 2 * 864e5);
+  const tt = await todayTopics();
+  main.innerHTML = `<div class="lvcard"><img src="lv${li + 1}.png" alt=""><div style="font-size:1.4rem;font-weight:800">Lv ${li + 1} · ${LEVELS[li][1]}</div><div>${s.xp} XP${nx ? ' / ' + nx[0] + ' → ' + nx[1] : ' · tertinggi'}</div>${nx ? `<div class="bar"><i style="width:${((s.xp - LEVELS[li][0]) / (nx[0] - LEVELS[li][0])) * 100}%"></i></div>` : ''}</div>
+  <p class="mu" style="text-align:center">Dikuasai ${mastered}/${b.length} soal${s.ans ? ' · benar ' + Math.round(s.cor * 100 / s.ans) + '% dari ' + s.ans : ''}</p>
+  <button class="btn" id="k5">⚡ Kuis kilat · 5 soal</button>
+  ${tt.size ? `<button class="btn" id="kt">🩺 Kasus hari ini · ${[...tt].map(t => TOPICS[t]).join(', ')}</button>` : ''}
+  <button class="btn o" id="ktp">📚 Pilih topik</button>
+  ${wrong.length ? `<button class="btn o" id="kw">🔁 Ulang soal yang salah (${wrong.length})${due.length ? ' · ' + due.length + ' siap' : ''}</button>` : ''}
+  ${Team.key ? '<button class="btn o" onclick="go(\'#/rank\')">🏆 Peringkat tim minggu ini</button>' : ''}
+  <button class="btn red" onclick="go('#/darurat')">🆘 Kartu darurat (offline)</button>
+  <p class="mu">Kuis bebas, tidak ada kewajiban harian. Benar pertama kali +10 XP, benar ulangan +3, 5/5 bonus +10. Soal yang salah muncul lagi beberapa hari kemudian.</p>
+  <div class="sec">Tingkatan</div>${LEVELS.map((l, i) => `<div class="row" style="opacity:${i > li ? 0.4 : 1}"><img src="lv${i + 1}.png" style="width:40px;height:40px"><span class="${i === li ? 'b' : 'mu'}">Lv ${i + 1} · ${l[1]} · ${l[0]} XP</span></div>`).join('')}`;
+  $('#k5').onclick = () => quiz(pick(b, null, 5));
+  if ($('#kt')) $('#kt').onclick = () => quiz(pick(b, tt, 5));
+  if ($('#kw')) $('#kw').onclick = () => quiz((due.length ? due : wrong).sort(() => Math.random() - 0.5).slice(0, 5));
+  $('#ktp').onclick = () => {
+    const cnt = {}; b.forEach(q => (cnt[q.t] = (cnt[q.t] || 0) + 1)); const on = new Set();
+    main.innerHTML = `<div class="h2">Pilih topik</div>${Object.keys(TOPICS).map(t => `<button class="chip" style="margin:4px" data-t="${t}">${TOPICS[t]} (${cnt[t] || 0})</button>`).join('')}<button class="btn" id="st">Mulai 5 soal</button>`;
+    main.querySelectorAll('[data-t]').forEach(x => (x.onclick = () => { on.has(x.dataset.t) ? on.delete(x.dataset.t) : on.add(x.dataset.t); x.classList.toggle('on'); }));
+    $('#st').onclick = () => quiz(pick(b, on, 5));
+  };
+}
+function quiz(qs) {
+  if (!qs.length) { toast('Belum ada soal untuk pilihan ini'); return; }
+  let i = 0, score = 0, gained = 0; const start = lvIdx(Q.get().xp);
+  const show = () => {
+    const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
+    main.innerHTML = `<div class="row"><span class="mu b grow">Soal ${i + 1}/${qs.length}</span><span class="asa asa0" style="background:var(--pr)">${TOPICS[q.t] || q.t}</span></div><p style="font-size:1.15rem;font-weight:700">${esc(q.q)}</p>${order.map((k, j) => `<div class="opt" data-k="${k}">${'ABCD'[j]}.  ${esc(q.o[k])}</div>`).join('')}<div id="ex"></div>`;
+    main.querySelectorAll('.opt').forEach(o => (o.onclick = () => {
+      if (main.querySelector('.opt.ok')) return;
+      const k = +o.dataset.k, ok = k === q.a, s = Q.get();
+      main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (!ok) o.classList.add('no');
+      let g = 0; if (ok) { g = s.ok[q.id] ? 3 : 10; s.ok[q.id] = 1; delete s.wrong[q.id]; score++; s.cor++; } else s.wrong[q.id] = Date.now();
+      s.ans++; addXp(s, g); Q.set(s); gained += g;
+      $('#ex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${ok ? '✅ Benar  +' + g + ' XP' : '❌ Kurang tepat'}</div><div class="expl">${esc(q.e)}</div><button class="btn" id="nx">${i + 1 < qs.length ? 'Lanjut ›' : 'Lihat hasil'}</button>`;
+      $('#nx').onclick = () => { i++; i < qs.length ? show() : done(); };
+      $('#ex').scrollIntoView({ behavior: 'smooth' });
+    }));
+    scrollTo(0, 0);
+  };
+  const done = () => {
+    const s = Q.get(); if (score === qs.length && qs.length >= 5) { addXp(s, 10); Q.set(s); gained += 10; }
+    pushScore(); const li = lvIdx(Q.get().xp);
+    main.innerHTML = `<div style="text-align:center"><div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
+    ${li > start ? `<div class="b" style="color:#1b7f3b;font-size:1.3rem;margin-top:14px">🎉 NAIK LEVEL!</div><img src="lv${li + 1}.png" style="width:150px;animation:pop .6s"><div class="b" style="color:#1b7f3b">Lv ${li + 1} · ${LEVELS[li][1]}</div><style>@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}</style>` : ''}</div>
+    <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>`;
+    $('#ag').onclick = async () => quiz(pick(await bank(), null, 5));
+  };
+  show();
+}
+async function pageRank() {
+  setTitle('🏆 Peringkat', true);
+  main.innerHTML = `<div class="h2">Peringkat minggu ini</div><p class="mu">Hanya untuk seru-seruan. XP kuis Senin–Minggu.</p><div id="rk" class="mu">Memuat…</div><label class="row" style="font-size:.95rem;color:var(--tx)"><input type="checkbox" id="ro" style="width:auto" ${LS.get('rankOn', true) ? 'checked' : ''}> Tampilkan nama saya</label>`;
+  $('#ro').onchange = e => { LS.set('rankOn', e.target.checked); pushScore(); };
+  await pushScore();
+  try {
+    const rows = []; for (const [dev, d] of await FS.list('/kuis/' + week() + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.w > 0 && o.n) rows.push(o); } catch (e) {} }
+    rows.sort((a, b) => b.w - a.w);
+    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card"><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b><img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
+  } catch (e) { $('#rk').textContent = 'Gagal memuat (cek internet).'; }
+}
+async function pageDarurat() {
+  setTitle('🆘 Kartu darurat', true);
+  const cs = await (await fetch('darurat.json?v=' + APP_VERSION)).json();
+  main.innerHTML = '<p class="mu">Ketuk judul untuk membuka langkah. Selalu panggil dokter anestesi. Dosis mengikuti instruksi dokter / SPO RS.</p>' + cs.map(c => `<div class="dcard" style="border-color:${c.w}"><h3 style="background:${c.w}">▸ ${esc(c.j)}</h3><ol>${c.s.map(x => '<li>' + esc(x) + '</li>').join('')}</ol></div>`).join('');
+  main.querySelectorAll('.dcard h3').forEach(h => (h.onclick = () => h.parentNode.classList.toggle('open')));
+}
+
+/* ---------- pengaturan ---------- */
+function pageSet() {
+  setTitle('Pengaturan', true);
+  main.innerHTML = `<div class="card"><div class="b">🌙 Tampilan</div><div class="row"><button class="chip ${!LS.get('dark', false) ? 'on' : ''}" data-dk="0">☀ Terang</button><button class="chip ${LS.get('dark', false) ? 'on' : ''}" data-dk="1">🌙 Gelap</button></div>
+  <label>Ukuran huruf</label><div class="row">${[[1, 'Normal'], [1.15, 'Besar'], [1.3, 'Sangat besar']].map(([v, l]) => `<button class="chip ${LS.get('fs', 1) === v ? 'on' : ''}" data-fs="${v}">${l}</button>`).join('')}</div></div>
+  <div class="card"><div class="b">👤 Nama</div><input id="nm" value="${esc(LS.get('name', ''))}"><button class="btn sm" id="sn">Simpan nama</button></div>
+  <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
+  <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
+  <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
+  main.querySelectorAll('[data-dk]').forEach(b => (b.onclick = () => { LS.set('dark', b.dataset.dk === '1'); applyLook(); pageSet(); }));
+  main.querySelectorAll('[data-fs]').forEach(b => (b.onclick = () => { LS.set('fs', +b.dataset.fs); applyLook(); pageSet(); }));
+  $('#sn').onclick = () => { LS.set('name', $('#nm').value.trim()); toast('Nama disimpan'); };
+  if ($('#lv')) $('#lv').onclick = async () => { if (confirm('Keluar dari tim? Jadwal di HP ini akan dihapus.')) { await Team.leave(); go('#/'); render(); } };
+}
+
+/* ---------- router & sinkron berkala ---------- */
+async function render() {
+  ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
+  const h = location.hash || '#/';
+  try {
+    if (h.startsWith('#/set')) return pageSet();
+    if (h.startsWith('#/kuis')) return pageKuis();
+    if (h.startsWith('#/rank')) return pageRank();
+    if (h.startsWith('#/darurat')) return pageDarurat();
+    if (!Team.key) return pageSetup();
+    const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
+    return pageHome();
+  } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
+}
+async function refresh(force) {
+  if (!Team.key || document.hidden) return;
+  try {
+    const msgs = await Sync.run(force);
+    if (msgs.length) {
+      toast(msgs.slice(0, 4).join('\n') + (msgs.length > 4 ? '\n+' + (msgs.length - 4) + ' lainnya' : ''), 6000);
+      if (window.Android && Android.notify) try { Android.notify(msgs.join('\n')); } catch (e) {}
+    }
+    if (force && !msgs.length) toast('Jadwal sudah terbaru');
+    const h = location.hash || '#/'; if (msgs.length || force || h === '#/' ) if (h === '#/' || h.startsWith('#/p/')) render();
+  } catch (e) { if (force) toast('⚠ ' + e.message); }
+}
+async function checkVersion() {
+  try { const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).version;
+    if (v && v !== APP_VERSION && LS.get('reloadedFor', '') !== v) { LS.set('reloadedFor', v); if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k); location.reload(); } } catch (e) {}
+}
+window.addEventListener('hashchange', render);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(false); checkVersion(); } });
+(async () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (window.Android && Android.setTeam) try { Android.setTeam(''); } catch (e) {}
+  await Team.init().catch(() => {});
+  if (window.Android && Android.setTeam && Team.id) try { Android.setTeam(Team.id); } catch (e) {}
+  render(); checkVersion(); refresh(false);
+  setInterval(() => refresh(false), 60000);
+  setInterval(checkVersion, 30 * 60000);
+})();
