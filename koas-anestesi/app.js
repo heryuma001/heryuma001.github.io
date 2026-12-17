@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.45.2";
+const APP_VERSION = "1.45.3";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.45.3", "17 Des 2026", [["semua", "👨‍⚕️", "Pemateri diatur di tab Dokter", "Dokter pengisi materi kembali diatur di tab 👨‍⚕️ Dokter bersama dokter penanggung jawab quest. Kartu Materi di tab Daftar menampilkan pemateri dan status kuliahnya."]]],
   ["1.45.2", "17 Des 2026", [["semua", "📚", "Materi masuk ke Daftar", "Dokter pengisi materi kini ada di tab 📜 Daftar sebagai pilihan ke-4 (Materi), sejajar dengan Review Article, Case Review, dan Penyuluhan."]]],
   ["1.45.1", "17 Des 2026", [["semua", "🎨", "Quest Party makin jelas", "Tab baru 📚 Materi untuk dokter pengisi materi, sehingga tidak lagi muncul di setiap halaman. Navigasi tab, pilihan quest, dan judul quest dibuat lebih besar dan berwarna sesuai quest, lengkap dengan dokter penanggung jawab dan jumlah koas yang sudah terbagi."]]],
   ["1.45.0", "17 Des 2026", [["semua", "🗂️", "Quest Party lebih rapi", "Quest Party (Tugas Ilmiah Koas) kini dibagi per tab: 📜 Daftar Party per quest, ⚔️ Bentuk Party, 👨‍⚕️ Dokter penanggung jawab, dan 📋 Status penugasan. Party yang baru ditambahkan tampil di daftar \"Siap disimpan\" dan ada pengingat bila ada perubahan yang belum disimpan."]]],
@@ -3247,7 +3248,7 @@ function daftarBagi() {
 function materiBagi() {
   const mDr = (BAGI.find(x => x.jenis === "Materi") || {}).pembimbing, kul = CACHE.kulBagi || [], kSah = kul.filter(k => k.sah).length;
   return `<div class="qhead" style="--qc:#f59e0b"><b>📚 Materi / Kuliah</b><div class="s">Dokter pengisi materi kuliah untuk gelombang ini</div><div class="r"><span>👨‍⚕️ ${esc(String(mDr || "belum ditentukan").replace(/,.*$/, ""))}</span><span>${kSah ? "✅ " + kSah + " kuliah terverifikasi" : kul.length ? "⏳ " + kul.length + " kuliah menunggu konfirmasi" : "⏳ belum ada kuliah tercatat"}</span></div></div>
-    <div class="card"><b>👨‍⚕️ Dokter pengisi materi</b><p class="small muted" style="margin-top:2px">Satu dokter per gelombang. Bisa diisi dokter, admin, maupun koas.</p><select id="pj_Materi"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${mDr === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn" onclick="simpanMateri()">💾 Simpan dokter materi</button></div>
+    <div class="card"><div class="row bagi" style="margin:0"><span class="ic">👨‍⚕️</span><div><b>${esc(mDr || "Dokter pengisi materi belum ditentukan")}</b><span class="small muted">Dokter pengisi materi · ubah di tab 👨‍⚕️ Dokter</span></div></div><button class="btn ghost" onclick="bagiTab('dokter')">👨‍⚕️ Atur di tab Dokter</button></div>
     <button class="row bagi card" onclick="go('kuliah')"><span class="ic">🎓</span><div><b>Daftar kuliah</b><span class="small muted">Lihat & konfirmasi kuliah yang sudah diberikan</span></div><span class="go">›</span></button>`;
 }
 async function simpanMateri() {
@@ -3311,10 +3312,12 @@ function pjCard() {
     : `<div class="row bagi"><span class="ic">${k.ic}</span><div><b>${k.quest}</b><span class="small muted">${k.asli} · 👨‍⚕️ ${esc(pendek(pj[k.bagi]) || "belum ditentukan")}</span></div></div>`).join("");
   const mSet = BAGI.filter(x => x.jenis === "Materi").map(x => x.pembimbing);
   const kul = `<label>👨‍⚕️ Materi / Kuliah</label><select id="pj_Materi"><option value="">— belum ditentukan —</option>${DPK_LIST.map(n => `<option ${mSet[0] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-  return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Bisa diisi dokter, admin, maupun koas. Saat koas membentuk Party, dokternya terisi otomatis." : "Sesuai pembagian SMF Anestesi — kamu juga bisa mengisi/mengubahnya bila dokter berhalangan. Saat membentuk Party, dokternya terisi otomatis."}</p>${baris}<p class="small muted" style="margin:8px 0 0">Dokter pengisi materi diatur di tab 📚 Materi.</p><button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button></div>`;
+  return `<div class="card"><b>👨‍⚕️ Dokter penanggung jawab</b><p class="small muted" style="margin-top:2px">${isStaff() ? "Isi dokternya dulu — judul & anggota Party bisa menyusul. Bisa diisi dokter, admin, maupun koas. Saat koas membentuk Party, dokternya terisi otomatis." : "Sesuai pembagian SMF Anestesi — kamu juga bisa mengisi/mengubahnya bila dokter berhalangan. Saat membentuk Party, dokternya terisi otomatis."}</p>${baris}${kul}<button class="btn" onclick="simpanPJ()">💾 Simpan dokter penanggung jawab</button></div>`;
 }
 async function simpanPJ() {
-  BAGI = BAGI.filter(x => !isPJ(x));   // v1.45.1: dokter materi kini diatur di tab Materi
+  const adaM = !!$("#pj_Materi"), mv = adaM && $("#pj_Materi").value;
+  BAGI = BAGI.filter(x => !isPJ(x) && !(adaM && x.jenis === "Materi"));
+  if (mv) BAGI.push({ jenis: "Materi", topik: "", nim: "", pembimbing: mv });   // satu dokter materi per gelombang
   KATEGORI.forEach(k => { const v = $("#pj_" + k.id) && $("#pj_" + k.id).value; if (v) BAGI.push({ jenis: k.bagi, topik: "", nim: "", pembimbing: v }); });
   await saveBagi(); drawBagi();
 }
