@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const CHANGELOG = {
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
   '1.1.0': ['👶 Kotak pediatri: ukuran ETT, blade, LMA otomatis dari umur & BB', '🔔 Penanda BARU / BERUBAH di pasien sejak terakhir dibuka', '☀ Rekap pagi berisi jumlah operasi & ASA'],
@@ -66,7 +66,7 @@ function installGuide() {
 function pageSetup() {
   setTitle('Heryuma PREOP', false);
   const g = installGuide();
-  main.innerHTML = `${g}${g ? `<button class="btn o" id="skip" onclick="this.remove();document.getElementById('form').style.display='block'">Pakai di Safari saja (tanpa dipasang)</button>` : ''}<div class="card" id="form" style="display:${g ? 'none' : 'block'}"><div class="h2">Sambungkan ke tim</div><p class="mu">Masukkan <b>kode tim</b> yang dibagikan dokter anestesi. Jadwal pasien hanya bisa dibuka dengan kode ini dan tersimpan terenkripsi.</p>
+  main.innerHTML = `<img src="logo.png" alt="" style="display:block;width:46%;max-width:220px;margin:0 auto 8px;border-radius:16px">${g}${g ? `<button class="btn o" id="skip" onclick="this.remove();document.getElementById('form').style.display='block'">Pakai di Safari saja (tanpa dipasang)</button>` : ''}<div class="card" id="form" style="display:${g ? 'none' : 'block'}"><div class="h2">Sambungkan ke tim</div><p class="mu">Masukkan <b>kode tim</b> yang dibagikan dokter anestesi. Jadwal pasien hanya bisa dibuka dengan kode ini dan tersimpan terenkripsi.</p>
   <label>Kode tim</label><textarea id="code" rows="2" placeholder="PREOP-XXXX-… atau tempel pesan dari dokter"></textarea>
   <button class="btn" id="go">Sambungkan</button><div id="err" class="mu"></div></div>`;
   $('#go').onclick = async () => {
@@ -81,7 +81,7 @@ function pageSetup() {
 /* ---------- masuk: dokter / penata ---------- */
 async function pageLogin() {
   setTitle('Masuk', false);
-  main.innerHTML = `<div class="h2" style="margin:10px 0">Masuk sebagai</div>
+  main.innerHTML = `<img src="logo.png" alt="Heryuma PREOP" style="display:block;width:64%;max-width:280px;margin:4px auto 10px;border-radius:18px"><div class="h2" style="margin:10px 0">Masuk sebagai</div>
     <button class="btn" style="padding:22px;font-size:1.15rem" id="rd">🩺 Dokter anestesi</button>
     <button class="btn" style="padding:22px;font-size:1.15rem;background:#1b7f3b" id="rp">💉 Penata</button><p class="mu" id="st">Memuat daftar akun…</p>`;
   let accs = LS.get('accCache', []);
