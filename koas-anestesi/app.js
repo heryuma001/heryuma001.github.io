@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.46.2";
+const APP_VERSION = "1.47.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -592,6 +592,7 @@ ROUTES.home = async () => {
       <div class="dpkl" onclick="go('dpk')">${S.dpk ? "🎓 DPK / penguji: " + esc(S.dpk.replace(/,.*$/, "")) : "⚠️ Pilih DPK (penguji ujian akhir) ›"}</div></div><div class="week">Minggu<b>${mingguKe(g)}</b>/5</div>${ILLU.ekg}</div>
     <div class="card tlc">${timeline(g)}</div>
     <div id="wrc"></div>
+    <div id="evcard"></div>
     <div id="next">${SK(1)}</div>
     <div id="guildcard"></div>
     <div id="btc"></div>
@@ -608,14 +609,14 @@ ROUTES.home = async () => {
     <div id="lenc"></div>
     <div id="ffbox">${faktaCard()}</div>
     <div class="sec">Menu cepat</div>
-    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah", "kulBadge")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
+    <div class="grid g4">${tile("kuis", "🏆", "Kuis Harian")}${tile("battle", "⚔️", "Battle", "btBadge")}${tile("flash", "🃏", "Flashcard")}${tile("bukusalah", "📕", "Buku Salah")}${tile("leaderboard", "🥇", "Peringkat")}${tile("ach", "🏅", "Achievement")}${tile("guild", "🏰", "Markas Guild")}${tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah", "kulBadge")}${tile("ringkasan", "🧾", "Ringkasan")}${wrappedSiap(g) ? tile("wrapped", "🎞️", "Wrapped") : ""}</div>`, false);
     let sekali = false;
     await live("dashboardKoas", {}, async (dk, dariCache) => {
       const lb = dk.lb || await api("leaderboard").catch(() => null);
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
       if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
       if (Array.isArray(dk.kisiSemua)) store.set("kisi_" + S.gelombangId, dk.kisiSemua);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
@@ -650,6 +651,7 @@ ROUTES.home = async () => {
       <div class="gsel"><span>🗓️</span><select onchange="S.gid=this.value;store.set('sesi',S);CACHE={};syncNative();render()">${gl.map(g => `<option value="${g.id}" ${g.id === S.gid ? "selected" : ""}>${esc(g.nama)}${isTrue(g.aktif) ? "" : " (arsip)"}</option>`).join("") || "<option>Belum ada gelombang — buat di menu Gelombang</option>"}</select></div>
       <div id="sstat" class="stat"><div><b>–</b>koas</div><div><b>–</b>perlu koreksi</div><div><b>–</b>siap ujian</div></div>
       <div id="soro"></div>
+      <div id="lapcard"></div>
       <div id="pjcard"></div>
       <div id="aksi">${S.gid ? SK(1) : ""}</div>
       <div id="saran"></div>
@@ -657,11 +659,11 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("evaluasi", "🗳️", "Evaluasi Stase") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
         : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
-        CACHE.dash = d;
+        CACHE.dash = d; try { lapCard(); } catch (e) {}
         const pres = d.server ? d.presentasi : undefined;
         const perlu = d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis)?.koreksi && latest(d.tugas, t.nim, t.jenis) === t).length;
         const siap = d.koas.filter(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).siap).length;
@@ -2364,6 +2366,7 @@ ROUTES.rapor = async (nim) => {
   const draw = d => {
     const src = staf ? d : { ...d, koas: [{ nim: S.nim, nama: S.nama, dpk: (d.lb && (d.lb.level || []).find(x => sameNim(x.nim, S.nim)) || {}).dpk || S.dpk || "" }] };
     window.__rpTugas = d.tugas || [];
+    if (!staf && d.evalSudah === false && evalBuka(S.gelombang)) { $("#rpw").innerHTML = `<div class="card center"><div style="font-size:44px">🗳️</div><h3>Isi evaluasi stase dulu</h3><p class="small muted">Rapor stase terbuka setelah kamu mengisi evaluasi stase (±2 menit, anonim).</p><button class="btn" onclick="go('evaluasi')">Isi evaluasi sekarang</button></div>`; return; }
     $("#rpw").innerHTML = raporHTML(raporData(src, nim), staf) + RP_BTN;
   };
   if (staf) await live("dashboardStaff", { gelombangId: S.gid }, draw); else await live("dashboardKoas", {}, draw);
@@ -2387,8 +2390,8 @@ ROUTES.raporkel = async () => {
 };
 // ---------------- KINERJA DPK (KaSMF & admin) ----------------
 function dpkDari(nama) { return String(nama || "").replace(/,.*$/, "").trim(); }
-function kinerjaDpk(d, bulan) {
-  const inB = w => !bulan || String(w || "").slice(0, 7) === bulan, staf = d.staf || [];
+function kinerjaDpk(d, bulan, rentang) {
+  const inB = w => rentang ? (t => !!t && t >= rentang[0] && t <= rentang[1])(String(w || "").slice(0, 10)) : !bulan || String(w || "").slice(0, 7) === bulan, staf = d.staf || [];
   return DPK_LIST.map(nm => {
     const pendek = dpkDari(nm), koas = (d.koas || []).filter(k => String(k.dpk || "").indexOf(pendek) >= 0), nims = koas.map(k => normNim(k.nim));
     const tg = (d.tugas || []).filter(t => nims.includes(normNim(t.nim)) && JENIS.find(j => j.id === t.jenis && j.koreksi));
@@ -2402,7 +2405,7 @@ function kinerjaDpk(d, bulan) {
     return { nm, pendek, koas: n, acc: tg.filter(t => t.status === "ACC").length, mk: tg.length, dikor: dikor.length, jamKor: jam.length ? jam.reduce((a, b) => a + b, 0) / jam.length : null,
       tunggu: tunggu.length, lama: lama.length, pres: pres.length, jamPres: presJ.length ? presJ.reduce((a, b) => a + b, 0) / presJ.length : null,
       bintang: ap.filter(a => a.jenis === "bintang").length, skill: ap.filter(a => a.jenis === "skill").length, colek: ap.filter(a => a.jenis === "colek").length, kotak: ap.filter(a => a.jenis === "kotak").length,
-      aktif: s.aktif || "", hariAktif: hari.filter(h => !bulan || h.slice(0, 7) === bulan).length,
+      aktif: s.aktif || "", hariAktif: hari.filter(h => inB(h)).length,
       tanya: (d.scroll || []).filter(x => x.dpk === nm && !x.balasan).length, ujTunggu: (d.ujian || []).filter(x => x.dpk === nm && x.status === "dilaporkan").length,
       paham: n ? Math.round(rs.reduce((a, r) => a + r.paham, 0) / n) : null, rajin: n ? Math.round(rs.reduce((a, r) => a + r.rajin, 0) / n) : null, siap: rs.filter(r => r.sy.siap).length };
   });
@@ -2708,6 +2711,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.47.0", "17 Des 2026", [["koas", "📕", "Buku Salah Saya", "Soal kuis harian yang kamu jawab salah kini terkumpul di menu 📕 Buku Salah, lengkap dengan jawaban dan pembahasan. Ada kuis remedial 5 soal dari topik terlemahmu — jawab benar, soalnya pindah ke daftar sudah dikuasai."], ["koas", "🗳️", "Evaluasi stase (wajib)", "Mulai minggu ke-4, isi evaluasi stase (±2 menit). Jawaban anonim, disimpan tanpa nama dan NIM. Rapor stase terbuka setelah evaluasi diisi."], ["staf", "📊", "Laporan mingguan & bulanan", "Setiap awal minggu dan akhir bulan, kartu Laporan koas muncul di Beranda: laporan seluruh koas siap diunduh PDF. Akun KaSMF juga mendapat rapor DPK."], ["staf", "✏️", "Edit Party", "Judul dan anggota Party kini bisa diubah langsung lewat tombol ✏️ di kartu Party."], ["staf", "🗳️", "Hasil evaluasi stase", "Menu 🗳️ Evaluasi Stase untuk dokter: rekap anonim seluruh koas beserta saran perbaikan."]]],
   ["1.46.2", "17 Des 2026", [["semua", "👤", "Tugas perorangan tetap perorangan", "Bila dokter membagi tugas per orang (Party berisi 1 koas), tampilannya kini ditandai Perorangan, bukan Party, baik di Quest Party maupun di Tugas Bimbingan."]]],
   ["1.46.1", "17 Des 2026", [["staf", "📰", "Artikel Review di kartu Party", "Pada tampilan Tugas Bimbingan per Party, Party Review Article kini menampilkan artikel yang dibahas beserta tombol upload/ganti artikel."]]],
   ["1.46.0", "17 Des 2026", [["staf", "👥", "Tugas bimbingan per Party", "Tugas Bimbingan Saya kini tampil per Party, bukan per koas: satu kartu berisi judul, status makalah, slide & presentasi, serta file Party (satu file untuk semua anggota). Ketuk kartu untuk membuka file dan daftar anggota. Party yang perlu dikoreksi tampil paling atas dan langsung terbuka."]]],
@@ -3240,7 +3244,7 @@ function daftarBagi() {
   const q = qs.find(x => x.k.id === BAGI_Q), terbagi = (CACHE.koas || []).filter(k => q.items.some(o => splitNims(o.x.nim).some(n => sameNim(n, k.nim)))).length;
   const head = `<div class="qhead" style="--qc:${q.k.warna}"><b>${q.k.ic} ${q.k.quest}</b><div class="s">${esc(q.k.asli)}</div><div class="r"><span>👨‍⚕️ ${esc(String(pj[q.k.bagi] || "dokter belum ditentukan").replace(/,.*$/, ""))}</span><span>⚔️ ${q.items.length} Party</span>${nK ? `<span>${terbagi === nK ? "✅" : "⏳"} ${terbagi}/${nK} koas</span>` : ""}</div></div>`;
   const kartu = q.items.length ? q.items.map(({ x, i }, no) => { const mine = !isStaff() && splitNims(x.nim).some(n => sameNim(n, S.nim)), ang = splitNims(x.nim);
-    return `<div class="card" style="border-left:4px solid ${q.k.warna};${mine ? "box-shadow:0 0 0 1.5px " + q.k.warna : ""}"><div class="lbh"><b>${ang.length > 1 ? "Party " + (no + 1) + (mine ? " · Party-mu" : "") : "👤 Perorangan" + (mine ? " · Tugasmu" : "")}</b><button class="ib sm" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></div>
+    return `<div class="card" style="border-left:4px solid ${q.k.warna};${mine ? "box-shadow:0 0 0 1.5px " + q.k.warna : ""}"><div class="lbh"><b>${ang.length > 1 ? "Party " + (no + 1) + (mine ? " · Party-mu" : "") : "👤 Perorangan" + (mine ? " · Tugasmu" : "")}</b><span style="display:flex;gap:6px"><button class="ib sm" title="Edit" onclick="editParty(${i})">✏️</button><button class="ib sm" title="Hapus" onclick="if(confirm('Hapus Party ini? Tekan Simpan semua sesudahnya.')){BAGI.splice(${i},1);BAGI_UBAH=true;drawBagi()}">✕</button></span></div>
       <p style="margin:4px 0 8px;font-weight:600;line-height:1.35">${esc(x.topik || "-")}</p>
       <div class="small">${ang.length ? ang.map((n, z) => `<div>${z + 1}. ${esc(nm(n))}</div>`).join("") : "<i>anggota belum ditentukan</i>"}</div>
       <div class="small muted" style="margin-top:6px">👨‍⚕️ ${esc(x.pembimbing || "-")}</div>${x.jenis === "Journal Reading" ? artikelBaris(x, i) : ""}</div>`; }).join("")
@@ -3430,7 +3434,7 @@ function drawMonitor(d, f) {
     const rows = ks.map(k => ({ k, sy: syaratUjian(d.tugas, d.pembagian, k.nim, pres) })).sort((a, b) => b.sy.done / b.sy.total - a.sy.done / a.sy.total);
     el.innerHTML = `<div class="stat"><div><b>${ks.length}</b>koas ujian</div><div><b>${rows.filter(r => r.sy.siap).length}</b>siap ujian</div><div><b>${rows.filter(r => !r.sy.siap).length}</b>belum</div></div>
     <p class="small muted">Syarat ujian lisan: tiap tugas makalah ACC, slide terupload${pres ? ", dan sudah presentasi" : ""}.</p>
-    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · ${aktifTeks(k, d.kuis)}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
+    ${rows.map(({ k, sy }) => `<div class="card"><div class="th kh">${avatar(k.nama, 38, k.nim)}<div><b>${esc(k.nama)} ${k.xp !== undefined && k.xp !== "" ? emblem(k.xp, 20) : ""}</b><span class="small muted">${esc(k.nim)} · ${aktifTeks(k, d.kuis)}${Array.isArray(d.evalSudah) ? (d.evalSudah.some(m => sameNim(m, k.nim)) ? " · 🗳️ evaluasi ✓" : " · 🗳️ evaluasi belum") : ""}</span></div><span class="bdg ${sy.siap ? "green" : "amber"}">${sy.siap ? "Siap ujian ✓" : sy.done + "/" + sy.total}</span></div>
     <div class="prog"><div style="width:${sy.done / sy.total * 100}%"></div></div>
     ${sy.list.map(x => `<div class="mrow"><span>${x.ok ? "✅" : "⬜"} ${x.k.quest} <small class="muted">(${x.k.asli})</small></span><span class="small muted">${x.ket}${!x.ok ? (p => p.length ? " · " + esc(p.map(n => n.replace(/,.*$/, "")).join(", ")) : "")(pembimbingTugas(d.pembagian, k.nim, x.k.id)) : ""}</span></div>`).join("")}
     <button class="btn sm ghost" onclick="ringkasanKoas('${esc(k.nim)}')">🧾 Ringkasan</button></div>`).join("")}`;
@@ -3671,3 +3675,209 @@ cekIphone();
 document.addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 render();
+
+// ================= v1.47: EDIT PARTY · BUKU SALAH · EVALUASI STASE · LAPORAN BERKALA =================
+
+// ---------- Edit Party langsung di kartu ----------
+function editParty(i) {
+  const x = BAGI[i]; if (!x) return;
+  const ang = splitNims(x.nim), kq = KATEGORI.find(k => k.bagi === x.jenis) || {};
+  modal(`<h3>✏️ Edit Party</h3><p class="small muted">${kq.ic || ""} ${esc(kq.asli || x.jenis)}</p>
+    <label>Judul</label><textarea id="epj" rows="3">${esc(x.topik || "")}</textarea>
+    <label>Anggota (centang yang ikut — 1 orang = perorangan)</label>
+    <div class="cklist" id="epa">${(CACHE.koas || []).map(k => `<label class="ck"><input type="checkbox" value="${esc(k.nim)}" ${ang.some(n => sameNim(n, k.nim)) ? "checked" : ""}> ${esc(k.nama)}</label>`).join("")}</div>
+    <button class="btn" onclick="simpanEditParty(${i})">💾 Simpan perubahan</button><button class="btn ghost" onclick="closeModal()">Batal</button>`);
+}
+async function simpanEditParty(i) {
+  const x = BAGI[i]; if (!x) return closeModal();
+  const topik = $("#epj").value.trim(), nim = [...document.querySelectorAll("#epa input:checked")].map(c => c.value);
+  if (!topik) return toast("Judul wajib diisi", true);
+  if (!nim.length) return toast("Centang minimal satu anggota", true);
+  const dobel = nim.filter(n => BAGI.some((y, j) => j !== i && y.jenis === x.jenis && splitNims(y.nim).some(m => sameNim(m, n))));
+  if (dobel.length) return toast("Sudah punya Party lain di quest ini: " + dobel.map(n => (CACHE.koas.find(k => sameNim(k.nim, n)) || {}).nama || n).join(", "), true);
+  x.topik = topik; x.nim = nim.join(",");
+  closeModal(); BAGI_UBAH = true; await saveBagi(); drawBagi();
+}
+
+// ---------- Buku Salah Saya + kuis remedial ----------
+let BS_IDX = null;
+function idxSoalDari(s) {
+  if (!BS_IDX) { BS_IDX = new Map(); SOAL.forEach((q, i) => { const k = q.q.slice(0, 90); if (!BS_IDX.has(k)) BS_IDX.set(k, i); }); }
+  return BS_IDX.has(s) ? BS_IDX.get(s) : -1;
+}
+function bukuSalah(kuis) {
+  const akhir = new Map(), pernahSalah = new Set();
+  (kuis || []).slice().sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal))).forEach(k => {
+    let d = []; try { d = JSON.parse(k.detail || "[]"); } catch {}
+    d.forEach(x => { const i = idxSoalDari(x.s); if (i < 0) return; const ok = +x.b === 1 && !x.x; akhir.set(i, ok); if (!ok) pernahSalah.add(i); });
+  });
+  const lulus = new Set(store.get("bsOk_" + normNim(S.nim), []));
+  const salah = [...akhir].filter(([i, ok]) => !ok && !lulus.has(i)).map(([i]) => i);
+  const kuasai = [...pernahSalah].filter(i => akhir.get(i) || lulus.has(i)).length;
+  return { salah, kuasai };
+}
+ROUTES.bukusalah = async () => {
+  if (S.role !== "koas") return go("home");
+  shell("📕 Buku Salah Saya", `<div id="bsw">${SK(3)}</div>`);
+  await live("dashboardKoas", {}, dk => {
+    const el = $("#bsw"); if (!el) return;
+    const { salah, kuasai } = bukuSalah(dk.kuis), topik = topikKuis(dk.kuis || []).filter(t => t.n >= 3), lemah = topik.slice().sort((a, b) => a.p - b.p)[0];
+    CACHE.bs = { salah, lemah: lemah ? lemah.k : "" };
+    const grup = {}; salah.forEach(i => { const k = SOAL[i].k || "Lainnya"; (grup[k] = grup[k] || []).push(i); });
+    el.innerHTML = `<div class="card"><div class="lbh"><b>📕 Soal yang pernah salah</b><span class="bdg ${salah.length ? "amber" : "green"}">${salah.length} soal</span></div>
+      <p class="small muted" style="margin:4px 0 8px">Soal kuis harian yang terakhir kamu jawab salah terkumpul di sini. Jawab benar di latihan remedial, soalnya pindah ke "sudah dikuasai". ${kuasai ? `✅ <b>${kuasai}</b> soal sudah dikuasai.` : ""}</p>
+      ${lemah ? `<p class="small" style="margin:0 0 8px">🎯 Topik terlemahmu: <b>${esc(lemah.k)}</b> (${lemah.p}% benar)</p>` : ""}
+      <button class="btn" onclick="mulaiRemedial()">🎯 Kuis remedial 5 soal</button></div>
+      ${salah.length ? Object.entries(grup).sort((a, b) => b[1].length - a[1].length).map(([k, ids]) => `<div class="sec">${esc(k)} (${ids.length})</div>` + ids.map(i => { const q = SOAL[i];
+        return `<details class="card pc bsk" style="--kc:var(--p2)"><summary><b>${esc(q.q)}</b><div class="pmore">Ketuk untuk lihat jawaban ▾</div></summary><div class="kexp ok" style="margin-top:8px"><b>✅ ${esc(q.o[q.a])}</b><br>${esc(q.p || "")}</div></details>`; }).join("")).join("")
+      : kosong("Belum ada soal yang salah", "Mantap! Soal yang salah di kuis harian akan otomatis masuk ke sini.", "kosong")}`;
+  });
+};
+let RM = null;
+function mulaiRemedial() {
+  const bs = CACHE.bs || { salah: [], lemah: "" }, acak = a => a.slice().sort(() => Math.random() - .5);
+  let pool = acak(bs.salah.filter(i => (SOAL[i].k || "") === bs.lemah)).concat(acak(bs.salah.filter(i => (SOAL[i].k || "") !== bs.lemah)));
+  if (pool.length < 5) { const n = bankN(hariIni()), tambah = acak(SOAL.slice(0, n).map((_, i) => i).filter(i => !pool.includes(i) && (!bs.lemah || SOAL[i].k === bs.lemah))); pool = pool.concat(tambah); }
+  const soal = pool.slice(0, 5).map(i => { const s = SOAL[i], ord = acak([0, 1, 2, 3]); return { i, q: s.q, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a), p: s.p, k: s.k }; });
+  if (!soal.length) return toast("Belum ada soal untuk remedial", true);
+  RM = { soal, n: 0, benar: 0, ok: [] }; tampilRemedial();
+}
+function tampilRemedial() {
+  const el = $("#bsw"); if (!el || !RM) return; const s = RM.soal[RM.n];
+  if (!s) {
+    const L = new Set(store.get("bsOk_" + normNim(S.nim), [])); RM.ok.forEach(i => L.add(i)); store.set("bsOk_" + normNim(S.nim), [...L]);
+    el.innerHTML = `<div class="card center"><div style="font-size:48px">${RM.benar >= 4 ? "🎉" : RM.benar >= 3 ? "👍" : "💪"}</div><h3>${RM.benar}/${RM.soal.length} benar</h3><p class="small muted">${RM.ok.length ? RM.ok.length + " soal pindah ke daftar sudah dikuasai." : "Belum ada yang pindah — coba lagi ya."}</p><button class="btn" onclick="mulaiRemedial()">🔁 Remedial lagi</button><button class="btn ghost" onclick="render()">📕 Kembali ke Buku Salah</button></div>`;
+    RM = null; return;
+  }
+  el.innerHTML = `<div class="card"><div class="lbh"><b>🎯 Remedial ${RM.n + 1}/${RM.soal.length}</b><span class="small muted">${esc(s.k || "")}</span></div><p style="font-weight:600;line-height:1.4">${esc(s.q)}</p>
+    <div id="rmo">${s.o.map((o, j) => `<button class="opt" onclick="jawabRemedial(${j})"><b>${"ABCD"[j]}</b> ${esc(o)}</button>`).join("")}</div><div id="rmx"></div></div>`;
+}
+function jawabRemedial(j) {
+  const s = RM && RM.soal[RM.n]; if (!s || s.dijawab) return; s.dijawab = 1;
+  const ok = j === s.a; if (ok) { RM.benar++; RM.ok.push(s.i); }
+  document.querySelectorAll("#rmo .opt").forEach((b, k) => { b.disabled = true; if (k === s.a) b.classList.add("ok"); else if (k === j) b.classList.add("no"); });
+  $("#rmx").innerHTML = `<div class="kexp ${ok ? "ok" : ""}" style="margin-top:10px"><b>${ok ? "✅ Benar!" : "❌ Belum tepat."}</b> ${esc(s.p || "")}</div><button class="btn" onclick="RM.n++;tampilRemedial()">${RM.n + 1 < RM.soal.length ? "Lanjut ›" : "Lihat hasil"}</button>`;
+}
+
+// ---------- Evaluasi stase (wajib, anonim) ----------
+const EVAL_Q = [
+  ["materi", "Materi kuliah stase anestesi relevan dan mudah dipahami"],
+  ["bimbingan", "Bimbingan dokter selama stase membantu saya belajar"],
+  ["tugas", "Beban tugas ilmiah (Review, Case Review, Penyuluhan) sesuai"],
+  ["klinis", "Kesempatan belajar langsung di OK / ICU cukup"],
+  ["kuis", "Kuis harian membantu saya memahami materi"],
+  ["aplikasi", "Aplikasi Koas Anestesi memudahkan selama stase"],
+  ["umum", "Secara keseluruhan saya puas dengan stase anestesi"]];
+const EVAL_SKALA = ["Sangat tidak setuju", "Tidak setuju", "Netral", "Setuju", "Sangat setuju"];
+function evalBuka(g) { return !!(g && g.mulai) && mingguKe(g) >= 4; }
+function evCard(dk) {
+  const el = $("#evcard"); if (!el) return;
+  if (dk.evalSudah !== false || !evalBuka(S.gelombang)) { el.innerHTML = ""; return; }
+  el.innerHTML = `<button class="next" style="border:2px solid var(--red)" onclick="go('evaluasi')"><span class="ic">🗳️</span><div><small style="color:var(--red)">WAJIB · ±2 menit · anonim</small><b>Isi evaluasi stase</b><span class="small muted">Rapor stase-mu terbuka setelah evaluasi diisi</span></div><span class="go">›</span></button>`;
+}
+ROUTES.evaluasi = async () => {
+  if (S.role !== "koas") return evalHasil();
+  shell("🗳️ Evaluasi Stase", `<div id="evw">${SK(3)}</div>`);
+  await live("dashboardKoas", {}, dk => {
+    const el = $("#evw"); if (!el) return;
+    if (dk.evalSudah) { el.innerHTML = `<div class="card center"><div style="font-size:48px">🙏</div><h3>Terima kasih!</h3><p class="small muted">Evaluasi stase-mu sudah tercatat secara anonim. Masukanmu membantu stase berikutnya jadi lebih baik.</p><button class="btn" onclick="go('rapor')">📄 Buka rapor stase</button></div>`; return; }
+    if (!evalBuka(S.gelombang)) { el.innerHTML = kosong("Evaluasi dibuka mulai minggu ke-4", "Kamu akan diingatkan di beranda saat evaluasi sudah bisa diisi.", "kosong"); return; }
+    el.innerHTML = `<div class="card small">🔒 <b>Anonim.</b> Jawabanmu disimpan tanpa nama dan NIM. Dokter hanya melihat rekap seluruh koas, tidak bisa tahu siapa menjawab apa. Evaluasi ini tentang stase, bukan menilai dokter tertentu.</div>
+      ${EVAL_Q.map(([k, t], n) => `<div class="card"><b>${n + 1}. ${esc(t)}</b><div class="evs" data-k="${k}">${EVAL_SKALA.map((s, v) => `<label class="evo"><input type="radio" name="ev_${k}" value="${v + 1}"><span>${v + 1}</span><small>${s}</small></label>`).join("")}</div></div>`).join("")}
+      <div class="card"><b>8. Hal paling bermanfaat dari stase ini</b><textarea id="ev_baik" rows="3" maxlength="1500" placeholder="Opsional"></textarea></div>
+      <div class="card"><b>9. Saran perbaikan untuk stase berikutnya</b><textarea id="ev_saran" rows="3" maxlength="1500" placeholder="Opsional"></textarea></div>
+      <button class="btn" onclick="kirimEvaluasi()">📨 Kirim evaluasi</button>`;
+  });
+};
+async function kirimEvaluasi() {
+  const j = {}, kurang = [];
+  EVAL_Q.forEach(([k], n) => { const c = document.querySelector(`input[name="ev_${k}"]:checked`); if (c) j[k] = +c.value; else kurang.push(n + 1); });
+  if (kurang.length) return toast("Pertanyaan nomor " + kurang.join(", ") + " belum dijawab", true);
+  j.baik = $("#ev_baik").value.trim(); j.saran = $("#ev_saran").value.trim();
+  if (!(await ask("Kirim evaluasi? Jawaban tidak dapat diubah setelah dikirim."))) return;
+  await run(() => api("kirimEvaluasi", { jawaban: j })); dcClear(); konfeti && konfeti(); toast("Evaluasi terkirim ✓ Terima kasih!"); render();
+}
+function evalHasil() {
+  shell("🗳️ Hasil Evaluasi Stase", `<div id="evw">${SK(3)}</div>`);
+  live("dashboardStaff", { gelombangId: S.gid }, d => {
+    const el = $("#evw"); if (!el) return;
+    if (!Array.isArray(d.evaluasi)) { el.innerHTML = kosong(d.server >= 27 || d.evalSudah ? "Khusus akun dokter" : "Perlu server v27", d.server >= 27 || d.evalSudah ? "Hasil evaluasi stase hanya dapat dilihat oleh dokter dan KaSMF." : "Pasang Code.gs v27 agar evaluasi stase aktif.", "kosong"); return; }
+    el.innerHTML = evalRekapHTML(d, true);
+  });
+}
+function evalRekapHTML(d, lengkap) {
+  const E = d.evaluasi || [], n = E.length, sudah = d.evalSudah || [], ks = d.koas || [], belum = ks.filter(k => !sudah.some(m => sameNim(m, k.nim)));
+  const rata = k => { const v = E.map(e => +e[k]).filter(x => x >= 1); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const baris = EVAL_Q.map(([k, t]) => { const r = rata(k), p = r === null ? 0 : (r - 1) / 4 * 100, c = r === null ? "" : r >= 4 ? "ok" : r >= 3 ? "mid" : "bad";
+    return `<tr><td>${esc(t)}</td><td><b>${r === null ? "–" : r.toFixed(1).replace(".", ",")}</b>/5<div class="rpbar"><i class="${c}" style="width:${Math.max(2, p)}%"></i></div></td></tr>`; }).join("");
+  const teks = (k, j) => { const l = E.map(e => String(e[k] || "").trim()).filter(Boolean); return l.length ? `<h4>${j} (${l.length})</h4><ul class="rpl">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""; };
+  return `<div class="card small">${n} dari ${ks.length} koas sudah mengisi · jawaban anonim, urutan diacak.${belum.length ? ` <b>Belum mengisi:</b> ${esc(belum.map(k => String(k.nama).split(" ").slice(0, 2).join(" ")).join(", "))}` : " ✅ Semua koas sudah mengisi."}</div>
+    ${n ? `<table class="rptop"><tr><th>Aspek</th><th>Rata-rata</th></tr>${baris}</table>${lengkap ? teks("baik", "Hal paling bermanfaat") + teks("saran", "Saran perbaikan") : ""}` : `<p class="small muted">Belum ada evaluasi masuk.</p>`}`;
+}
+
+// ---------- Laporan mingguan & bulanan (beranda staf) ----------
+function senin(d) { const x = new Date(d); x.setHours(12, 0, 0, 0); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x; }
+function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function lapTersedia(g) {
+  if (!g || !g.mulai) return [];
+  const out = [], now = new Date(), mulai = g.mulai, selesai = g.selesai || "9999";
+  const sn = senin(now); sn.setDate(sn.getDate() - 7); const a = ymd(sn), b = (() => { const e = new Date(sn); e.setDate(e.getDate() + 6); return ymd(e); })();
+  if (b >= mulai && a <= selesai) out.push({ jenis: "minggu", key: a, label: `Laporan mingguan ${tgl(tglObj(a))} – ${tgl(tglObj(b))}` });
+  const besok = new Date(now); besok.setDate(besok.getDate() + 1);
+  const blnIni = besok.getMonth() !== now.getMonth() ? ymd(now).slice(0, 7) : null, prev = new Date(now.getFullYear(), now.getMonth() - 1, 15), blnLalu = now.getDate() <= 7 ? ymd(prev).slice(0, 7) : null;
+  [blnIni, blnLalu].filter(Boolean).forEach(bl => { if (bl + "-31" >= mulai && bl + "-01" <= selesai) out.push({ jenis: "bulan", key: bl, label: `Laporan bulanan ${tglObj(bl + "-15").toLocaleDateString("id-ID", { month: "long", year: "numeric" })}` }); });
+  return out;
+}
+function lapCard() {
+  const el = $("#lapcard"); if (!el) return;
+  const L = lapTersedia(gelInfo()), lihat = store.get("lapLihat", []);
+  el.innerHTML = L.length ? `<div class="card"><div class="lbh"><b>📊 Laporan koas</b>${L.some(l => !lihat.includes(l.jenis + l.key + S.gid)) ? `<span class="bdg red">Baru</span>` : ""}</div>${L.map(l => `<button class="row bagi" onclick="go('laporan/${l.jenis}/${l.key}')"><span class="ic">${l.jenis === "minggu" ? "🗓️" : "📅"}</span><div><b>${esc(l.label)}</b><span class="small muted">Seluruh koas${S.role === "dpk" && (CACHE.dash || {}).kasmf ? " + rapor DPK" : ""} · siap diunduh PDF</span></div>${lihat.includes(l.jenis + l.key + S.gid) ? "" : `<span class="bdg red">baru</span>`}<span class="go">›</span></button>`).join("")}</div>` : "";
+}
+ROUTES.laporan = async (jenis, key) => {
+  if (S.role === "koas") return go("home");
+  if (!["minggu", "bulan"].includes(jenis) || !key) return go("home");
+  const lihat = store.get("lapLihat", []); if (!lihat.includes(jenis + key + S.gid)) { lihat.push(jenis + key + S.gid); store.set("lapLihat", lihat.slice(-60)); }
+  shell(jenis === "minggu" ? "Laporan Mingguan" : "Laporan Bulanan", `<div id="lpw">${SK(4)}</div>`); await gelPastikan();
+  await live("dashboardStaff", { gelombangId: S.gid }, d => {
+    const el = $("#lpw"); if (!el) return; window.__rpTugas = d.tugas || [];
+    let a, b, pa, pb;
+    if (jenis === "minggu") { const s = tglObj(key), e = new Date(s); e.setDate(e.getDate() + 6); const ps = new Date(s); ps.setDate(ps.getDate() - 7); const pe = new Date(s); pe.setDate(pe.getDate() - 1); a = key; b = ymd(e); pa = ymd(ps); pb = ymd(pe); }
+    else { const y = +key.slice(0, 4), m = +key.slice(5, 7); a = key + "-01"; b = ymd(new Date(y, m, 0, 12)); pa = ymd(new Date(y, m - 2, 1, 12)); pb = ymd(new Date(y, m - 1, 0, 12)); }
+    el.innerHTML = laporanHTML(d, jenis, a, b, pa, pb) + RP_BTN;
+  });
+};
+function laporanHTML(d, jenis, a, b, pa, pb) {
+  const g = gelInfo(), ks = d.koas || [], dalam = (w, x, y) => { const t = String(w || "").slice(0, 10); return t >= x && t <= y; };
+  const ga = a < g.mulai ? g.mulai : a, gb = g.selesai && b > g.selesai ? g.selesai : b, hari = Math.max(1, Math.round((tglObj(gb > hariIni() ? hariIni() : gb) - tglObj(ga)) / 864e5) + 1);
+  const kz = (d.kuis || []).filter(x => dalam(x.tanggal, a, b)), kzLalu = (d.kuis || []).filter(x => dalam(x.tanggal, pa, pb));
+  const skor = l => { const t = l.reduce((s, x) => s + (+x.total || 10), 0); return t ? Math.round(l.reduce((s, x) => s + (+x.benar || 0), 0) / t * 100) : null; };
+  const sk = skor(kz), skL = skor(kzLalu), part = ks.length ? Math.round(kz.length / (ks.length * hari) * 100) : 0;
+  const tg = (d.tugas || []), up = tg.filter(t => dalam(t.waktu, a, b)), kor = tg.filter(t => t.dikoreksi && dalam(t.dikoreksi, a, b)), acc = kor.filter(t => t.status === "ACC");
+  const tunggu = tg.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis)?.koreksi && latest(tg, t.nim, t.jenis) === t);
+  const pres = (d.presentasi || []).filter(p => p.status === "Selesai" && dalam(p.waktu, a, b)), kul = (d.kuliah || []).filter(k => dalam(k.tanggal || k.waktu, a, b));
+  const topik = topikKuis(kz).filter(t => t.n >= 3).sort((x, y) => x.p - y.p);
+  const rows = ks.map(k => { const m = kz.filter(x => sameNim(x.nim, k.nim)), mL = kzLalu.filter(x => sameNim(x.nim, k.nim)), s1 = skor(m), s0 = skor(mL), sy = syaratUjian(tg, d.pembagian, k.nim, d.server ? d.presentasi : undefined);
+    const lv = ((d.lb || {}).level || []).find(x => sameNim(x.nim, k.nim)) || {}, catat = [];
+    if (m.length <= hari / 2) catat.push("kuis jarang"); if (tg.some(t => sameNim(t.nim, k.nim) && t.status === "Revisi" && latest(tg, t.nim, t.jenis) === t)) catat.push("ada revisi");
+    return { k, hk: new Set(m.map(x => String(x.tanggal).slice(0, 10))).size, s1, d1: s1 !== null && s0 !== null ? s1 - s0 : null, sy, xp: +lv.xp || +k.xp || 0, catat }; })
+    .sort((x, y) => (y.s1 ?? -1) - (x.s1 ?? -1));
+  const top = rows.filter(r => r.s1 !== null).slice(0, 3), perhatian = rows.filter(r => r.catat.length);
+  const delta = v => v === null ? "" : `<small class="${v > 0 ? "ok" : v < 0 ? "bad" : ""}"> ${v > 0 ? "▲" : v < 0 ? "▼" : "="}${Math.abs(v)}</small>`;
+  const judul = jenis === "minggu" ? "LAPORAN MINGGUAN KOAS" : "LAPORAN BULANAN KOAS";
+  let kin = "";
+  if (d.kasmf) {
+    const K = kinerjaDpk(d, null, [a, b]);
+    kin = `<h4>F. Rapor DPK (periode ini)</h4><table class="rptop"><tr><th>DPK</th><th>Dikoreksi</th><th>Rata koreksi</th><th>Menunggu</th><th>Pres.</th></tr>${K.map(k => `<tr><td>${esc(k.pendek.replace(/^dr\.?\s*/i, "").replace(/^hj\.?\s*/i, "").split(" ").slice(0, 2).join(" "))}<br><small class="muted">${k.koas} koas</small></td><td>${k.dikor}</td><td>${durasi(k.jamKor)}</td><td>${k.tunggu}${k.lama ? ` <small class="bad">(${k.lama} &gt;2 hari)</small>` : ""}</td><td>${k.pres}</td></tr>`).join("")}</table>
+      <p class="small muted">Menunggu = makalah bimbingan yang saat ini belum dikoreksi. Rata koreksi = waktu dari unggah hingga dikoreksi untuk makalah yang dikoreksi pada periode ini.</p>`;
+  }
+  const ev = Array.isArray(d.evalSudah) ? `<h4>${d.kasmf ? "G" : "F"}. Evaluasi stase</h4>${Array.isArray(d.evaluasi) ? evalRekapHTML(d, jenis === "bulan") : `<p class="small">${d.evalSudah.length} dari ${ks.length} koas sudah mengisi evaluasi stase.</p>`}` : "";
+  return `<div class="rapor"><div class="rphead"><img src="icon-192.png" alt=""><div><b>${judul}</b><span>SMF Anestesiologi · RSUD H. Moh. Ruslan · ${esc(g.nama || "")}</span></div></div>
+  <table class="rpid"><tr><td>Periode</td><td><b>${tgl(tglObj(a))} – ${tgl(tglObj(b))}</b></td></tr><tr><td>Jumlah koas</td><td>${ks.length} orang</td></tr><tr><td>Disusun</td><td>${tgl(new Date())}${d.kasmf ? " · versi KaSMF" : ""}</td></tr></table>
+  <h4>A. Ringkasan</h4><div class="rpgrid"><div><small>Rata-rata skor kuis</small><b>${sk === null ? "–" : sk + "%"}</b><span>${skL === null || sk === null ? "&nbsp;" : (sk >= skL ? "▲ " : "▼ ") + Math.abs(sk - skL) + " dari periode lalu"}</span></div><div><small>Keikutsertaan kuis</small><b>${Math.min(100, part)}%</b><span>${kz.length} kuis dikerjakan</span></div><div><small>File tugas masuk</small><b>${up.length}</b><span>${kor.length} dikoreksi · ${acc.length} ACC</span></div><div><small>Presentasi & kuliah</small><b>${pres.length} · ${kul.length}</b><span>presentasi · kuliah</span></div></div>
+  <h4>B. Topik yang perlu penguatan</h4>${topik.length ? `<table class="rptop"><tr><th>Topik</th><th>Benar</th><th>%</th></tr>${topik.slice(0, 5).map(t => `<tr><td>${esc(t.k)}</td><td>${t.b}/${t.n}</td><td class="${kuasai(t.p)[1]}">${t.p}%</td></tr>`).join("")}</table>` : `<p class="small muted">Belum cukup data kuis pada periode ini.</p>`}
+  <h4>C. Capaian tiap koas</h4><table class="rptop"><tr><th>Nama</th><th>Hari kuis</th><th>Skor</th><th>Syarat ujian</th><th>XP</th></tr>${rows.map(r => `<tr><td>${esc(r.k.nama)}${r.catat.length ? `<br><small class="bad">${r.catat.join(" · ")}</small>` : ""}</td><td>${r.hk}/${hari}</td><td>${r.s1 === null ? "–" : r.s1 + "%"}${delta(r.d1)}</td><td>${r.sy.done}/${r.sy.total}</td><td>${r.xp}</td></tr>`).join("")}</table>
+  <h4>D. Sorotan</h4>${top.length ? `<p class="rpnar">🏆 Skor kuis tertinggi: ${top.map(r => `<b>${esc(r.k.nama)}</b> (${r.s1}%)`).join(", ")}.</p>` : ""}${perhatian.length ? `<p class="rpnar">⚠️ Perlu perhatian: ${perhatian.map(r => `${esc(r.k.nama)} (${r.catat.join(", ")})`).join("; ")}.</p>` : `<p class="rpnar">✅ Tidak ada koas yang perlu perhatian khusus.</p>`}
+  <h4>E. Tugas ilmiah</h4><p class="rpnar">Pada periode ini masuk ${up.length} file tugas, ${kor.length} makalah dikoreksi (${acc.length} ACC), dan ${pres.length} presentasi selesai. Saat ini ${tunggu.length} makalah menunggu koreksi.</p>
+  ${kin}${ev}
+  <p class="rpfoot">Laporan ini disusun otomatis dari aktivitas koas di aplikasi Koas Anestesi (SIMKLINIK).</p></div>`;
+}
