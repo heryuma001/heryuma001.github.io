@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.47.3";
+const APP_VERSION = "1.47.4";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2713,6 +2713,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.47.4", "17 Des 2026", [["semua", "🐞", "Daftar anggota tanpa kotak gulir", "Daftar centang anggota Party kini tampil penuh dan ikut menggulir bersama halaman, sehingga di APK tidak lagi memicu muat ulang saat digeser ke atas."]]],
   ["1.47.3", "17 Des 2026", [["semua", "🐞", "Perbaikan gulir", "Menggulir ke atas di dalam daftar (misalnya daftar anggota Party) tidak lagi memicu muat ulang halaman. Tarik-untuk-muat-ulang juga ditahan bila ada perubahan Party yang belum disimpan."]]],
   ["1.47.2", "17 Des 2026", [["semua", "🛡️", "Penjaga versi aplikasi", "Bersama server v27, penyimpanan Party, unggah tugas, koreksi, presentasi, dan evaluasi dari aplikasi versi lama ditolak dengan pesan untuk memperbarui, lalu aplikasi memperbarui diri otomatis. Setiap penyimpanan Quest Party juga tercatat."]]],
   ["1.47.1", "17 Des 2026", [["staf", "💡", "Kesimpulan & usulan di laporan", "Laporan mingguan dan bulanan kini memuat kesimpulan otomatis, usulan tindak lanjut untuk kelompok, dan usulan singkat untuk tiap koas."]]],
