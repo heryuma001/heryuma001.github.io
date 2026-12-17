@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.44.1";
+const APP_VERSION = "1.44.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2708,6 +2708,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.44.2", "17 Des 2026", [["staf", "🛡️", "Pengaman Party di server", "Bersama server v26, Party yang belum terlihat oleh penyimpan tidak akan terhapus, dan koas hanya bisa menghapus Party yang ia ikuti."]]],
   ["1.44.1", "17 Des 2026", [["koas", "🛡️", "Party tidak hilang lagi", "Memperbaiki Party yang hilang bila dua orang menyimpan Quest Party hampir bersamaan. Kini Party yang ditambahkan orang lain tetap tersimpan. Bila Party-mu kemarin hilang, silakan isi ulang."]]],
   ["1.44.0", "16 Des 2026", [["koas", "📋", "35 soal baru: kunjungan praanestesia", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa tentang Kunjungan Praanestesia dan Premedikasi: AMPLE, STOP-Bang, Mallampati, ASA, RCRI, puasa, dan obat rutin."], ["staf", "📋", "Bank soal kini 644 soal", "35 soal baru disusun dari materi Kunjungan Praanestesia dan Premedikasi (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
   ["1.43.0", "16 Des 2026", [["koas", "🫁", "54 soal baru: jalan napas & fisiologi pernapasan", "Mulai 17 Des, kuis harian juga mengambil soal dari materi dr. Nisa: Anatomi & Fisiologi Jalan Napas serta Fisiologi Pernapasan. Soal yang sudah pernah kamu kerjakan tetap tidak diulang."], ["staf", "🫁", "Bank soal kini 609 soal", "54 soal baru disusun dari materi Anatomi & Fisiologi Jalan Napas dan Fisiologi Pernapasan (dr. Hj. Khairunnisai T.), berlaku mulai kuis 17 Des."]]],
@@ -3320,7 +3321,7 @@ async function saveBagi() {
       if (baru.length) BAGI = BAGI.concat(baru);
     } catch (e) {}
     const rows = BAGI.map(x => { const o = Object.assign({}, x); if (!o.id) delete o.id; return o; });
-    await api("savePembagian", { gelombangId: gid, rows });
+    await api("savePembagian", { gelombangId: gid, rows, baseIds: BAGI_BASE.concat(BAGI.map(x => x.id).filter(Boolean)) });
   });
   BAGI_UBAH = false; BAGI_BASE = BAGI.map(x => x.id).filter(Boolean); toast("Pembagian disimpan ✓");
 }
