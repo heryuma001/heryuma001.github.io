@@ -228,3 +228,24 @@ const Sync = {
     return URL.createObjectURL(b);
   },
 };
+
+/* ---------- akun (dokter / penata) ---------- */
+const Acc = {
+  async pwHash(pw, uid) { const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']); const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('acc:' + uid), iterations: 60000, hash: 'SHA-256' }, base, 256); return b64e(new Uint8Array(b)); },
+  async list() {
+    const out = [];
+    for (const [uid, d] of await FS.list('/akun', 'd')) { if (!d) continue; try { const a = JSON.parse(dec.decode(await openSealed(d))); a.uid = uid; out.push(a); } catch (e) {} }
+    LS.set('accCache', out.map(a => ({ uid: a.uid, name: a.name, role: a.role, pin: !!a.pw })));
+    return out;
+  },
+  async save(a) { const c = Object.assign({}, a); delete c.uid; await FS.put('/akun/' + encodeURIComponent(a.uid), { d: await seal(enc.encode(JSON.stringify(c))) }); },
+  async create(name, role, pw) { const a = { uid: rid(12), name: name.trim(), role, created: nowIso() }; if (pw) a.pw = await this.pwHash(pw, a.uid); await this.save(a); return a; },
+  async check(a, pw) { return !a.pw || (await this.pwHash(pw, a.uid)) === a.pw; },
+  me() { return LS.get('user', null); },
+  login(a) { LS.set('user', { uid: a.uid, name: a.name, role: a.role }); LS.set('name', a.name); },
+  logout() { LS.del('user'); LS.del('dutyDone'); },
+  isDoc() { const u = this.me(); return !!u && u.role === 'dokter'; },
+  async pushStats(st) { const u = this.me(); if (!u || !Team.key) return; try { await FS.put('/statkuis/' + encodeURIComponent(u.uid), { d: await seal(enc.encode(JSON.stringify(Object.assign({ name: u.name, at: nowIso() }, st)))) }); } catch (e) {} },
+  async pullStats(uid) { try { const d = await FS.get('/statkuis/' + encodeURIComponent(uid)); return d ? JSON.parse(dec.decode(await openSealed(FS.field(d, 'd')))) : null; } catch (e) { return null; } },
+  async allStats() { const out = []; for (const [uid, d] of await FS.list('/statkuis', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.uid = uid; out.push(o); } catch (e) {} } return out; },
+};
