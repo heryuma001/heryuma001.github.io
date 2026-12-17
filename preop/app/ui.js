@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 const CHANGELOG = {
+  '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
   '1.1.0': ['👶 Kotak pediatri: ukuran ETT, blade, LMA otomatis dari umur & BB', '🔔 Penanda BARU / BERUBAH di pasien sejak terakhir dibuka', '☀ Rekap pagi berisi jumlah operasi & ASA'],
 };
@@ -13,10 +14,9 @@ const ST = { day: null, filter: 'semua', q: '', urls: [] };
 const PLACES = ['OK 1', 'OK 2', 'OK 3', 'OK 4', 'OK 5', 'OK 6', 'OK 7', 'OK 8', 'OK 9', 'Dokter anestesi'];
 
 function toast(m, ms = 3000) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = 'none'), ms); }
-function setTitle(t, back) { $('#title').textContent = t; $('#back').style.visibility = back ? 'visible' : 'hidden'; }
+function setTitle(t, back) { $('#title').textContent = t; $('#back').style.display = back ? 'block' : 'none'; document.querySelector('.hlogo').style.display = back ? 'none' : 'block'; }
 function go(h) { location.hash = h; }
 $('#back').onclick = () => history.length > 1 ? history.back() : go('#/');
-$('#menu').onclick = () => go('#/set');
 function applyLook() { document.documentElement.classList.toggle('dark', LS.get('dark', false)); document.documentElement.style.setProperty('--fs', (16 * LS.get('fs', 1)) + 'px'); }
 applyLook();
 function points(t, commas) { return (t || '').split(commas ? /\n|;|, (?!\d)/ : /\n|;/).map(s => s.replace(/^[\s\-•*]+/, '').trim()).filter(Boolean); }
@@ -83,7 +83,7 @@ async function pageLogin() {
   setTitle('Masuk', false);
   main.innerHTML = `<img src="logo.png" alt="Heryuma PREOP" style="display:block;width:64%;max-width:280px;margin:4px auto 10px;border-radius:18px"><div class="h2" style="margin:10px 0">Masuk sebagai</div>
     <button class="btn" style="padding:22px;font-size:1.15rem" id="rd">🩺 Dokter anestesi</button>
-    <button class="btn" style="padding:22px;font-size:1.15rem;background:#1b7f3b" id="rp">💉 Penata</button><p class="mu" id="st">Memuat daftar akun…</p>`;
+    <button class="btn" style="padding:22px;font-size:1.15rem;background:linear-gradient(110deg,#0aa6c4,#12c8e0)" id="rp">💉 Penata</button><p class="mu" id="st">Memuat daftar akun…</p>`;
   let accs = LS.get('accCache', []);
   try { accs = await Acc.list(); $('#st').textContent = ''; } catch (e) { $('#st').textContent = '⚠ Offline: memakai daftar tersimpan.'; }
   $('#rd').onclick = () => loginDoc(accs.find(a => a.role === 'dokter'));
@@ -104,7 +104,15 @@ function loginDoc(a) {
     };
     return;
   }
-  main.innerHTML = `<div class="card"><div class="h2">${esc(a.name)}</div><label>Password</label><input id="p" type="password" autofocus><button class="btn" id="ok">Masuk</button><div id="er" class="mu"></div></div>`;
+  main.innerHTML = `<div class="card"><div class="h2">${esc(a.name)}</div><label>Password</label><input id="p" type="password" autofocus><button class="btn" id="ok">Masuk</button><div id="er" class="mu"></div><button class="btn sm o" id="fg">Lupa password?</button></div>`;
+  $('#fg').onclick = () => {
+    main.innerHTML = `<div class="card"><div class="h2">Reset password dokter</div><p class="mu">Masukkan <b>kode tim lengkap</b> sebagai bukti, lalu buat password baru.</p><label>Kode tim</label><textarea id="kc" rows="2"></textarea><label>Password baru</label><input id="p1" type="password"><label>Ulangi</label><input id="p2" type="password"><button class="btn" id="ok2">Simpan & masuk</button><div id="er2" class="mu"></div></div>`;
+    $('#ok2').onclick = async () => {
+      if (normalizeCode($('#kc').value) !== Team.code) return ($('#er2').textContent = '⚠ Kode tim tidak cocok');
+      if ($('#p1').value.length < 4 || $('#p1').value !== $('#p2').value) return ($('#er2').textContent = '⚠ Password minimal 4 karakter dan harus sama');
+      a.pw = await Acc.pwHash($('#p1').value, a.uid); await Acc.save(a); Acc.login(a); afterLogin();
+    };
+  };
   const go2 = async () => { $('#ok').textContent = 'Memeriksa…'; if (await Acc.check(a, $('#p').value)) { Acc.login(a); afterLogin(); } else { $('#er').textContent = '⚠ Password salah'; $('#ok').textContent = 'Masuk'; } };
   $('#ok').onclick = go2; $('#p').onkeydown = e => { if (e.key === 'Enter') go2(); };
 }
@@ -133,15 +141,18 @@ function loginPenata(list) {
   };
 }
 async function afterLogin() {
-  const u = Acc.me(); const st = await Acc.pullStats(u.uid); const loc = Q.get();
+  const u = Acc.me(); try { window.Android && Android.setRole && Android.setRole(u.role); } catch (e) {}
+  LS.set('seenVer', APP_VERSION);   // panduan dulu, jendela "Yang baru" tidak menimpa
+  const st = await Acc.pullStats(u.uid); const loc = Q.get();
   if (st && (st.xp || 0) > (loc.xp || 0)) Q.set(Object.assign(loc, { xp: st.xp, ok: st.ok || {}, ans: st.ans || 0, cor: st.cor || 0, top: st.top || {} }));
   toast('Selamat datang, ' + u.name); go('#/'); render();
+  if (!LS.get('tour.' + u.uid, false)) { LS.set('tour.' + u.uid, true); setTimeout(() => tour(u.role), 600); }
 }
 
 /* ---------- absen petugas ---------- */
 function dutyCard() {
   const duty = LS.get('duty.' + todayIso(), {}), by = {};
-  for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-') continue; (by[e.place] = by[e.place] || []).push(e.name); }
+  for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-' || e.place === 'Libur') continue; (by[e.place] = by[e.place] || []).push(e.name); }
   const rows = PLACES.filter(p => by[p]).map(p => `<div class="row"><b style="min-width:110px">${esc(p)}</b><span class="grow">${esc(by[p].join(', '))}</span></div>`).join('');
   return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
 }
@@ -150,13 +161,14 @@ function checkIn(force) {
   setTitle('Absen hari ini', true);
   let pick = '';
   main.innerHTML = `<div class="card"><div class="h2">Selamat bertugas, ${esc(LS.get('name', ''))} 👋</div>
-  <label>Tugas hari ini</label><div class="grid2">${PLACES.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('')}<button class="chip" data-p="-">Tidak bertugas</button></div>
+  <label>Tugas hari ini</label><div class="grid2">${PLACES.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('')}<button class="chip" data-p="Libur">🏖 Libur</button></div>
   <button class="btn" id="ok">Simpan</button></div>`;
   main.querySelectorAll('[data-p]').forEach(b => (b.onclick = () => { pick = b.dataset.p; main.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); }));
   $('#ok').onclick = async () => {
     const nm = LS.get('name', ''); if (!pick) { toast('Pilih tugas hari ini'); return; }
     $('#ok').textContent = 'Menyimpan…';
     try { await Sync.duty(nm, pick); } catch (e) { toast('⚠ Gagal kirim: ' + e.message); LS.set('dutyDone', todayIso()); }
+    try { window.Android && Android.setDuty && Android.setDuty(todayIso()); } catch (e) {}
     go('#/'); render();
   };
 }
@@ -168,7 +180,7 @@ async function pageHome() {
   const days = await Sync.days();
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
-  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button></div>` : '') + dutyCard() + `<div class="row"><button class="btn o" onclick="go('#/kuis')">🎯 Kuis</button><button class="btn o" onclick="go('#/darurat')">🆘 Darurat</button></div>`;
+  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button></div>` : '') + dutyCard();
   if (!ST.day) {
     main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
@@ -351,7 +363,7 @@ async function todayTopics() {
 }
 function pick(b, topics, n) { const s = Q.get(); const pool = b.filter(q => !topics || !topics.size || topics.has(q.t)); const fresh = pool.filter(q => !s.ok[q.id]).sort(() => Math.random() - 0.5), seen = pool.filter(q => s.ok[q.id]).sort(() => Math.random() - 0.5); return fresh.concat(seen).slice(0, n); }
 async function pageKuis() {
-  setTitle('🎯 Kuis Penata', true);
+  setTitle('🎯 Kuis Penata', false);
   const b = await bank(), s = Q.get(), li = lvIdx(s.xp), nx = LEVELS[li + 1];
   const mastered = b.filter(q => s.ok[q.id]).length, wrong = b.filter(q => s.wrong[q.id]), due = wrong.filter(q => Date.now() - s.wrong[q.id] > 2 * 864e5);
   const tt = await todayTopics();
@@ -430,7 +442,7 @@ async function pageEval() {
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
 async function pageDarurat() {
-  setTitle('🆘 Kartu darurat', true);
+  setTitle('🆘 Kartu darurat', false);
   const cs = await (await fetch('darurat.json?v=' + APP_VERSION)).json();
   main.innerHTML = '<p class="mu">Ketuk judul untuk membuka langkah. Selalu panggil dokter anestesi. Dosis mengikuti instruksi dokter / SPO RS.</p>' + cs.map(c => `<div class="dcard" style="border-color:${c.w}"><h3 style="background:${c.w}">▸ ${esc(c.j)}</h3><ol>${c.s.map(x => '<li>' + esc(x) + '</li>').join('')}</ol></div>`).join('');
   main.querySelectorAll('.dcard h3').forEach(h => (h.onclick = () => h.parentNode.classList.toggle('open')));
@@ -438,10 +450,10 @@ async function pageDarurat() {
 
 /* ---------- pengaturan ---------- */
 function pageSet() {
-  setTitle('Pengaturan', true);
+  setTitle('Akun & pengaturan', false);
   main.innerHTML = `<div class="card"><div class="b">🌙 Tampilan</div><div class="row"><button class="chip ${!LS.get('dark', false) ? 'on' : ''}" data-dk="0">☀ Terang</button><button class="chip ${LS.get('dark', false) ? 'on' : ''}" data-dk="1">🌙 Gelap</button></div>
   <label>Ukuran huruf</label><div class="row">${[[1, 'Normal'], [1.15, 'Besar'], [1.3, 'Sangat besar']].map(([v, l]) => `<button class="chip ${LS.get('fs', 1) === v ? 'on' : ''}" data-fs="${v}">${l}</button>`).join('')}</div></div>
-  <div class="card"><div class="b">👤 ${esc((Acc.me() || {}).name || '-')} <span class="mu">(${Acc.isDoc() ? 'dokter' : 'penata'})</span></div><button class="btn sm o" id="sw">Ganti pengguna / keluar akun</button></div>
+  <div class="card"><div class="b">👤 ${esc((Acc.me() || {}).name || '-')} <span class="mu">(${Acc.isDoc() ? 'dokter' : 'penata'})</span></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
   <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
   <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
   <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
@@ -455,6 +467,9 @@ function pageSet() {
 async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
+  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/eval') ? 'set' : 'home';
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
+  $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
     if (h.startsWith('#/set')) return pageSet();
     if (h.startsWith('#/kuis')) return pageKuis();
@@ -491,7 +506,29 @@ async function sendRecap() {
     try { Android.setRecap(iso, `Hari ini ${ps.length} operasi${cito ? ' · ' + cito + ' cito' : ''}`, [parts.join(' · '), ex.join(' · ')].filter(Boolean).join('\n')); } catch (e) {}
   }
 }
+const TOUR = {
+  penata: [['📅', 'Jadwal operasi', 'Daftar pasien muncul otomatis dari dokter. Label <b>BARU / BERUBAH</b> menandai yang berubah sejak terakhir dibuka. Tanda <span class="fl r">⚠ merah</span> = perlu perhatian, <span class="fl y">kuning</span> = waspada.'],
+    ['🩺', 'Detail pasien', 'Ketuk kartu pasien: lab, foto (geser & cubit untuk zoom), rencana anestesi, kotak pediatri, dan <b>kalkulator darah</b> dengan alarm Siapkan / Masukkan darah.'],
+    ['📝', 'Batal & catatan', 'Tombol <b>Batal / tunda</b> dan <b>Tambah catatan</b> langsung terkirim ke seluruh tim.'],
+    ['👥', 'Absen OK', 'Setiap hari pilih OK tempat bertugas (atau Libur). Daftar petugas terlihat di beranda.'],
+    ['🎯', 'Kuis & level', 'Kuis bebas kapan saja, naik level dari Rookie sampai Mythic. Hasil Anda pribadi, peringkat tim bisa dilihat semua.'],
+    ['🆘', 'Kartu darurat', 'Langkah singkat anafilaksis, LAST, high spinal, MH, dan lain-lain — bisa dibuka tanpa internet.']],
+  dokter: [['🩺', 'Menu dokter', 'Kartu <b>Menu dokter</b> di beranda: impor chat & susun jadwal (Android), dan <b>Evaluasi kuis</b> seluruh penata.'],
+    ['📅', 'Jadwal tim', 'Jadwal yang dokter bagikan langsung muncul di HP semua penata, iPhone maupun Android.'],
+    ['📊', 'Evaluasi kuis', 'Lihat level, % benar, dan topik terlemah tiap penata dan seluruh tim.']],
+};
+function tour(role) {
+  const sl = TOUR[role === 'dokter' ? 'dokter' : 'penata']; let i = 0;
+  const ov = document.createElement('div'); ov.className = 'ov tour'; ov.style.touchAction = 'auto';
+  const draw = () => { const [ic, t, d] = sl[i];
+    ov.innerHTML = `<div class="tcard"><div class="tic">${ic}</div><div class="tt">${t}</div><div class="td">${d}</div><div class="dots">${sl.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="row"><button class="btn o" id="tsk">${i ? '‹ Kembali' : 'Lewati'}</button><button class="btn" id="tnx">${i + 1 < sl.length ? 'Lanjut ›' : 'Mulai 🚀'}</button></div></div>`;
+    ov.querySelector('#tnx').onclick = () => { if (++i < sl.length) draw(); else ov.remove(); };
+    ov.querySelector('#tsk').onclick = () => { if (i) { i--; draw(); } else ov.remove(); }; };
+  draw(); document.body.appendChild(ov);
+}
 function whatsNew() {
+  if (document.querySelector('.tour')) { LS.set('seenVer', APP_VERSION); return; }
   const last = LS.get('seenVer', ''); LS.set('seenVer', APP_VERSION);
   if (!last || last === APP_VERSION || !CHANGELOG[APP_VERSION]) return;
   const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
