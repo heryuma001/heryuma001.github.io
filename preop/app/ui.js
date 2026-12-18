@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.14.1';
 const CHANGELOG = {
+  '1.14.1': ['🎖 Ikon tingkat Mythical|Mythical Honor, Mythical Glory, dan Mythical Immortal sekarang punya lencana sendiri: ETT bermahkota, mesin anestesi berapi emas, dan otak kosmik dengan gelombang EEG.'],
   '1.14.0': ['⭐ Bintang Mythic|Setelah Mythic, tiap 200 XP dapat 1 bintang ★, tanpa batas. Bar XP menunjukkan jarak ke bintang berikutnya.', '👑 3 tingkat baru|Mythical Honor (★25), Mythical Glory (★50), dan Mythical Immortal (★100), masing-masing dengan bingkai avatar baru: Mahkota Honor, Api Glory, Kosmik Immortal.'],
   '1.13.1': ['🖼 Kartu Penata vs Koas bergambar|Papan skor Penata vs Koas di menu Duel sekarang memakai gambar arena: penata di kiri, koas di kanan.'],
   '1.13.0': ['🎓 Battle Penata vs Koas|Di menu Duel ada tombol Tantang koas. Koas yang sedang stase juga bisa menantang penata dari aplikasi Koas Anestesi. Tetap 5 soal yang sama dari topik yang dipelajari bersama.', '🔔 Notifikasi tantangan|Tantangan dan hasil battle dari koas muncul sebagai notifikasi dan angka merah di ubin Duel.', '📊 Skor Penata vs Koas|Papan skor bulanan: berapa kali penata menang lawan koas, dan sebaliknya.'],
@@ -446,7 +447,7 @@ function bloodWire(p) {
 /* ---------- kuis ---------- */
 const LEVELS = [[0, 'Rookie'], [100, 'Watcher'], [300, 'Airway Keeper'], [600, 'Vital Guardian'], [1000, 'Induction Master'], [1500, 'Sentinel'], [2200, 'Legend'], [3000, 'Mythic'], [8000, 'Mythical Honor'], [13000, 'Mythical Glory'], [23000, 'Mythical Immortal']];
 // v1.14: mulai Mythic, tiap +200 XP = 1 bintang ★ (tanpa batas). Honor = ★25, Glory = ★50, Immortal = ★100
-const STAR_FROM = 3000, STAR_XP = 200, NEWLV_IMG = false;   // true setelah lv9.png–lv11.png dipasang
+const STAR_FROM = 3000, STAR_XP = 200, NEWLV_IMG = true;   // true setelah lv9.png–lv11.png dipasang
 function stars(xp) { return xp >= STAR_FROM ? Math.floor((xp - STAR_FROM) / STAR_XP) : 0; }
 function starTxt(xp) { const n = stars(xp || 0); return n ? ` <span class="star">★${n}</span>` : ''; }
 function lvIcon(i) { return 'lv' + (i >= 8 && !NEWLV_IMG ? 8 : i + 1) + '.png'; }
