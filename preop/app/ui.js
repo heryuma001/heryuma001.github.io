@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const CHANGELOG = {
   '1.6.0': ['📚 Bank soal kuis bertambah jadi 214 soal kasus sehari-hari', '👹 Boss mingguan makin bervariasi'],
   '1.5.1': ['🖼 Banner tim OK, gambar lencana & boss baru'],
