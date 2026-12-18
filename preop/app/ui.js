@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const CHANGELOG = {
+  '1.7.0': ['📖 Pembahasan lengkap di akhir setiap kuis', '📚 Bank soal jadi 301 soal kasus praktis', '🎯 Pilihan jawaban dibuat lebih menantang'],
   '1.6.0': ['📚 Bank soal kuis bertambah jadi 214 soal kasus sehari-hari', '👹 Boss mingguan makin bervariasi'],
   '1.5.1': ['🖼 Banner tim OK, gambar lencana & boss baru'],
   '1.5.0': ['✨ Tampilan baru: kartu sambutan & menu ubin', '🔥 Streak kuis harian', '🎖 12 lencana achievement', '👹 Boss tantangan mingguan (XP ganda)', '🎨 Kartu pasien berwarna sesuai ASA'],
@@ -475,13 +476,13 @@ async function pageKuis() {
 }
 function quiz(qs, boss) {
   if (!qs.length) { toast('Belum ada soal untuk pilihan ini'); return; }
-  const isB = boss != null; let i = 0, score = 0, gained = 0; const start = lvIdx(Q.get().xp);
+  const isB = boss != null, log = []; let i = 0, score = 0, gained = 0; const start = lvIdx(Q.get().xp);
   const show = () => {
     const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
     main.innerHTML = (isB ? `<div class="bossbar">${bossIcon(boss, 44)}<div class="grow"><b>${BOSSES[boss][0]}</b><div class="hp"><i style="width:${(qs.length - score) / qs.length * 100}%"></i></div></div><span class="b">${qs.length - score} HP</span></div>` : '') + `<div class="row"><span class="mu b grow">Soal ${i + 1}/${qs.length}</span><span class="asa asa0" style="background:var(--pr)">${TOPICS[q.t] || q.t}</span></div><p style="font-size:1.15rem;font-weight:700">${esc(q.q)}</p>${order.map((k, j) => `<div class="opt" data-k="${k}">${'ABCD'[j]}.  ${esc(q.o[k])}</div>`).join('')}<div id="ex"></div>`;
     main.querySelectorAll('.opt').forEach(o => (o.onclick = () => {
       if (main.querySelector('.opt.ok')) return;
-      const k = +o.dataset.k, ok = k === q.a, s = Q.get();
+      const k = +o.dataset.k, ok = k === q.a, s = Q.get(); log.push({ q, k, ok });
       main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (!ok) o.classList.add('no');
       let g = 0; if (ok) { g = (s.ok[q.id] ? 3 : 10) * (isB ? 2 : 1); s.ok[q.id] = 1; delete s.wrong[q.id]; score++; s.cor++; } else s.wrong[q.id] = Date.now();
       s.ans++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; addXp(s, g); Q.set(s); gained += g;
@@ -497,7 +498,8 @@ function quiz(qs, boss) {
     pushScore(); { const q2 = Q.get(); Acc.pushStats({ xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp) }); } const li = lvIdx(Q.get().xp);
     main.innerHTML = `<div style="text-align:center">${isB ? `<div style="margin:6px auto">${bossIcon(boss, 110)}</div><div class="h2">${win ? '⚔ Boss tumbang!' : '💢 Boss masih bertahan'}</div><div class="mu">${win ? 'Bonus +50 XP minggu ini' : 'Butuh minimal ' + Math.ceil(qs.length * 0.8) + ' benar. Coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
     ${li > start ? `<div class="b" style="color:#1b7f3b;font-size:1.3rem;margin-top:14px">🎉 NAIK LEVEL!</div><img src="lv${li + 1}.png" style="width:150px;animation:pop .6s"><div class="b" style="color:#1b7f3b">Lv ${li + 1} · ${LEVELS[li][1]}</div><style>@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}</style>` : ''}</div>
-    <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>`;
+    <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>
+    <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
     $('#ag').onclick = async () => quiz(pick(await bank(), null, 5));
     setTimeout(checkAch, 400);
   };
