@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const CHANGELOG = {
+  '1.13.0': ['🎓 Battle Penata vs Koas|Di menu Duel ada tombol Tantang koas. Koas yang sedang stase juga bisa menantang penata dari aplikasi Koas Anestesi. Tetap 5 soal yang sama dari topik yang dipelajari bersama.', '🔔 Notifikasi tantangan|Tantangan dan hasil battle dari koas muncul sebagai notifikasi dan angka merah di ubin Duel.', '📊 Skor Penata vs Koas|Papan skor bulanan: berapa kali penata menang lawan koas, dan sebaliknya.'],
   '1.12.0': ['📤 Jadwal ke koas (akun dokter)|Di Akun & pengaturan ada tombol Jadwal ke koas: Nyala/Mati. Jadwal OK hari ini tampil di aplikasi Koas Anestesi untuk belajar, terenkripsi, otomatis mati besok.'],
   '1.11.1': ['🖼 11 lencana baru bergambar|Darah Pertama sampai Penjaga Malam sekarang punya gambar lencana sendiri.'],
   '1.11.0': ['🎖 11 lencana baru|Darah Pertama, Kilat, Tak Terkalahkan, Gladiator (duel); Pemburu Boss, Berlian Pertama, Serba Bisa (boss & penguasaan); Podium Bulanan, Dinasti, Perfeksionis, Penjaga Malam. Total sekarang 25 lencana.', '🔓 Ada yang langsung terbuka|Lencana dari data lama (boss, penguasaan topik, kuis sempurna, Hall of Fame) langsung terbuka kalau syaratnya sudah terpenuhi. Kilat dan Tak Terkalahkan dihitung mulai duel berikutnya.'],
@@ -587,7 +588,7 @@ function quiz(qs, boss) {
     main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
     <div class="card" style="margin-top:12px;text-align:left"><div class="row"><b class="grow">Lv ${li + 1} · ${LEVELS[li][1]}</b><b style="color:#1b7f3b">+${gained} XP</b></div>${xpBar(Q.get().xp, { gain: gained })}</div></div>
     <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>
-    <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
+    <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div>${r.q.e ? `<div class="expl">${esc(r.q.e)}</div>` : ''}</details>`).join('')}`;
     $('#ag').onclick = async () => { document.body.classList.remove('arena'); quiz(pick(await bank(), null, 5)); };
     setTimeout(() => { if (li > start) levelUpFx(li); checkAch(); checkMast(); syncStats(); }, 400);
   };
@@ -845,11 +846,55 @@ const Duel = {
     const s = Q.get(), msgs = []; s.duelDone = s.duelDone || {};
     for (const o of list.slice().sort((x, y) => (x.at < y.at ? -1 : 1))) { const r = this.outcome(o); if (!r || s.duelDone[o.id]) continue; s.duelDone[o.id] = 1; addXp(s, DUEL_XP[r]); s['d' + r] = (s['d' + r] || 0) + 1;
       s.dstk = r === 'w' ? (s.dstk || 0) + 1 : 0; s.dbest = Math.max(s.dbest || 0, s.dstk); const my = o['r' + this.side(o)]; if (r === 'w' && my && my.s >= DUEL_N && my.ms < 30000) s.dflash = 1;
-      const opp = this.side(o) === 'a' ? o.b.n : o.a.n; msgs.push(`🤺 Duel vs ${opp}: ${r === 'w' ? 'kamu MENANG' : r === 'd' ? 'SERI' : 'kamu kalah'} (+${DUEL_XP[r]} XP)`); }
+      const opp = (o.ar ? 'koas ' : '') + (this.side(o) === 'a' ? o.b.n : o.a.n); msgs.push(`${o.ar ? '🎓 Battle' : '🤺 Duel'} vs ${opp}: ${r === 'w' ? 'kamu MENANG' : r === 'd' ? 'SERI' : 'kamu kalah'} (+${DUEL_XP[r]} XP)`); }
     if (msgs.length) { Q.set(s); pushScore(); syncStats(); setTimeout(checkAch, 600); } return msgs;
   },
 };
-function duelBadge() { const me = (Acc.me() || {}).uid; return LS.get('duels', []).filter(o => o.b.uid === me && o.ra && !o.rb && !Duel.expired(o)).length || 0; }
+/* ---------- v1.13 arena penata vs koas (lintas aplikasi Koas Anestesi) ----------
+   /kuis/arena/u/<id>  profil pemain   { m: 'YYYY-MM', d: AES-GCM({ id, n, r: 'penata'|'koas', lv, at }) }
+   /kuis/arena/d/<id>  battle          { m: 'YYYY-MM', d: AES-GCM({ ar:1, id, at, sec, a:{uid,n,r}, b:{uid,n,r}, q:[{q,o,a,e,t}], ra, rb }) }
+   Kunci = SHA-256("preop-koas-v1|" + kode tim + "|" + m), sama dengan kunci Jadwal ke koas, jadi koas tidak pernah memegang kunci tim.
+   Soal ikut tersimpan utuh di dokumen, jadi aplikasi koas tidak perlu bank soal PREOP. */
+const ARENA_T = ['airway', 'darurat', 'ga', 'sab', 'obstetri', 'pediatri', 'rr', 'paru', 'trauma'];
+const Arena = {
+  keys: {},
+  async key(m) { if (!this.keys[m]) { const d = await crypto.subtle.digest('SHA-256', enc.encode('preop-koas-v1|' + Team.code + '|' + m)); this.keys[m] = await crypto.subtle.importKey('raw', d, 'AES-GCM', false, ['encrypt', 'decrypt']); } return this.keys[m]; },
+  async pack(o) { const m = todayIso().slice(0, 7); return { m, d: await KoasShare.seal(await this.key(m), enc.encode(JSON.stringify(o))) }; },
+  async open(m, b64) { const a = b64d(b64); return JSON.parse(dec.decode(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, await this.key(m), a.subarray(12))))); },
+  async rows(coll) {
+    const out = []; let page = '';
+    do {
+      const j = await FS.req('GET', coll, null, '&pageSize=300&mask.fieldPaths=m&mask.fieldPaths=d' + (page ? '&pageToken=' + encodeURIComponent(page) : ''));
+      if (!j) break;
+      for (const doc of j.documents || []) { const id = decodeURIComponent(doc.name.slice(doc.name.lastIndexOf('/') + 1)), m = FS.field(doc, 'm'), d = FS.field(doc, 'd'); if (!m || !d) continue; try { out.push([id, await this.open(m, d)]); } catch (e) {} }
+      page = j.nextPageToken || '';
+    } while (page);
+    return out;
+  },
+  async hello() {   // daftarkan diri supaya terlihat di aplikasi koas (sehari sekali)
+    const u = Acc.me(); if (!u || Acc.isDoc() || !Team.key || LS.get('arenaHi', '') === todayIso()) return;
+    try { await FS.put('/kuis/arena', { x: '1' }); await FS.put('/kuis/arena/u/' + encodeURIComponent(u.uid), await this.pack({ id: u.uid, n: u.name, r: 'penata', lv: lvIdx(Q.get().xp) + 1, at: nowIso() })); LS.set('arenaHi', todayIso()); } catch (e) {}
+  },
+  async koas() { const old = Date.now() - 21 * 864e5; return (await this.rows('/kuis/arena/u')).map(r => r[1]).filter(o => o.r === 'koas' && o.n && new Date(o.at).getTime() > old).sort((a, b) => a.n.localeCompare(b.n)); },
+  async list() {
+    const me = Duel.me(), mine = [], all = [], old = Date.now() - 14 * 864e5, mon = todayIso().slice(0, 7);
+    for (const [id, o] of await this.rows('/kuis/arena/d')) {
+      if (!o.a || !o.b) continue;
+      if (new Date(o.at).getTime() < old) { FS.del('/kuis/arena/d/' + encodeURIComponent(id)).catch(() => {}); continue; }
+      o.ar = 1; if (o.at.slice(0, 7) === mon) all.push(o); if (o.a.uid === me.uid || o.b.uid === me.uid) mine.push(o);
+    }
+    mine.sort((a, b) => (a.at < b.at ? 1 : -1)); LS.set('arenas', mine);
+    const sc = { p: 0, k: 0 }; for (const o of all) { const w = Duel.winner(o); if (w === 'a' || w === 'b') { const r = o[w].r; if (r === 'koas') sc.k++; else sc.p++; } } LS.set('arenaScore', sc);
+    return mine;
+  },
+  async save(o) { await FS.put('/kuis/arena', { x: '1' }); await FS.put('/kuis/arena/d/' + encodeURIComponent(o.id), await this.pack(o)); await this.bump(); },
+  // penanda hemat kuota: semua HP cukup membaca 1 dokumen ini; daftar battle dibaca ulang hanya kalau isinya berubah
+  async bump() { const t = Date.now() + '-' + rid(4); LS.set('arenaS', t); try { await FS.put('/kuis/arena/s/x', { t }); } catch (e) {} FS.stamp('arena', todayIso()); },
+  async changed() { try { const d = await FS.get('/kuis/arena/s/x'); const t = FS.field(d, 't'); if (t && t === LS.get('arenaS', '') && Date.now() - LS.get('arenaAt', 0) < 30 * 60000) return false; LS.set('arenaS', t); return true; } catch (e) { return true; } },
+  async refresh(force) { if (!force && !(await this.changed())) return LS.get('arenas', []); const l = await this.list(); LS.set('arenaAt', Date.now()); return l; },
+};
+function saveBattle(o) { return o.ar ? Arena.save(o) : Duel.save(o); }
+function duelBadge() { const me = (Acc.me() || {}).uid; return LS.get('duels', []).concat(LS.get('arenas', [])).filter(o => o.b.uid === me && o.ra && !o.rb && !Duel.expired(o)).length || 0; }
 async function pullSocial() {
   const msgs = [];
   try { const m = LS.get('lvByName', {}); for (const o of await Acc.allStats()) if (o.name) m[norm(o.name)] = lvIdx(o.xp || 0); LS.set('lvByName', m); } catch (e) {}
@@ -861,25 +906,38 @@ async function pullSocial() {
   } catch (e) {}
   return msgs;
 }
+async function arenaPoll(force) {   // dipanggil tiap ±1 menit: 1 baca penanda, daftar dibaca ulang hanya kalau berubah
+  const msgs = []; if (!Team.key || !Acc.me() || Acc.isDoc()) return msgs;
+  try {
+    await Arena.hello();
+    const list = await Arena.refresh(force), seen = new Set(LS.get('arenaSeen', [])), me = Duel.me().uid;
+    for (const o of list) if (o.b.uid === me && o.ra && !o.rb && !seen.has(o.id) && !Duel.expired(o)) { seen.add(o.id); msgs.push(`🎓 Koas ${o.a.n} menantangmu battle! Buka menu Duel.`); }
+    LS.set('arenaSeen', [...seen].slice(-200)); msgs.push(...Duel.claim(list));
+  } catch (e) {}
+  return msgs;
+}
 function duelRes(o) { const sd = Duel.side(o), mine = o['r' + sd], th = o['r' + (sd === 'a' ? 'b' : 'a')]; return `${mine ? mine.s : '-'} : ${th ? th.s : '?'}`; }
 async function pageDuel(sub) {
   if (Acc.isDoc()) return go('#/eval');
   setTitle('🤺 Duel', true); const s = Q.get();
   const draw = list => {
     const me = Duel.me().uid, dn = o => Duel.winner(o) != null || Duel.expired(o), inc = list.filter(o => o.b.uid === me && !o.rb && !dn(o)), wait = list.filter(o => !dn(o) && !(o.b.uid === me && !o.rb)), fin = list.filter(dn).slice(0, 12);
-    const vsRow = (o, right) => { const opp = Duel.side(o) === 'a' ? o.b.n : o.a.n; return `<div class="card drow">${avatar(Extra.avatarOf(null, opp), opp, 44)}<span class="grow"><b>${esc(opp)}</b><br><span class="mu">${esc(dayLabel(o.at.slice(0, 10)))} ${o.at.slice(11, 16)}</span></span>${right}</div>`; };
+    const vsRow = (o, right) => { const opp = Duel.side(o) === 'a' ? o.b.n : o.a.n; return `<div class="card drow">${avatar(o.ar ? null : Extra.avatarOf(null, opp), opp, 44)}<span class="grow"><b>${esc(opp)}</b>${o.ar ? ' <span class="kchip">🎓 koas</span>' : ''}<br><span class="mu">${esc(dayLabel(o.at.slice(0, 10)))} ${o.at.slice(11, 16)}</span></span>${right}</div>`; };
+    const sc = LS.get('arenaScore', { p: 0, k: 0 });
     main.innerHTML = `<div class="arenahd ${ARENA_IMG ? 'img' : ''}"><small>⚔ ARENA DUEL ⚔</small><b>${s.dw || 0}<i>menang</i></b><b>${s.dd || 0}<i>seri</i></b><b>${s.dl || 0}<i>kalah</i></b></div>
       <button class="btn duelgo" id="dg">⚔ Tantang penata</button>
+      <div class="card pvk"><div class="pvkh">🎓 PENATA vs KOAS · ${esc(monthLabelShort())}</div><div class="pvks"><span><b>${sc.p}</b>Penata</span><i>:</i><span><b>${sc.k}</b>Koas</span></div><button class="btn kgo" id="dk">🎓 Tantang koas</button></div>
       <p class="mu">${DUEL_N} soal sama, ${DUEL_SEC} detik per soal. Benar terbanyak menang; seri → yang lebih cepat menang. Menang +${DUEL_XP.w} XP, seri +${DUEL_XP.d}, kalah +${DUEL_XP.l}. Sekali mulai tidak bisa diulang. Tantangan hangus setelah ${DUEL_EXP} hari.</p>
       ${inc.length ? `<div class="sec">🔥 Tantangan masuk</div>${inc.map(o => vsRow(o, `<button class="btn sm" data-acc="${o.id}">Terima ⚔</button>`)).join('')}` : ''}
       ${wait.length ? `<div class="sec">⏳ Menunggu lawan</div>${wait.map(o => vsRow(o, `<span class="dchip">${Duel.side(o) === 'a' ? 'skor kamu ' + o.ra.s + '/' + DUEL_N : 'berlangsung'}</span>`)).join('')}` : ''}
       ${fin.length ? `<div class="sec">📜 Riwayat</div>${fin.map(o => { const r = Duel.outcome(o); return vsRow(o, Duel.expired(o) ? '<span class="dchip">hangus</span>' : `<span class="dchip ${r}">${r === 'w' ? 'MENANG' : r === 'd' ? 'SERI' : 'KALAH'} ${duelRes(o)}</span>`); }).join('')}` : ''}
       ${!list.length ? '<div class="card" style="text-align:center">Belum ada duel. Tantang temanmu sekarang! 🤺</div>' : ''}`;
-    $('#dg').onclick = () => duelPick(list);
+    $('#dg').onclick = () => duelPick(list); $('#dk').onclick = () => arenaPick(list);
     main.querySelectorAll('[data-acc]').forEach(b => (b.onclick = () => { const o = list.find(x => x.id === b.dataset.acc); if (o && confirm(`Terima tantangan ${o.a.n}? Sekali mulai tidak bisa diulang.`)) duelPlay(o, 'b'); }));
   };
-  draw(LS.get('duels', []));
-  try { const list = await Duel.list(); const m = Duel.claim(list); if (m.length) toast(m.join('\n'), 5000); if ((location.hash || '').startsWith('#/duel')) draw(list); } catch (e) { toast('⚠ Gagal memuat duel (cek internet)'); }
+  const both = (d, a) => d.concat(a).sort((x, y) => (x.at < y.at ? 1 : -1));
+  draw(both(LS.get('duels', []), LS.get('arenas', [])));
+  try { const [list, al] = await Promise.all([Duel.list(), Arena.refresh(true).catch(() => LS.get('arenas', []))]); const m = Duel.claim(list).concat(Duel.claim(al)); if (m.length) toast(m.join('\n'), 5000); if ((location.hash || '').startsWith('#/duel')) draw(both(list, al)); } catch (e) { toast('⚠ Gagal memuat duel (cek internet)'); }
 }
 async function duelPick(list) {
   main.innerHTML = '<div class="h2">Pilih lawan</div><p class="mu">Memuat daftar penata…</p>';
@@ -893,21 +951,34 @@ async function duelPick(list) {
     duelPlay({ id: rid(16), at: nowIso(), a: { uid: u.uid, n: u.name }, b: { uid: a.uid, n: a.name }, q }, 'a');
   }));
 }
+function monthLabelShort() { const d = new Date(); return ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][d.getMonth()] + ' ' + d.getFullYear(); }
+async function arenaPick(list) {
+  main.innerHTML = '<div class="h2">🎓 Pilih koas</div><p class="mu">Memuat daftar koas…</p>';
+  let ks = []; try { ks = await Arena.koas(); } catch (e) { main.innerHTML = '<div class="card">⚠ Gagal memuat daftar koas (cek internet).</div><button class="btn o" onclick="render()">Kembali</button>'; return; }
+  const me = Duel.me().uid, busy = new Set(list.filter(o => o.ar && o.a.uid === me && Duel.winner(o) == null && !Duel.expired(o)).map(o => o.b.uid));
+  main.innerHTML = `<div class="h2">🎓 Tantang koas</div><p class="mu">Soal diambil dari topik yang sama-sama dipelajari: jalan napas, kegawatan, anestesi umum, spinal, obstetri, pediatri, ruang pulih, paru, trauma.</p>${ks.map(k => `<button class="card drow pick" data-k="${esc(k.id)}" ${busy.has(k.id) ? 'disabled' : ''}>${avatar(null, k.n, 44)}<span class="grow" style="text-align:left"><b>${esc(k.n)}</b><br><span class="mu">Koas${k.lv ? ' · Lv ' + esc(String(k.lv)) : ''}</span></span>${busy.has(k.id) ? '<span class="dchip">menunggu</span>' : '<span style="font-size:1.4rem">⚔</span>'}</button>`).join('') || '<div class="card">Belum ada koas di arena. Koas muncul di sini setelah membuka menu <b>Battle → Arena Penata</b> di aplikasi Koas Anestesi.</div>'}<button class="btn o" onclick="render()">Kembali</button>`;
+  main.querySelectorAll('[data-k]').forEach(b => (b.onclick = async () => {
+    const k = ks.find(x => x.id === b.dataset.k), u = Duel.me(), bk = (await bank()).filter(x => ARENA_T.includes(x.t));
+    const q = bk.slice().sort(() => Math.random() - 0.5).slice(0, DUEL_N).map(x => ({ q: x.q, o: x.o, a: x.a, e: x.e, t: x.t }));
+    duelPlay({ ar: 1, id: rid(16), at: nowIso(), sec: DUEL_SEC, a: { uid: u.uid, n: u.name, r: 'penata' }, b: { uid: k.id, n: k.n, r: 'koas' }, q }, 'a');
+  }));
+}
 async function duelPlay(o, side) {
-  const bk = await bank(), byId = {}; bk.forEach(x => (byId[x.id] = x)); const qs = o.q.map(id => byId[id]).filter(Boolean);
+  const bk = await bank(), byId = {}; bk.forEach(x => (byId[x.id] = x)); const qs = o.q.map(x => (x && typeof x === 'object' ? x : byId[x])).filter(q => q && q.q && Array.isArray(q.o));
+  const SEC = Math.max(10, Math.min(60, +o.sec || DUEL_SEC));
   if (!qs.length) return toast('Soal duel tidak ditemukan');
   const opp = side === 'a' ? o.b : o.a, me = Duel.me(), log = []; let i = 0, score = 0, ms = 0, t0 = 0, tm = null;
   const H = location.hash, alive = () => { if (location.hash === H) return true; if (tm) { clearInterval(tm); tm = null; } return false; };   // keluar dari layar duel = duel berhenti
   document.body.classList.add('arena');
-  if (side === 'b') { o.rb = { s: 0, ms: 999999, k: [], partial: 1, st: nowIso() }; try { await Duel.save(o); } catch (e) { document.body.classList.remove('arena'); return toast('⚠ ' + e.message); } }
+  if (side === 'b') { o.rb = { s: 0, ms: 999999, k: [], partial: 1, st: nowIso() }; try { await saveBattle(o); } catch (e) { document.body.classList.remove('arena'); return toast('⚠ ' + e.message); } }
   main.innerHTML = `<div class="vs ${ARENA_IMG ? 'img' : ''}"><div class="vs-p l">${avatar(Extra.avatarOf(me.uid, me.name), me.name, 96)}<b>${esc(me.name)}</b></div><div class="vs-x">VS</div><div class="vs-p r">${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 96)}<b>${esc(opp.n)}</b></div></div><div class="vs-go">Bersiap…</div>`;
   buzz([60, 80, 60]);
   const answer = k => {
     if (!alive()) return; if (tm) { clearInterval(tm); tm = null; } if (main.querySelector('.opt.ok')) return;
-    const q = qs[i], ok = k === q.a, dt = Math.min(DUEL_SEC * 1000, Date.now() - t0); ms += dt; log.push({ q, k, ok });
+    const q = qs[i], ok = k === q.a, dt = Math.min(SEC * 1000, Date.now() - t0); ms += dt; log.push({ q, k, ok });
     main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (k >= 0 && !ok) main.querySelector(`.opt[data-k="${k}"]`).classList.add('no');
     if (ok) score++; buzz(ok ? 35 : [90, 50, 90]);
-    const s = Q.get(); s.ans++; if (ok) s.cor++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
+    const s = Q.get(); s.ans++; if (ok) s.cor++; if (TOPICS[q.t]) { s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; } s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
     $('#dsc').textContent = score; $('#dex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${k < 0 ? '⏰ Waktu habis' : ok ? '✅ Benar' : '❌ Salah'} · ${(dt / 1000).toFixed(1)} dtk</div><button class="btn" id="dnx">${i + 1 < qs.length ? 'Soal berikutnya ›' : 'Lihat hasil'}</button>`;
     $('#dnx').onclick = () => { if (!alive()) return; i++; i < qs.length ? show() : finish(); };
   };
@@ -915,18 +986,18 @@ async function duelPlay(o, side) {
     if (!alive()) return;
     const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
     main.innerHTML = `<div class="dhud"><span>${avatar(Extra.avatarOf(me.uid, me.name), me.name, 34)}<b id="dsc">${score}</b></span><span class="dq">Soal ${i + 1}/${qs.length}</span><span><b>?</b>${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 34)}</span></div>
-      <div class="dtime"><i id="dt" style="animation-duration:${DUEL_SEC}s"></i></div><div class="dleft" id="dl">${DUEL_SEC}</div>
+      <div class="dtime"><i id="dt" style="animation-duration:${SEC}s"></i></div><div class="dleft" id="dl">${SEC}</div>
       <div class="card qcard"><div class="b">${esc(q.q)}</div></div>${order.map(k => `<div class="opt" data-k="${k}">${esc(q.o[k])}</div>`).join('')}<div id="dex"></div>`;
     t0 = Date.now(); main.querySelectorAll('.opt').forEach(b => (b.onclick = () => answer(+b.dataset.k)));
-    tm = setInterval(() => { const l = DUEL_SEC - Math.floor((Date.now() - t0) / 1000); const e = $('#dl'); if (e) e.textContent = Math.max(0, l); if (l <= 5 && e) e.classList.add('hot'); if (l <= 0) answer(-1); }, 250);
+    tm = setInterval(() => { const l = SEC - Math.floor((Date.now() - t0) / 1000); const e = $('#dl'); if (e) e.textContent = Math.max(0, l); if (l <= 5 && e) e.classList.add('hot'); if (l <= 0) answer(-1); }, 250);
     scrollTo(0, 0);
   };
   const finish = async () => {
     const res = { s: score, ms, k: log.map(r => r.k) }; if (new Date().getHours() < 4) { const s0 = Q.get(); s0.night = 1; Q.set(s0); }
     if (side === 'a') o.ra = res; else o.rb = res;
-    let saved = true; try { await Duel.save(o); } catch (e) { saved = false; }
-    const list = LS.get('duels', []).filter(x => x.id !== o.id); list.unshift(o); LS.set('duels', list);
-    const rev = `<div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok || r.k < 0 ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
+    let saved = true; try { await saveBattle(o); } catch (e) { saved = false; }
+    const lk = o.ar ? 'arenas' : 'duels', list = LS.get(lk, []).filter(x => x.id !== o.id); list.unshift(o); LS.set(lk, list);
+    const rev = `<div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok || r.k < 0 ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div>${r.q.e ? `<div class="expl">${esc(r.q.e)}</div>` : ''}</details>`).join('')}`;
     if (!saved) { main.innerHTML = `<div class="card" style="text-align:center"><div class="h2">⚠ Gagal mengirim hasil</div><p>Cek internet lalu buka menu Duel lagi.</p></div>${rev}`; return; }
     if (side === 'a') { main.innerHTML = `<div class="dend wait"><small>TANTANGAN TERKIRIM</small><b>${score}/${qs.length}</b><span>${(ms / 1000).toFixed(1)} detik</span><p>Menunggu <b>${esc(opp.n)}</b> menjawab. Hasilnya muncul di menu Duel & notifikasi.</p></div><button class="btn" onclick="go('#/duel');render()">Ke arena duel</button>${rev}`; return; }
     const r = Duel.outcome(o), A = o.ra, B = o.rb; Duel.claim([o]); const prevLv = lvIdx(Q.get().xp - DUEL_XP[r]), nowLv = lvIdx(Q.get().xp);
@@ -967,7 +1038,7 @@ async function render() {
 async function refresh(force) {
   if (!Team.key || document.hidden) return;
   try {
-    const msgs = await Sync.run(force);
+    const msgs = await Sync.run(force); msgs.push(...await arenaPoll(force));
     if (msgs.length) {
       toast(msgs.slice(0, 4).join('\n') + (msgs.length > 4 ? '\n+' + (msgs.length - 4) + ' lainnya' : ''), 6000);
       if (window.Android && Android.notify) try { Android.notify(msgs.join('\n')); } catch (e) {}

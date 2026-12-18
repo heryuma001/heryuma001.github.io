@@ -250,3 +250,9 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 @keyframes blink{50%{opacity:.35}}
 .tgrid.t4{grid-template-columns:repeat(4,1fr);gap:8px}.tgrid.t4 .tile{font-size:.72rem;min-height:78px;padding:10px 2px;line-height:1.15;text-align:center}.tgrid.t4 .tile .ic{width:40px;height:40px;font-size:1.5rem}
 .achpop{max-height:86vh;overflow:auto}
+/* v1.13 arena penata vs koas */
+.kchip{font-size:.66rem;font-weight:800;padding:2px 6px;border-radius:8px;background:#e7f6ee;color:#1b7f3b;vertical-align:middle}
+.pvk{text-align:center;background:linear-gradient(135deg,#0f3d3e,#1b6b5a);color:#fff;border:0}
+.pvkh{font-size:.72rem;font-weight:800;letter-spacing:.08em;opacity:.85}
+.pvks{display:flex;justify-content:center;align-items:center;gap:18px;margin:6px 0 10px}.pvks span{display:flex;flex-direction:column;font-size:.75rem;opacity:.9}.pvks b{font-size:1.9rem;line-height:1}.pvks i{font-size:1.5rem;font-style:normal;opacity:.6}
+.btn.kgo{background:#f5b700;color:#1b1b1b;width:100%}
