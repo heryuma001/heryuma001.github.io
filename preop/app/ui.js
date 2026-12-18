@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const CHANGELOG = {
+  '1.9.0': ['👤 Profil penata|Ketuk nama atau avatar penata (di Petugas hari ini, Juara, Peringkat) untuk melihat profilnya: level, title, statistik, penguasaan kasus, dan lencana.', '🏅 Penguasaan kasus per topik|17 topik (SC, SAB, GA, airway, laparoskopi, DM, hipertensi, dll.) punya 4 tingkat: Perunggu → Perak → Emas → Berlian. Nama title berubah tiap naik tingkat, misalnya Penusuk Pemula → Master Spinal.', '🎯 Cara naik tingkat|Jawab benar soal topik itu. Perak butuh 15 benar & ≥60%, Emas 30 benar & ≥70%, Berlian 50 benar & ≥80%.', '👑 Logo Dokter Anestesi|Akun dokter kini memakai lambang khusus.'],
   '1.8.0': ['🏠 Beranda & 📅 Jadwal dipisah|Menu bawah sekarang 5: Beranda, Jadwal, Kuis, Darurat, Akun. Beranda berisi ringkasan; jadwal lengkap ada di tab Jadwal.', '📅 Ringkasan operasi di Beranda|Kartu “Operasi hari ini” menampilkan jumlah pasien, cito, ASA ≥3, dan 4 pasien pertama. Ketuk untuk buka jadwal lengkap.', '👹 Boss sekarang beraksi|Boss muncul dengan peringatan & animasi. Jawaban benar = serangan ke boss (8 serangan untuk menang), jawaban salah = boss menyerang balik (3 nyawa).', '🫁 Gelombang kapnografi di kartu sambutan|Animasi EtCO₂ berjalan di kartu sambutan beranda.', '👑 Akun dokter|Dokter tampil dengan title “Dokter Anestesi”, tidak ikut kuis & peringkat, dan punya menu khusus.', '📝 Catatan update lebih jelas|Setiap update kini disertai keterangan singkat seperti ini.'],
   '1.7.0': ['📖 Pembahasan lengkap di akhir setiap kuis', '📚 Bank soal jadi 301 soal kasus praktis', '🎯 Pilihan jawaban dibuat lebih menantang'],
   '1.6.0': ['📚 Bank soal kuis bertambah jadi 214 soal kasus sehari-hari', '👹 Boss mingguan makin bervariasi'],
@@ -63,6 +64,63 @@ function avatar(av, name, px) {
 }
 function tipToday() { const t = window._tips; if (!t || !t.length) return ''; const d = Math.floor(Date.now() / 864e5); return t[d % t.length]; }
 
+/* ---------- penguasaan kasus per topik ---------- */
+const MAST_IMG = false;   // true setelah gambar m-<topik>.webp dipasang
+const TIERS = [['Perunggu', 5, 0, '#cd7f32'], ['Perak', 15, .6, '#c0c7d4'], ['Emas', 30, .7, '#f5c542'], ['Berlian', 50, .8, '#5ee0ff']];
+const MAST = {
+  laparoskopi: ['🔭', 'Pengamat Laparoskopi', 'Penjaga Pneumoperitoneum', 'Ahli Insuflasi', 'Master Laparoskopi'],
+  obstetri: ['🤰', 'Pendamping Kamar Bersalin', 'Penjaga Ibu & Bayi', 'Ahli Anestesi Obstetri', 'Master Sectio'],
+  pediatri: ['👶', 'Sahabat Si Kecil', 'Penjaga Anak', 'Ahli Anestesi Pediatri', 'Master Pediatri'],
+  geriatri: ['👴', 'Pendamping Lansia', 'Penjaga Usia Senja', 'Ahli Geriatri', 'Master Geriatri'],
+  obesitas: ['⚖️', 'Pemula Pasien Obesitas', 'Penjaga Posisi Ramp', 'Ahli Pasien Obesitas', 'Master Bariatrik'],
+  trauma: ['🚑', 'Responder Trauma', 'Penjaga Golden Hour', 'Ahli Resusitasi Trauma', 'Master Trauma'],
+  hipertensi: ['📈', 'Pengamat Tensi', 'Penjinak Tekanan', 'Ahli Hemodinamik', 'Master Hipertensi'],
+  dm: ['🍬', 'Pengecek Gula', 'Penjaga Glukosa', 'Ahli Diabetes Perioperatif', 'Master Metabolik'],
+  jantung: ['❤️', 'Pendengar Irama', 'Penjaga Jantung', 'Ahli Kardiak', 'Master Kardio-Anestesi'],
+  paru: ['🫁', 'Penjaga Napas', 'Penakluk Bronkospasme', 'Ahli Paru', 'Master Respirasi'],
+  ginjal: ['🫘', 'Pengamat Urin', 'Penjaga Ginjal', 'Ahli Renal', 'Master Nefro-Anestesi'],
+  sab: ['💉', 'Penusuk Pemula', 'Penjaga Blok Spinal', 'Ahli Anestesi Regional', 'Master Spinal'],
+  ga: ['😴', 'Penidur Pemula', 'Penjaga Kedalaman', 'Ahli Anestesi Umum', 'Master Induksi'],
+  airway: ['🌬️', 'Pembuka Jalan Napas', 'Penjaga Airway', 'Ahli Intubasi', 'Master Airway'],
+  darurat: ['🚨', 'Siaga Darurat', 'Penjaga Code Blue', 'Ahli Kegawatan', 'Master Resusitasi'],
+  rutin: ['✅', 'Penata Teliti', 'Penjaga Keselamatan', 'Ahli Checklist', 'Master Safety'],
+  rr: ['🛏️', 'Penjaga RR', 'Pengawal Pemulihan', 'Ahli Recovery', 'Master PACU'] };
+function tierOf(top, t) { const [a, c] = (top || {})[t] || [0, 0], r = a ? c / a : 0; let k = -1; TIERS.forEach(([, n, rr], i) => { if (c >= n && r >= rr) k = i; }); return { k, a, c, r }; }
+function mastIcon(t, k, px) { const tc = k >= 0 ? TIERS[k][3] : '#888'; return `<span class="mico ${k < 0 ? 'off' : 't' + k}" style="--tc:${tc};width:${px}px;height:${px}px">${MAST_IMG ? `<img src="m-${t}.webp" alt="">` : `<span style="font-size:${Math.round(px * .5)}px">${MAST[t][0]}</span>`}</span>`; }
+function mastGrid(top, mine) {
+  const keys = Object.keys(MAST).sort((x, y) => { const X = tierOf(top, x), Y = tierOf(top, y); return Y.k - X.k || Y.c - X.c; });
+  return `<div class="mgrid">${keys.map(t => { const { k, a, c, r } = tierOf(top, t), nx = TIERS[k + 1];
+    const prog = nx ? Math.min(1, c / nx[1]) : 1;
+    return `<div class="mcard ${k < 0 ? 'off' : ''}">${mastIcon(t, k, 46)}<b>${k >= 0 ? MAST[t][k + 1] : TOPICS[t]}</b><span class="mu">${k >= 0 ? TIERS[k][0] + ' · ' + TOPICS[t] : 'Belum terbuka'}</span>${mine || a ? `<div class="bar sm"><i style="width:${prog * 100}%"></i></div><span class="mu">${c} benar${a ? ' · ' + Math.round(r * 100) + '%' : ''}${nx ? ` → ${TIERS[k + 1][0]}: ${nx[1]} benar${nx[2] ? ', ≥' + nx[2] * 100 + '%' : ''}` : ' · tingkat tertinggi'}</span>` : ''}</div>`; }).join('')}</div>`;
+}
+function checkMast() {
+  if (Acc.isDoc()) return; const s = Q.get(); s.mast = s.mast || {}; const up = [];
+  for (const t in MAST) { const { k } = tierOf(s.top, t); if (k > (s.mast[t] == null ? -1 : s.mast[t])) { s.mast[t] = k; up.push([t, k]); } }
+  if (!up.length) return; Q.set(s);
+  const ov = document.createElement('div'); ov.className = 'ovl';
+  ov.innerHTML = `<div class="card achpop"><div class="h2">🏅 Penguasaan naik!</div>${up.map(([t, k]) => `<div class="achnew">${mastIcon(t, k, 84)}<b>${MAST[t][k + 1]}</b><span class="mu">${TIERS[k][0]} · ${TOPICS[t]}</span></div>`).join('')}<button class="btn">Mantap!</button></div>`;
+  ov.querySelector('.btn').onclick = () => ov.remove(); document.body.appendChild(ov);
+}
+function bestTitle(top) { let best = null; for (const t in MAST) { const { k, c } = tierOf(top, t); if (k >= 0 && (!best || k > best.k || (k === best.k && c > best.c))) best = { t, k, c }; } return best ? MAST[best.t][best.k + 1] : ''; }
+function userLink(n) { return `data-n="${esc(n)}" onclick="event.stopPropagation();openUser(this.dataset.n)"`; }
+function openUser(n) { if (!n) return; go('#/u/' + encodeURIComponent(n)); }
+function syncStats() { const q2 = Q.get(); Acc.pushStats({ xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp), ach: q2.ach || {}, best: q2.best || 0, boss: Object.keys(q2.boss || {}).length, days: Object.keys(q2.days || {}).length }); }
+async function pageUser(name) {
+  setTitle('👤 Profil', true);
+  const me = Acc.me() || {}; if (norm(name) === norm(me.name || '')) return go('#/profil');
+  const av = Extra.avatarOf(null, name);
+  if (isDrName(name)) { main.innerHTML = `<div class="lvcard doc" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div><div class="row" style="justify-content:center;gap:6px">${drBadge(34)}<b>Dokter Anestesi</b></div></div>`; return; }
+  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div><div class="mu" style="color:#cfd3ff">Memuat profil…</div></div>`;
+  let acc = (LS.get('accCache', []) || []).find(a => norm(a.name) === norm(name)); if (!acc) try { acc = (await Acc.list()).find(a => norm(a.name) === norm(name)); } catch (e) {}
+  const st = acc ? await Acc.pullStats(acc.uid) : null;
+  if (!st || !st.ans) { main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div><div style="color:#cfd3ff">Belum ada data kuis.</div></div>`; return; }
+  const li = lvIdx(st.xp || 0), bt = bestTitle(st.top), ach = st.ach || {};
+  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div>${bt ? `<div class="ttl">🏅 ${esc(bt)}</div>` : ''}<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${st.xp} XP</div></div>
+  <div class="pstat"><span><b>${st.ans}</b>jawaban</span><span><b>${Math.round(st.cor * 100 / st.ans)}%</b>benar</span><span><b>🔥${st.best || 0}</b>streak terbaik</span><span><b>⚔${st.boss || 0}</b>boss</span></div>
+  <div class="sec">🏅 Penguasaan kasus</div>${mastGrid(st.top, false)}
+  <div class="sec">🎖 Lencana (${ACH.filter(([id]) => ach[id]).length}/${ACH.length})</div><div class="achgrid">${ACH.map(([id, nm], i) => `<div class="achc ${ach[id] ? 'on' : ''}">${achIcon(i, 44, !!ach[id])}<b>${nm}</b></div>`).join('')}</div>
+  <p class="mu">Terakhir aktif kuis: ${esc((st.at || '').replace('T', ' ').slice(0, 16))}</p>`;
+}
 /* ---------- penanda BARU / BERUBAH ---------- */
 function sig(p) { return [p.rencana, p.rencanaAnestesi, p.asa, p.jamOp, p.dpjp].join('|'); }
 function snapOf(iso) { return LS.get('snap.' + iso, null); }
@@ -168,7 +226,7 @@ async function afterLogin() {
   const u = Acc.me(); try { window.Android && Android.setRole && Android.setRole(u.role); } catch (e) {}
   LS.set('seenVer', APP_VERSION);   // panduan dulu, jendela "Yang baru" tidak menimpa
   const st = await Acc.pullStats(u.uid); const loc = Q.get();
-  if (st && (st.xp || 0) > (loc.xp || 0)) Q.set(Object.assign(loc, { xp: st.xp, ok: st.ok || {}, ans: st.ans || 0, cor: st.cor || 0, top: st.top || {} }));
+  if (st && (st.xp || 0) > (loc.xp || 0)) Q.set(Object.assign(loc, { xp: st.xp, ok: st.ok || {}, ans: st.ans || 0, cor: st.cor || 0, top: st.top || {}, ach: Object.assign({}, st.ach || {}, loc.ach || {}), best: Math.max(st.best || 0, loc.best || 0) }));
   toast('Selamat datang, ' + u.name); go('#/'); render(); LS.del('pinged'); Acc.ping();
   if (!LS.get('tour.' + u.uid, false)) { LS.set('tour.' + u.uid, true); setTimeout(() => tour(u.role), 600); }
 }
@@ -178,7 +236,7 @@ function dutyCard() {
   const duty = LS.get('duty.' + todayIso(), {}), by = {};
   for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-' || e.place === 'Libur') continue; (by[e.place] = by[e.place] || []).push(e.name); }
   const lvn = LS.get('lvByName', {});
-  const who = n => `<span class="who">${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${isDrName(n) ? `<span class="lvmini drm">${drBadge(20)}</span>` : lvn[norm(n)] != null ? `<img src="lv${lvn[norm(n)] + 1}.png" class="lvmini" alt="">` : ''}</span>`;
+  const who = n => `<span class="who" ${userLink(n)}>${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${isDrName(n) ? `<span class="lvmini drm">${drBadge(20)}</span>` : lvn[norm(n)] != null ? `<img src="lv${lvn[norm(n)] + 1}.png" class="lvmini" alt="">` : ''}</span>`;
   const rows = PLACES.filter(p => by[p]).map(p => `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">${esc(p)}</b><span class="grow">${by[p].map(who).join('')}</span></div>`).join('');
   return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
 }
@@ -490,13 +548,13 @@ function quiz(qs, boss) {
   const done = () => {
     const s = Q.get(); if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
     s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && hp <= 0; if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
-    pushScore(); { const q2 = Q.get(); Acc.pushStats({ xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp) }); } const li = lvIdx(Q.get().xp);
+    pushScore(); syncStats(); const li = lvIdx(Q.get().xp);
     main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
     ${li > start ? `<div class="b" style="color:#1b7f3b;font-size:1.3rem;margin-top:14px">🎉 NAIK LEVEL!</div><img src="lv${li + 1}.png" style="width:150px;animation:pop .6s"><div class="b" style="color:#1b7f3b">Lv ${li + 1} · ${LEVELS[li][1]}</div><style>@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}</style>` : ''}</div>
     <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>
     <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
     $('#ag').onclick = async () => { document.body.classList.remove('arena'); quiz(pick(await bank(), null, 5)); };
-    setTimeout(checkAch, 400);
+    setTimeout(() => { checkAch(); checkMast(); syncStats(); }, 400);
   };
   show();
 }
@@ -522,7 +580,7 @@ async function pageRank() {
   try {
     const rows = []; for (const [dev, d] of await FS.list('/kuis/' + week() + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.w > 0 && o.n) rows.push(o); } catch (e) {} }
     rows.sort((a, b) => b.w - a.w);
-    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card"><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b>${avatar(Extra.avatarOf(null, o.n), o.n, 40)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
+    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card" ${userLink(o.n)}><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b>${avatar(Extra.avatarOf(null, o.n), o.n, 40)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
   } catch (e) { $('#rk').textContent = 'Gagal memuat (cek internet).'; }
 }
 async function pageEval() {
@@ -536,7 +594,7 @@ async function pageEval() {
     main.innerHTML = `<div class="h2">Ringkasan tim</div><div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata aktif<b>${all.length}</b></div><div class="tile">Jawaban<b>${all.reduce((x, o) => x + o.ans, 0)}</b></div><div class="tile">Rata benar<b>${all.length ? Math.round(all.reduce((x, o) => x + o.cor, 0) * 100 / Math.max(1, all.reduce((x, o) => x + o.ans, 0))) : 0}%</b></div></div>
       ${weak.length ? `<div class="sec">Topik terlemah tim</div>${weak.map(([t, r, a]) => `<div class="row"><span class="grow">${TOPICS[t] || t}</span><b style="color:${r < 0.6 ? '#c62828' : '#b7791f'}">${Math.round(r * 100)}%</b><span class="mu">&nbsp;(${a} jawaban)</span></div>`).join('')}` : ''}
       <div class="sec">Per penata</div>${all.map(o => { const w = Object.entries(o.top || {}).filter(([, [a]]) => a >= 2).map(([t, [a, c]]) => [t, c / a]).sort((x, y) => x[1] - y[1])[0];
-        return `<div class="card"><div class="row"><img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:42px;height:42px"><span class="grow"><b>${esc(o.name)}</b><br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]} · ${o.xp} XP</span></span><b>${Math.round(o.cor * 100 / o.ans)}%</b></div>
+        return `<div class="card" ${userLink(o.name)}><div class="row"><img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:42px;height:42px"><span class="grow"><b>${esc(o.name)}</b><br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]} · ${o.xp} XP</span></span><b>${Math.round(o.cor * 100 / o.ans)}%</b></div>
         <div class="mu">${o.ans} jawaban · dikuasai ${Object.keys(o.ok || {}).length} soal${w ? ' · perlu latihan: ' + (TOPICS[w[0]] || w[0]) + ' (' + Math.round(w[1] * 100) + '%)' : ''} · terakhir ${esc((o.at || '').replace('T', ' ').slice(0, 16))}</div></div>`; }).join('') || '<p class="mu">Belum ada penata yang mengerjakan kuis.</p>'}`;
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
@@ -567,7 +625,7 @@ async function jadwalCard(days) {
     <div class="jstat"><span><b>${ps.length}</b>pasien</span><span class="c"><b>${cito}</b>cito</span><span class="r"><b>${berat}</b>ASA ≥3</span></div>
     ${ps.slice(0, 4).map(p => `<div class="jrow pa${p.asa ? Math.min(4, asaLevel(p)) : 0}">${p.jamOp ? `<span class="jam">${esc(p.jamOp)}</span>` : '<span class="jam o">--.--</span>'}<span class="grow"><b>${esc(p.name || '-')}</b> <span class="mu">${esc((p.rencana || '').slice(0, 40))}</span></span></div>`).join('')}${ps.length > 4 ? `<div class="mu" style="text-align:center;margin-top:4px">+${ps.length - 4} pasien lainnya</div>` : ''}</div>`;
 }
-const DR_TITLE_IMG = false;   // true setelah gambar drtitle.webp dipasang
+const DR_TITLE_IMG = true;   // true setelah gambar drtitle.webp dipasang
 function drBadge(px) { return DR_TITLE_IMG ? `<img src="drtitle.webp" style="width:${px}px;height:${px}px" alt="">` : `<span style="font-size:${Math.round(px * .8)}px;line-height:1">👑</span>`; }
 const isDrName = n => /^dr\.?\s/i.test(n || '');
 const CAPNO = '<svg class="capno" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + Array.from({ length: 4 }, (_, k) => { const x = k * 200; return `M${x} 34 L${x + 60} 34 L${x + 68} 10 Q${x + 110} 6 ${x + 140} 4 L${x + 148} 34 L${x + 200} 34`; }).join(' ') + '"/></svg>';
@@ -591,7 +649,7 @@ async function pageHome() {
   h += (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
     + (hasToday ? dutyCard() : '') + (await jadwalCard(days))
     + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
-    + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}">${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '')
+    + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}" ${userLink(o.n)}>${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '')
     + statCard();
   main.innerHTML = h; bindTiles();
   if (!doc && !myQ.boss[week()] && !LS.get('bossIntro.' + week() + '.' + me.uid, false)) { let tries = 0; const tryIntro = () => { if (!(location.hash === '' || location.hash === '#/')) return; if (document.querySelector('.ov,.ovl,.tour')) { if (++tries < 40) setTimeout(tryIntro, 1500); return; } LS.set('bossIntro.' + week() + '.' + me.uid, true); bossIntro(); }; setTimeout(tryIntro, 1500); }
@@ -600,7 +658,8 @@ function pageProfil() {
   const u = Acc.me(); if (!u) return go('#/');
   setTitle('🖼 Foto profil', true);
   const cur = Extra.avatarOf(u.uid, u.name), q = Q.get(), li = lvIdx(q.xp);
-  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div>${Acc.isDoc() ? `<div class="row" style="justify-content:center;gap:6px">${drBadge(30)}<b>Dokter Anestesi</b></div>` : `<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div>`}</div>
+  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div>${Acc.isDoc() ? `<div class="row" style="justify-content:center;gap:6px">${drBadge(30)}<b>Dokter Anestesi</b></div>` : `${bestTitle(q.top) ? `<div class="ttl">🏅 ${esc(bestTitle(q.top))}</div>` : ''}<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div>`}</div>
+    ${Acc.isDoc() ? '' : `<div class="pstat"><span><b>${q.ans}</b>jawaban</span><span><b>${q.ans ? Math.round(q.cor * 100 / q.ans) : 0}%</b>benar</span><span><b>🔥${q.best || 0}</b>streak terbaik</span><span><b>⚔${Object.keys(q.boss || {}).length}</b>boss</span></div><div class="sec">🏅 Penguasaan kasus</div>${mastGrid(q.top, true)}<div class="sec">🖼 Ganti avatar</div>`}
     ${Acc.isDoc() ? `<div class="sec">👑 Khusus dokter</div><div class="avgrid"><button class="avpick ${+cur === AV_DR ? 'on' : ''}" data-a="${AV_DR}">${avatar(AV_DR, u.name, 58)}</button></div>` : ''}
     ${AV_GROUPS.map(([t, a, b]) => `<div class="sec">${t}</div><div class="avgrid">${Array.from({ length: b - a }, (_, k) => a + k).map(i => `<button class="avpick ${cur != null && +cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`).join('')}`;
   main.querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => { try { await Extra.setAvatar(+b.dataset.a); toast('Avatar disimpan'); pageProfil(); } catch (e) { toast('⚠ ' + e.message); } }));
@@ -649,7 +708,7 @@ async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
   document.body.classList.remove('arena'); const kq = document.querySelector('#nav a[data-t=kuis]'); if (kq) { const dk = Acc.isDoc(); kq.href = dk ? '#/eval' : '#/kuis'; kq.innerHTML = dk ? '<span>📈</span>Evaluasi' : '<span>🎯</span>Kuis'; }
-  const tab = h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
+  const tab = h.startsWith('#/u/') ? 'home' : h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
@@ -663,6 +722,7 @@ async function render() {
     if (h.startsWith('#/akun')) return pageAkun();
     if (h.startsWith('#/profil')) return pageProfil();
     if (h.startsWith('#/jadwal')) return pageJadwal();
+    if (h.startsWith('#/u/')) return pageUser(decodeURIComponent(h.slice(4)));
     if (h.startsWith('#/ach')) return pageAch();
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
