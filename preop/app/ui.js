@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const CHANGELOG = {
+  '1.6.0': ['📚 Bank soal kuis bertambah jadi 214 soal kasus sehari-hari', '👹 Boss mingguan makin bervariasi'],
   '1.5.1': ['🖼 Banner tim OK, gambar lencana & boss baru'],
   '1.5.0': ['✨ Tampilan baru: kartu sambutan & menu ubin', '🔥 Streak kuis harian', '🎖 12 lencana achievement', '👹 Boss tantangan mingguan (XP ganda)', '🎨 Kartu pasien berwarna sesuai ASA'],
   '1.4.2': ['👤 Kartu profil di beranda: ketuk untuk ganti avatar', '🖼 36 avatar baru: tim OK, hewan, dan karakter'],
