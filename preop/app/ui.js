@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const CHANGELOG = {
+  '1.9.1': ['🎨 Ikon penguasaan kasus baru|17 topik kini punya ikon bergambar, dengan bingkai warna sesuai tingkat (Perunggu, Perak, Emas, Berlian).'],
   '1.9.0': ['👤 Profil penata|Ketuk nama atau avatar penata (di Petugas hari ini, Juara, Peringkat) untuk melihat profilnya: level, title, statistik, penguasaan kasus, dan lencana.', '🏅 Penguasaan kasus per topik|17 topik (SC, SAB, GA, airway, laparoskopi, DM, hipertensi, dll.) punya 4 tingkat: Perunggu → Perak → Emas → Berlian. Nama title berubah tiap naik tingkat, misalnya Penusuk Pemula → Master Spinal.', '🎯 Cara naik tingkat|Jawab benar soal topik itu. Perak butuh 15 benar & ≥60%, Emas 30 benar & ≥70%, Berlian 50 benar & ≥80%.', '👑 Logo Dokter Anestesi|Akun dokter kini memakai lambang khusus.'],
   '1.8.0': ['🏠 Beranda & 📅 Jadwal dipisah|Menu bawah sekarang 5: Beranda, Jadwal, Kuis, Darurat, Akun. Beranda berisi ringkasan; jadwal lengkap ada di tab Jadwal.', '📅 Ringkasan operasi di Beranda|Kartu “Operasi hari ini” menampilkan jumlah pasien, cito, ASA ≥3, dan 4 pasien pertama. Ketuk untuk buka jadwal lengkap.', '👹 Boss sekarang beraksi|Boss muncul dengan peringatan & animasi. Jawaban benar = serangan ke boss (8 serangan untuk menang), jawaban salah = boss menyerang balik (3 nyawa).', '🫁 Gelombang kapnografi di kartu sambutan|Animasi EtCO₂ berjalan di kartu sambutan beranda.', '👑 Akun dokter|Dokter tampil dengan title “Dokter Anestesi”, tidak ikut kuis & peringkat, dan punya menu khusus.', '📝 Catatan update lebih jelas|Setiap update kini disertai keterangan singkat seperti ini.'],
   '1.7.0': ['📖 Pembahasan lengkap di akhir setiap kuis', '📚 Bank soal jadi 301 soal kasus praktis', '🎯 Pilihan jawaban dibuat lebih menantang'],
@@ -65,7 +66,7 @@ function avatar(av, name, px) {
 function tipToday() { const t = window._tips; if (!t || !t.length) return ''; const d = Math.floor(Date.now() / 864e5); return t[d % t.length]; }
 
 /* ---------- penguasaan kasus per topik ---------- */
-const MAST_IMG = false;   // true setelah gambar m-<topik>.webp dipasang
+const MAST_IMG = true;   // true setelah gambar m-<topik>.webp dipasang
 const TIERS = [['Perunggu', 5, 0, '#cd7f32'], ['Perak', 15, .6, '#c0c7d4'], ['Emas', 30, .7, '#f5c542'], ['Berlian', 50, .8, '#5ee0ff']];
 const MAST = {
   laparoskopi: ['🔭', 'Pengamat Laparoskopi', 'Penjaga Pneumoperitoneum', 'Ahli Insuflasi', 'Master Laparoskopi'],
