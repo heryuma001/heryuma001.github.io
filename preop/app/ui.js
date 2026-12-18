@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const CHANGELOG = {
+  '1.4.1': ['🖼 36 avatar baru: tim OK, hewan, dan karakter (robot, samurai, ninja, dll.)', '👑 Avatar khusus dokter dengan bingkai emas'],
   '1.4.0': ['🖼 Foto profil: pilih avatar di menu Akun', '💡 Tips anestesi harian', '🏆 Juara kuis minggu ini', '📢 Pengumuman dari dokter', '📊 Statistik operasi 7 hari', '🎖 Logo level di daftar petugas'],
   '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
@@ -42,11 +43,14 @@ function pedHtml(p) { const l = ped(p); return l ? `<div class="pedbox"><b>👶 
 
 /* ---------- avatar ---------- */
 const AVATARS = ['🦸', '🧑‍⚕️', '👩‍⚕️', '🦁', '🐯', '🦊', '🐼', '🐨', '🦉', '🐬', '🦄', '🐲'];
-const AV_IMG = false;   // true setelah gambar avatar1..12.png dipasang
+const AV_IMG = true;
+const AV_N = 36, AV_DR = 100;   // 1-12 hewan & teman, 13-24 tim OK, 25-36 karakter; 100 = khusus dokter
+const AV_GROUPS = [['🧑‍⚕️ Tim OK', 12, 24], ['🐾 Teman & hewan', 0, 12], ['🤖 Karakter', 24, 36]];
 const AV_BG = ['#3a3fd4,#12c8e0', '#6a2bd9,#c43fe8', '#0aa6c4,#3a3fd4', '#e36414,#f4a261', '#c62828,#e0457b', '#1b7f3b,#12c8e0'];
 function avatar(av, name, px) {
   px = px || 40; const i = av == null ? -1 : +av;
-  if (i >= 0 && AV_IMG) return `<img class="av" src="avatar${i + 1}.png" style="width:${px}px;height:${px}px" alt="">`;
+  if (i === AV_DR) return `<img class="av avdr" src="avatar_dr.webp" style="width:${px}px;height:${px}px" alt="">`;
+  if (i >= 0 && i < AV_N && AV_IMG) return `<img class="av" src="avatar${i + 1}.webp" style="width:${px}px;height:${px}px" alt="">`;
   const bg = AV_BG[(i >= 0 ? i : (name || 'x').length) % AV_BG.length];
   const inner = i >= 0 ? AVATARS[i % AVATARS.length] : esc((name || '?').replace(/^(dr\.?\s*)/i, '').trim().charAt(0).toUpperCase());
   return `<span class="av" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.5)}px;background:linear-gradient(135deg,${bg})">${inner}</span>`;
@@ -490,7 +494,8 @@ function pageProfil() {
   setTitle('🖼 Foto profil', true);
   const cur = Extra.avatarOf(u.uid, u.name), q = Q.get(), li = lvIdx(q.xp);
   main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div><div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div></div>
-    <div class="sec">Pilih avatar</div><div class="avgrid">${AVATARS.map((_, i) => `<button class="avpick ${+cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`;
+    ${Acc.isDoc() ? `<div class="sec">👑 Khusus dokter</div><div class="avgrid"><button class="avpick ${+cur === AV_DR ? 'on' : ''}" data-a="${AV_DR}">${avatar(AV_DR, u.name, 58)}</button></div>` : ''}
+    ${AV_GROUPS.map(([t, a, b]) => `<div class="sec">${t}</div><div class="avgrid">${Array.from({ length: b - a }, (_, k) => a + k).map(i => `<button class="avpick ${cur != null && +cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`).join('')}`;
   main.querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => { try { await Extra.setAvatar(+b.dataset.a); toast('Avatar disimpan'); pageProfil(); } catch (e) { toast('⚠ ' + e.message); } }));
 }
 async function pageAkun() {
