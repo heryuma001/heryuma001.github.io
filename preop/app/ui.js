@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.4.0';
 const CHANGELOG = {
+  '1.4.0': ['🖼 Foto profil: pilih avatar di menu Akun', '💡 Tips anestesi harian', '🏆 Juara kuis minggu ini', '📢 Pengumuman dari dokter', '📊 Statistik operasi 7 hari', '🎖 Logo level di daftar petugas'],
   '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
   '1.1.0': ['👶 Kotak pediatri: ukuran ETT, blade, LMA otomatis dari umur & BB', '🔔 Penanda BARU / BERUBAH di pasien sejak terakhir dibuka', '☀ Rekap pagi berisi jumlah operasi & ASA'],
@@ -38,6 +39,19 @@ function ped(p) {
   return [ett, 'Blade ' + blade, lma || '⚠ BB belum ada – LMA & dosis belum bisa dihitung'];
 }
 function pedHtml(p) { const l = ped(p); return l ? `<div class="pedbox"><b>👶 Pediatri</b>${ul(l)}</div>` : ''; }
+
+/* ---------- avatar ---------- */
+const AVATARS = ['🦸', '🧑‍⚕️', '👩‍⚕️', '🦁', '🐯', '🦊', '🐼', '🐨', '🦉', '🐬', '🦄', '🐲'];
+const AV_IMG = false;   // true setelah gambar avatar1..12.png dipasang
+const AV_BG = ['#3a3fd4,#12c8e0', '#6a2bd9,#c43fe8', '#0aa6c4,#3a3fd4', '#e36414,#f4a261', '#c62828,#e0457b', '#1b7f3b,#12c8e0'];
+function avatar(av, name, px) {
+  px = px || 40; const i = av == null ? -1 : +av;
+  if (i >= 0 && AV_IMG) return `<img class="av" src="avatar${i + 1}.png" style="width:${px}px;height:${px}px" alt="">`;
+  const bg = AV_BG[(i >= 0 ? i : (name || 'x').length) % AV_BG.length];
+  const inner = i >= 0 ? AVATARS[i % AVATARS.length] : esc((name || '?').replace(/^(dr\.?\s*)/i, '').trim().charAt(0).toUpperCase());
+  return `<span class="av" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.5)}px;background:linear-gradient(135deg,${bg})">${inner}</span>`;
+}
+function tipToday() { const t = window._tips; if (!t || !t.length) return ''; const d = Math.floor(Date.now() / 864e5); return t[d % t.length]; }
 
 /* ---------- penanda BARU / BERUBAH ---------- */
 function sig(p) { return [p.rencana, p.rencanaAnestesi, p.asa, p.jamOp, p.dpjp].join('|'); }
@@ -153,7 +167,9 @@ async function afterLogin() {
 function dutyCard() {
   const duty = LS.get('duty.' + todayIso(), {}), by = {};
   for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-' || e.place === 'Libur') continue; (by[e.place] = by[e.place] || []).push(e.name); }
-  const rows = PLACES.filter(p => by[p]).map(p => `<div class="row"><b style="min-width:110px">${esc(p)}</b><span class="grow">${esc(by[p].join(', '))}</span></div>`).join('');
+  const lvn = LS.get('lvByName', {});
+  const who = n => `<span class="who">${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${lvn[norm(n)] != null ? `<img src="lv${lvn[norm(n)] + 1}.png" class="lvmini" alt="">` : ''}</span>`;
+  const rows = PLACES.filter(p => by[p]).map(p => `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">${esc(p)}</b><span class="grow">${by[p].map(who).join('')}</span></div>`).join('');
   return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
 }
 function checkIn(force) {
@@ -182,8 +198,14 @@ async function pageHome() {
   const days = await Sync.days();
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
-  let h0 = hasToday ? dutyCard() : '';
-  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button><button class="btn o" onclick="go(\'#/akun\')">👥 Daftar akun tim</button></div>` : '') + h0;
+  try { for (const d of days) { if (!LS.get('stats', {})[d]) Extra.recordDay(d, await IDB.get('day:' + d)); } } catch (e) {}
+  if (!window._tips) try { window._tips = await (await fetch('tips.json?v=' + APP_VERSION)).json(); } catch (e) { window._tips = []; }
+  const news = LS.get('pengumuman', null), juara = LS.get('juara', []);
+  let h0 = (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
+    + (hasToday ? dutyCard() : '')
+    + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
+    + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}">${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '');
+  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button><button class="btn o" onclick="go(\'#/akun\')">👥 Daftar akun tim</button><button class="btn o" onclick="newsDialog()">📢 Tulis pengumuman</button></div>` : '') + h0;
   if (!ST.day) {
     main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
@@ -220,6 +242,15 @@ async function pageHome() {
   };
   fill();
   $('#q').oninput = e => { ST.q = e.target.value; fill(); };
+  const st = LS.get('stats', {}), last7 = []; for (let i = 6; i >= 0; i--) last7.push([todayIso(-i), st[todayIso(-i)]]);
+  const fut = Object.keys(st).filter(d => d > todayIso()).sort().slice(0, 2).map(d => [d, st[d]]);
+  const ser = last7.concat(fut), mx = Math.max(1, ...ser.map(([, v]) => (v ? v.n : 0)));
+  const tot = ser.reduce((a, [, v]) => a + (v ? v.n : 0), 0);
+  if (tot) {
+    const asa = [0, 0, 0, 0, 0], cito = ser.reduce((a, [, v]) => a + (v ? v.cito : 0), 0); ser.forEach(([, v]) => v && v.asa.forEach((n, k) => (asa[k] += n)));
+    list.insertAdjacentHTML('afterend', `<div class="card"><b>📊 Statistik operasi</b><div class="chart">${ser.map(([d, v]) => `<div class="col ${d === todayIso() ? 'today' : ''}"><span>${v ? v.n : ''}</span><i style="height:${(v ? v.n : 0) / mx * 100}%"></i><em>${d === todayIso() ? 'Hari ini' : new Date(d + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short' })}</em></div>`).join('')}</div>
+      <div class="mu">${tot} operasi · ${cito} cito · ASA 1: ${asa[1]} · ASA 2: ${asa[2]} · ASA 3: ${asa[3]} · ASA 4+: ${asa[4]}</div></div>`);
+  }
 }
 
 /* ---------- detail pasien ---------- */
@@ -426,7 +457,7 @@ async function pageRank() {
   try {
     const rows = []; for (const [dev, d] of await FS.list('/kuis/' + week() + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.w > 0 && o.n) rows.push(o); } catch (e) {} }
     rows.sort((a, b) => b.w - a.w);
-    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card"><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b><img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
+    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card"><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b>${avatar(Extra.avatarOf(null, o.n), o.n, 40)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
   } catch (e) { $('#rk').textContent = 'Gagal memuat (cek internet).'; }
 }
 async function pageEval() {
@@ -444,6 +475,24 @@ async function pageEval() {
         <div class="mu">${o.ans} jawaban · dikuasai ${Object.keys(o.ok || {}).length} soal${w ? ' · perlu latihan: ' + (TOPICS[w[0]] || w[0]) + ' (' + Math.round(w[1] * 100) + '%)' : ''} · terakhir ${esc((o.at || '').replace('T', ' ').slice(0, 16))}</div></div>`; }).join('') || '<p class="mu">Belum ada penata yang mengerjakan kuis.</p>'}`;
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
+function newsDialog() {
+  const cur = LS.get('pengumuman', null);
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
+  ov.innerHTML = `<div class="card" style="width:92%;max-width:480px;background:var(--bg)"><div class="h2">📢 Pengumuman</div><p class="mu">Tampil di atas beranda semua penata + notifikasi.</p><textarea id="nt" rows="4" placeholder="mis. Rapat tim anestesi Jumat jam 13.00 di ruang SMF">${esc(cur && cur.text || '')}</textarea>
+    <div class="row"><button class="btn o" id="nc">Tutup</button>${cur && cur.text ? '<button class="btn o" id="nd">Hapus</button>' : ''}<button class="btn" id="ns">Kirim</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#nc').onclick = () => ov.remove();
+  if (ov.querySelector('#nd')) ov.querySelector('#nd').onclick = async () => { await Extra.clearNews(); ov.remove(); toast('Pengumuman dihapus'); render(); };
+  ov.querySelector('#ns').onclick = async () => { const t = ov.querySelector('#nt').value; if (!t.trim()) return toast('Isi pengumuman'); try { await Extra.postNews(t); ov.remove(); toast('Terkirim ke tim'); render(); } catch (e) { toast('⚠ ' + e.message); } };
+}
+function pageProfil() {
+  const u = Acc.me(); if (!u) return go('#/');
+  setTitle('🖼 Foto profil', true);
+  const cur = Extra.avatarOf(u.uid, u.name), q = Q.get(), li = lvIdx(q.xp);
+  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div><div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div></div>
+    <div class="sec">Pilih avatar</div><div class="avgrid">${AVATARS.map((_, i) => `<button class="avpick ${+cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`;
+  main.querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => { try { await Extra.setAvatar(+b.dataset.a); toast('Avatar disimpan'); pageProfil(); } catch (e) { toast('⚠ ' + e.message); } }));
+}
 async function pageAkun() {
   if (!Acc.isDoc()) return go('#/');
   setTitle('👥 Akun tim', true);
@@ -453,7 +502,7 @@ async function pageAkun() {
     const st = {}; stats.forEach(o => (st[o.uid] = o));
     const pen = accs.filter(a => a.role === 'penata').sort((a, b) => a.name.localeCompare(b.name)), doc = accs.filter(a => a.role === 'dokter');
     const d = t => (t ? t.slice(8, 10) + '/' + t.slice(5, 7) + ' ' + t.slice(11, 16) : '-');
-    const row = a => `<div class="card"><div class="row"><span class="grow"><b>${a.role === 'dokter' ? '🩺' : '💉'} ${esc(a.name)}</b> ${a.pw ? '<span class="mu">🔒 ' + (a.role === 'dokter' ? 'password' : 'PIN') + '</span>' : '<span class="mu">tanpa PIN</span>'}<br>
+    const row = a => `<div class="card"><div class="row">${avatar(Extra.avatarOf(a.uid, a.name), a.name, 42)}<span class="grow"><b>${a.role === 'dokter' ? '🩺' : '💉'} ${esc(a.name)}</b> ${a.pw ? '<span class="mu">🔒 ' + (a.role === 'dokter' ? 'password' : 'PIN') + '</span>' : '<span class="mu">tanpa PIN</span>'}<br>
       <span class="mu">Daftar ${d(a.created)} · aktif terakhir ${d(seen[a.uid])}${st[a.uid] ? ' · kuis ' + st[a.uid].xp + ' XP' : ''}</span></span>
       ${a.role === 'penata' ? `<button class="btn sm o" data-del="${a.uid}">Hapus</button>` : ''}</div></div>`;
     main.innerHTML = `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata<b>${pen.length}</b></div><div class="tile">Pakai PIN<b>${pen.filter(a => a.pw).length}</b></div><div class="tile">Aktif hari ini<b>${pen.filter(a => (seen[a.uid] || '').startsWith(todayIso())).length}</b></div></div>
@@ -473,7 +522,7 @@ function pageSet() {
   setTitle('Akun & pengaturan', false);
   main.innerHTML = `<div class="card"><div class="b">🌙 Tampilan</div><div class="row"><button class="chip ${!LS.get('dark', false) ? 'on' : ''}" data-dk="0">☀ Terang</button><button class="chip ${LS.get('dark', false) ? 'on' : ''}" data-dk="1">🌙 Gelap</button></div>
   <label>Ukuran huruf</label><div class="row">${[[1, 'Normal'], [1.15, 'Besar'], [1.3, 'Sangat besar']].map(([v, l]) => `<button class="chip ${LS.get('fs', 1) === v ? 'on' : ''}" data-fs="${v}">${l}</button>`).join('')}</div></div>
-  <div class="card"><div class="b">👤 ${esc((Acc.me() || {}).name || '-')} <span class="mu">(${Acc.isDoc() ? 'dokter' : 'penata'})</span></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
+  <div class="card"><div class="row">${avatar(Extra.avatarOf((Acc.me() || {}).uid, (Acc.me() || {}).name), (Acc.me() || {}).name, 52)}<div class="grow"><div class="b">${esc((Acc.me() || {}).name || '-')}</div><span class="mu">${Acc.isDoc() ? 'dokter' : 'penata'}</span></div><button class="btn sm" onclick="go('#/profil')">🖼 Ganti avatar</button></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
   <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
   <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
   <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
@@ -487,7 +536,7 @@ function pageSet() {
 async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
-  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') ? 'set' : 'home';
+  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
@@ -499,6 +548,7 @@ async function render() {
     if (!Acc.me()) return pageLogin();
     if (h.startsWith('#/eval')) return pageEval();
     if (h.startsWith('#/akun')) return pageAkun();
+    if (h.startsWith('#/profil')) return pageProfil();
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }

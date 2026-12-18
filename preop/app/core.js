@@ -185,7 +185,7 @@ const Sync = {
         if (!cur || (p && p > (cur.publishedIso || ''))) {
           const doc = await FS.get('/hari/' + iso); if (!doc) continue;
           const s = JSON.parse(dec.decode(await gunzip(await openSealed(FS.field(doc, 'd')))));
-          await IDB.set('day:' + iso, s);
+          await IDB.set('day:' + iso, s); try { Extra.recordDay(iso, s); } catch (e) {}
           const tg = iso.slice(8, 10) + '/' + iso.slice(5, 7);
           if (!cur) msgs.push(`📅 Jadwal OK ${tg}: ${s.patients.filter(x => x.include !== false).length} pasien`);
           else { const ok = new Set(cur.patients.map(pkey)); for (const q of s.patients) if (!ok.has(pkey(q))) msgs.push(`➕ Pasien baru ${tg}: ${q.name}${q.rencana ? ' – ' + q.rencana : ''}`); }
@@ -202,6 +202,7 @@ const Sync = {
       const duty = {};
       for (const [dev, d] of await FS.list('/tugas/' + todayIso() + '/p', 'd')) { if (!d) continue; try { duty[dev] = JSON.parse(dec.decode(await openSealed(d))); } catch (e) {} }
       LS.set('duty.' + todayIso(), duty);
+      await Extra.pullAll();
       if (t) LS.set('stamp', t);
       LS.set('lastSync', nowIso()); this.lastFull = Date.now();
     } finally { this.busy = false; }
@@ -252,4 +253,30 @@ const Acc = {
   async lastSeen() { const m = {}; for (const [uid, d] of await FS.list('/aktif', 'd')) { if (!d) continue; try { m[uid] = JSON.parse(dec.decode(await openSealed(d))).at; } catch (e) {} } return m; },
   async remove(uid) { await FS.del('/akun/' + encodeURIComponent(uid)); try { await FS.del('/statkuis/' + encodeURIComponent(uid)); await FS.del('/aktif/' + encodeURIComponent(uid)); } catch (e) {} },
   async allStats() { const out = []; for (const [uid, d] of await FS.list('/statkuis', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.uid = uid; out.push(o); } catch (e) {} } return out; },
+};
+
+/* ---------- beranda: pengumuman, profil, juara, statistik ---------- */
+const Extra = {
+  async pullAll() {
+    if (!Team.key) return;
+    try { const d = await FS.get('/info/pengumuman'); LS.set('pengumuman', d && FS.field(d, 'd') ? JSON.parse(dec.decode(await openSealed(FS.field(d, 'd')))) : null); } catch (e) {}
+    try { const m = {}; for (const [uid, d] of await FS.list('/profil', 'd')) { if (!d) continue; try { m[uid] = JSON.parse(dec.decode(await openSealed(d))); } catch (e) {} } LS.set('profil', m); } catch (e) {}
+    try {
+      const rows = [];
+      for (const [dev, d] of await FS.list('/kuis/' + week() + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); if (o.w > 0 && o.n) rows.push(o); } catch (e) {} }
+      rows.sort((a, b) => b.w - a.w); LS.set('juara', rows.slice(0, 3));
+      const lv = LS.get('lvByName', {}); for (const o of rows) lv[norm(o.n)] = o.lv || 0; LS.set('lvByName', lv);
+    } catch (e) {}
+  },
+  async postNews(text) { const o = { text: text.trim(), by: LS.get('name', ''), at: nowIso() }; await FS.put('/info/pengumuman', { d: await seal(enc.encode(JSON.stringify(o))) }); FS.stamp('pengumuman', todayIso()); LS.set('pengumuman', o); },
+  async clearNews() { await FS.put('/info/pengumuman', { d: '' }); LS.set('pengumuman', null); },
+  async setAvatar(av) { const u = Acc.me(); if (!u) return; const o = { av, name: u.name, at: nowIso() }; await FS.put('/profil/' + encodeURIComponent(u.uid), { d: await seal(enc.encode(JSON.stringify(o))) }); const m = LS.get('profil', {}); m[u.uid] = o; LS.set('profil', m); },
+  avatarOf(uid, name) { const m = LS.get('profil', {}); if (uid && m[uid]) return m[uid].av; for (const k in m) if (name && norm(m[k].name) === norm(name)) return m[k].av; return null; },
+  recordDay(iso, s) {
+    const ps = s.patients.filter(p => p.include !== false), a = [0, 0, 0, 0, 0];
+    ps.forEach(p => { const l = Math.min(4, asaLevel(p)); a[l]++; });
+    const st = LS.get('stats', {}); st[iso] = { n: ps.length, cito: ps.filter(p => /\bc[iy]to\b/i.test((p.rencana || '') + ' ' + (p.rawConsult || ''))).length, asa: a };
+    const keys = Object.keys(st).sort(); while (keys.length > 60) delete st[keys.shift()];
+    LS.set('stats', st);
+  },
 };
