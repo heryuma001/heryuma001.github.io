@@ -281,3 +281,45 @@ const Extra = {
     LS.set('stats', st);
   },
 };
+
+/* ---------- v1.12: bagikan jadwal hari ini ke aplikasi Koas Anestesi (khusus akun dokter) ----------
+   Kunci koas = SHA-256("preop-koas-v1|" + kode tim + "|" + YYYY-MM): berganti tiap bulan & tidak bisa dipakai
+   untuk membuka data tim. Apps Script aplikasi koas menghitung kunci yang sama dan hanya memberikannya ke koas gelombang aktif. */
+const KoasShare = {
+  on() { return Acc.isDoc() && LS.get('koasOn', '') === todayIso(); },
+  async key(month) { const d = await crypto.subtle.digest('SHA-256', enc.encode('preop-koas-v1|' + Team.code + '|' + month)); return crypto.subtle.importKey('raw', d, 'AES-GCM', false, ['encrypt']); },
+  async seal(k, u8) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, u8)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return b64e(o); },
+  async imgBytes(iso, name) {
+    const b = await IDB.get('img:' + iso + '/' + name); if (b) return new Uint8Array(await b.arrayBuffer());
+    const doc = await FS.get('/hari/' + iso + '/img/' + encodeURIComponent(name)); return doc ? openSealed(FS.field(doc, 'd')) : null;
+  },
+  async push() {
+    if (!this.on() || !Team.key) return;
+    const iso = todayIso(), s = await IDB.get('day:' + iso); if (!s) return;
+    const k = await this.key(iso.slice(0, 7)), me = Acc.me() || {};
+    const pts = s.patients.filter(p => p.include !== false).map(p => Object.assign({}, p, { _flags: flags(p) }));
+    const evs = (await IDB.get('ev:' + iso)) || [];
+    const sig = await sha256hex(JSON.stringify([pts.map(p => [p.id, p.name, p.asa, p.rencana, p.rencanaAnestesi, (p.images || []).length]), evs.length]));
+    if (LS.get('koasSig', '') !== iso + sig) {
+      await FS.put('/koas/' + iso, { t: nowIso(), d: await this.seal(k, enc.encode(JSON.stringify({ iso, dr: me.name || '', at: nowIso(), patients: pts, evs }))) });
+      LS.set('koasSig', iso + sig);
+    }
+    const done = new Set(LS.get('koasImg.' + iso, []));
+    for (const p of pts) for (const r of p.images || []) {
+      const name = r.slice(r.indexOf('|') + 1); if (done.has(name)) continue;
+      try { const u8 = await this.imgBytes(iso, name); if (u8) { await FS.put('/koas/' + iso + '/img/' + encodeURIComponent(name), { d: await this.seal(k, u8) }); done.add(name); LS.set('koasImg.' + iso, [...done]); } } catch (e) {}
+    }
+    this.cleanup(iso).catch(() => {});
+  },
+  async cleanup(keepIso) {
+    for (const [iso] of await FS.list('/koas', 't')) {
+      if (keepIso && iso === keepIso) continue;
+      for (const [n] of await FS.list('/koas/' + iso + '/img', 'd')) { try { await FS.del('/koas/' + iso + '/img/' + encodeURIComponent(n)); } catch (e) {} }
+      try { await FS.del('/koas/' + iso); } catch (e) {}
+    }
+  },
+  async set(on) {
+    LS.set('koasOn', on ? todayIso() : ''); LS.del('koasSig'); LS.del('koasImg.' + todayIso());
+    if (on) await this.push(); else await this.cleanup(null);
+  },
+};

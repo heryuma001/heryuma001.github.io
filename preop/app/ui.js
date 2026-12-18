@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.12.0';
 const CHANGELOG = {
+  '1.12.0': ['📤 Jadwal ke koas (akun dokter)|Di Akun & pengaturan ada tombol Jadwal ke koas: Nyala/Mati. Jadwal OK hari ini tampil di aplikasi Koas Anestesi untuk belajar, terenkripsi, otomatis mati besok.'],
   '1.11.1': ['🖼 11 lencana baru bergambar|Darah Pertama sampai Penjaga Malam sekarang punya gambar lencana sendiri.'],
   '1.11.0': ['🎖 11 lencana baru|Darah Pertama, Kilat, Tak Terkalahkan, Gladiator (duel); Pemburu Boss, Berlian Pertama, Serba Bisa (boss & penguasaan); Podium Bulanan, Dinasti, Perfeksionis, Penjaga Malam. Total sekarang 25 lencana.', '🔓 Ada yang langsung terbuka|Lencana dari data lama (boss, penguasaan topik, kuis sempurna, Hall of Fame) langsung terbuka kalau syaratnya sudah terpenuhi. Kilat dan Tak Terkalahkan dihitung mulai duel berikutnya.'],
   '1.10.1': ['🏟 Arena duel bergambar|Layar duel dan VS sekarang memakai latar arena kamar operasi.', '👑 Lencana baru bergambar|Lencana Juara Bulanan dan Duelis punya gambar sendiri, begitu juga mahkota di Hall of Fame.', '🔧 Perbaikan duel|Kalau keluar dari layar duel di tengah permainan, soal duel tidak lagi muncul menimpa halaman lain.'],
@@ -748,8 +749,10 @@ function pageSet() {
   <div class="card"><div class="row">${avatar(Extra.avatarOf((Acc.me() || {}).uid, (Acc.me() || {}).name), (Acc.me() || {}).name, 52)}<div class="grow"><div class="b">${esc((Acc.me() || {}).name || '-')}</div><span class="mu">${Acc.isDoc() ? 'dokter' : 'penata'}</span></div><button class="btn sm" onclick="go('#/profil')">🖼 Ganti avatar</button></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
   <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
   <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
+  ${Acc.isDoc() && Team.code ? `<div class="card"><div class="b">📤 Jadwal ke koas</div><div class="mu">Jadwal OK <b>hari ini</b> (data lengkap + foto) tampil di aplikasi Koas Anestesi untuk koas gelombang aktif, sebagai bahan belajar. Otomatis mati besok — nyalakan lagi di hari jaga berikutnya.</div><div class="row"><button class="chip ${KoasShare.on() ? 'on' : ''}" data-ks="1">📤 Nyala</button><button class="chip ${!KoasShare.on() ? 'on' : ''}" data-ks="0">Mati</button></div></div>` : ''}
   <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
   main.querySelectorAll('[data-dk]').forEach(b => (b.onclick = () => { LS.set('dark', b.dataset.dk === '1'); applyLook(); pageSet(); }));
+  main.querySelectorAll('[data-ks]').forEach(b => (b.onclick = async () => { b.disabled = true; try { await KoasShare.set(b.dataset.ks === '1'); toast(b.dataset.ks === '1' ? '📤 Jadwal hari ini dibagikan ke koas' : 'Jadwal ke koas dimatikan'); } catch (e) { toast('⚠ ' + e.message); } pageSet(); }));
   main.querySelectorAll('[data-bz]').forEach(b => (b.onclick = () => { LS.set('buzz', b.dataset.bz === '1'); buzz(40); pageSet(); }));
   main.querySelectorAll('[data-fs]').forEach(b => (b.onclick = () => { LS.set('fs', +b.dataset.fs); applyLook(); pageSet(); }));
   $('#sw').onclick = () => { Acc.logout(); go('#/'); render(); };
@@ -970,7 +973,7 @@ async function refresh(force) {
       if (window.Android && Android.notify) try { Android.notify(msgs.join('\n')); } catch (e) {}
     }
     if (force && !msgs.length) toast('Jadwal sudah terbaru');
-    sendRecap();
+    sendRecap(); KoasShare.push().catch(() => {});
     const h = location.hash || '#/'; if (msgs.length || force || h === '#/' ) if (h === '#/' || h.startsWith('#/p/')) render();
   } catch (e) { if (force) toast('⚠ ' + e.message); }
 }

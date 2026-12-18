@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.47.4";
+const APP_VERSION = "1.48.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -595,6 +595,7 @@ ROUTES.home = async () => {
     <div class="card tlc">${timeline(g)}</div>
     <div id="wrc"></div>
     <div id="evcard"></div>
+    <div id="okcard"></div>
     <div id="next">${SK(1)}</div>
     <div id="guildcard"></div>
     <div id="btc"></div>
@@ -618,7 +619,7 @@ ROUTES.home = async () => {
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
       if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
       if (Array.isArray(dk.kisiSemua)) store.set("kisi_" + S.gelombangId, dk.kisiSemua);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} okCard(); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
@@ -661,7 +662,7 @@ ROUTES.home = async () => {
       <div id="lbcard" class="lbcard">${S.gid ? SK(2) : ""}</div>
       <div class="sec">${dpk ? "Bimbingan" : "Administrasi stase"}</div>
       <div class="grid">${dpk
-        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("evaluasi", "🗳️", "Evaluasi Stase") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
+        ? tile("bimbingan", "🛡️", "Koas Bimbingan (Guild)", "bmBadge") + tile("monitor", "📝", "Tugas Bimbingan Saya", "notifBadge") + tile("monitor/saya", "🎓", "Koas Ujian Saya") + tile("nilai", "📊", "Rekap Progres") + tile("evaluasi", "🗳️", "Evaluasi Stase") + (/Herry Cahya/i.test(S.nama || "") ? tile("preopkode", "📅", "Jadwal OK → Koas") : "") + tile("analisis", "📈", "Analisis Kuis") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("kuliah", "🎓", "Kuliah") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("guilds", "🏰", "Peringkat Guild") + tile("pengumuman", "📢", "Pengumuman") + tile("gelombang", "🗓️", "Gelombang") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2")
         : tile("gelombang", "🗓️", "Gelombang") + tile("pembagian", "⚔️", "Quest Party (Tugas Ilmiah Koas)") + tile("kuliah", "🎓", "Kuliah") + tile("monitor", "📋", "Status Upload", "notifBadge") + tile("nilai", "📊", "Rekap Progres") + tile("analisis", "📈", "Analisis Kuis") + tile("pengumuman", "📢", "Pengumuman") + tile("kelolamateri", "📚", "Kelola Materi") + tile("notif", "🔔", "Notifikasi", "notifBadge2") + tile("leaderboard/level", "🏅", "Peringkat & Level") + tile("guilds", "🏰", "Peringkat Guild")}</div>`, false);
       refreshNotif();
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
@@ -2713,6 +2714,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.48.0", "18 Des 2026", [["koas", "📅", "Jadwal OK hari ini", "Pada hari dr. Herry jaga, kartu 📅 Jadwal OK muncul di Beranda: daftar pasien operasi lengkap dengan rencana anestesi, lab, dan foto radiologi/EKG untuk dipelajari. Data hanya untuk belajar — jangan difoto atau disebarkan."]]],
   ["1.47.4", "17 Des 2026", [["semua", "🐞", "Daftar anggota tanpa kotak gulir", "Daftar centang anggota Party kini tampil penuh dan ikut menggulir bersama halaman, sehingga di APK tidak lagi memicu muat ulang saat digeser ke atas."]]],
   ["1.47.3", "17 Des 2026", [["semua", "🐞", "Perbaikan gulir", "Menggulir ke atas di dalam daftar (misalnya daftar anggota Party) tidak lagi memicu muat ulang halaman. Tarik-untuk-muat-ulang juga ditahan bila ada perubahan Party yang belum disimpan."]]],
   ["1.47.2", "17 Des 2026", [["semua", "🛡️", "Penjaga versi aplikasi", "Bersama server v27, penyimpanan Party, unggah tugas, koreksi, presentasi, dan evaluasi dari aplikasi versi lama ditolak dengan pesan untuk memperbarui, lalu aplikasi memperbarui diri otomatis. Setiap penyimpanan Quest Party juga tercatat."]]],
@@ -3918,4 +3920,117 @@ function lapKesimpulan(x) {
   if (bagus.length) u.push(`Beri apresiasi (🌟 bintang) kepada ${bagus.slice(0, 3).map(r => esc(String(r.k.nama).split(" ").slice(0, 2).join(" "))).join(", ")} dan libatkan sebagai tutor sebaya.`);
   if (!u.length) u.push("Pertahankan ritme belajar kelompok; tidak ada tindak lanjut khusus.");
   return `<h4>Kesimpulan ${per}</h4><p class="rpnar">${k.filter(Boolean).join(" ")}</p><h4>Usulan tindak lanjut</h4><ol class="rpl">${u.map(t => `<li>${t}</li>`).join("")}</ol><p class="small muted">Usulan per koas tercantum di tabel capaian (💡).</p>`;
+}
+
+// ================= v1.48: JADWAL OK dari Heryuma PREOP (khusus hari dr. Herry jaga) =================
+// Data diambil langsung dari Firebase PREOP (terenkripsi). Kunci baca bulanan diberikan server hanya untuk koas gelombang aktif.
+const PREOP_FB = { project: "heryuma-preop", apiKey: "AIzaSyBKDFfG9x1j7stt2TXIqy0yJ7xWO92VZA0" };
+const OK = { data: null, iso: "", urls: [] };
+function okB64d(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function okToken() {
+  let t = store.get("okAuth", {});
+  if (t.id && Date.now() < t.exp - 120000) return t.id;
+  if (t.refresh) { try { const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + PREOP_FB.apiKey, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(t.refresh) }); if (r.ok) { const j = await r.json(); t = { id: j.id_token, refresh: j.refresh_token, exp: Date.now() + 1000 * (+j.expires_in || 3600) }; store.set("okAuth", t); return t.id; } } catch (e) {} }
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + PREOP_FB.apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"returnSecureToken":true}' });
+  if (!r.ok) throw new Error("Gagal terhubung ke server jadwal");
+  const j = await r.json(); t = { id: j.idToken, refresh: j.refreshToken, exp: Date.now() + 1000 * (+j.expiresIn || 3600) }; store.set("okAuth", t); return t.id;
+}
+async function okKunci() {
+  let k = store.get("okKey", null);
+  if (!k || k.hari !== hariIni()) { k = await api("kunciJadwalOK", {}); k.hari = k.hari || hariIni(); store.set("okKey", k); }
+  return k;
+}
+async function okGet(k, path) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PREOP_FB.project}/databases/(default)/documents/tim/${k.tim}/koas/${path}?key=${PREOP_FB.apiKey}`, { headers: { Authorization: "Bearer " + await okToken() }, cache: "no-store" });
+  if (r.status === 404) return null; if (!r.ok) throw new Error("Server jadwal: " + r.status);
+  const j = await r.json(); return j.fields && j.fields.d ? j.fields.d.stringValue : null;
+}
+async function okBuka(k, b64) {
+  const key = await crypto.subtle.importKey("raw", okB64d(k.k), "AES-GCM", false, ["decrypt"]), a = okB64d(b64);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.subarray(0, 12) }, key, a.subarray(12)));
+}
+async function okMuat(paksa) {
+  if (S.role !== "koas") return null;
+  if (!paksa && OK.data && OK.iso === hariIni() && Date.now() - OK.at < 5 * 60000) return OK.data;
+  const k = await okKunci(); if (!k || !k.ada) { OK.data = null; return null; }
+  const d = await okGet(k, encodeURIComponent(hariIni())); if (!d) { OK.data = null; OK.iso = hariIni(); OK.at = Date.now(); return null; }
+  try { OK.data = JSON.parse(new TextDecoder().decode(await okBuka(k, d))); } catch (e) { store.del("okKey"); OK.data = null; return null; }
+  OK.iso = hariIni(); OK.at = Date.now(); return OK.data;
+}
+async function okCard() {
+  const el = $("#okcard"); if (!el) return;
+  try {
+    const d = await okMuat(); if (!d || !$("#okcard")) { el.innerHTML = ""; return; }
+    const n = d.patients.length, cito = d.patients.filter(p => /\bc[iy]to\b/i.test((p.rencana || "") + " " + (p.rawConsult || ""))).length;
+    const drn = String(d.dr || "dr. Herry").replace(/,.*$/, "").split(" ").slice(0, 2).join(" ");
+    el.innerHTML = `<button class="next" onclick="go('jadwalok')"><span class="ic">📅</span><div><small>Jadwal OK · ${esc(drn)} jaga</small><b>${n} pasien operasi hari ini${cito ? " · " + cito + " cito" : ""}</b><span class="small" style="color:rgba(255,255,255,.92)">Pelajari kasusnya: rencana anestesi, lab, foto</span></div><span class="go">›</span></button>`;
+  } catch (e) { el.innerHTML = ""; }
+}
+function okAsa(p) { const m = String(p.asa || "").match(/[1-6]/); return m ? +m[0] : 0; }
+function okPts(t, koma) { return String(t || "").split(koma ? /\n|;|, (?!\d)/ : /\n|;/).map(x => x.trim().replace(/^[-•*]\s*/, "")).filter(Boolean); }
+function okUl(a) { return a.length ? `<ul class="rpl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""; }
+function okStatus(d, p) { const key = p.name; let last = null; (d.evs || []).forEach(e => { if (e.name === key && ["batal", "tunda", "aktif"].includes(e.type)) last = e; }); return last && last.type !== "aktif" ? last : null; }
+ROUTES.jadwalok = async (id) => {
+  if (S.role !== "koas") return go("home");
+  OK.urls.forEach(u => URL.revokeObjectURL(u)); OK.urls = [];
+  shell("📅 Jadwal OK Hari Ini", `<div id="okw">${SK(4)}</div>`);
+  let d = null; try { d = await okMuat(); } catch (e) {}
+  const el = $("#okw"); if (!el) return;
+  if (!d) { el.innerHTML = kosong("Belum ada jadwal OK", "Jadwal tampil di sini hanya pada hari dr. Herry jaga dan saat dibagikan.", "kosong"); return; }
+  if (!id) {
+    el.innerHTML = `<div class="card small">🔒 Data pasien hanya untuk belajar selama stase. Jangan difoto, disebarkan, atau dibahas di luar lingkungan RS.</div>` +
+      d.patients.map(p => { const st = okStatus(d, p), a = okAsa(p), fl = (p._flags || []).slice(0, 4);
+        return `<button class="card pc okp" style="--kc:${a >= 4 ? "#c62828" : a === 3 ? "#ef6c00" : a === 2 ? "#f9a825" : "#2e7d32"};text-align:left;width:100%" onclick="go('jadwalok/${encodeURIComponent(p.id)}')">
+          <div class="lbh"><b>${esc(p.name)}</b>${p.asa ? `<span class="bdg ${a >= 3 ? "red" : a === 2 ? "amber" : "green"}">ASA ${esc(p.asa)}</span>` : `<span class="bdg gray">ASA ?</span>`}</div>
+          <div class="small muted">${esc([p.age, p.bb ? "BB " + p.bb : "", p.ruangan, p.jamOp ? "🕗 " + p.jamOp : ""].filter(Boolean).join(" · "))}</div>
+          ${p.rencana ? `<div class="small" style="margin-top:4px">🔪 ${esc(okPts(p.rencana)[0] || "")}</div>` : ""}
+          ${st ? `<div class="small bad" style="margin-top:4px">${st.type === "batal" ? "⛔ BATAL" : "⏸ DITUNDA"}${st.text ? " – " + esc(st.text) : ""}</div>` : ""}
+          ${fl.length ? `<div class="pchips">${fl.map(([t, r]) => `<span class="pchip" style="${r ? "background:#fde2e2;color:#c62828" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}</button>`; }).join("");
+    return;
+  }
+  const p = d.patients.find(x => x.id === decodeURIComponent(id)); if (!p) return go("jadwalok");
+  const st = okStatus(d, p), labs = p.labs || {}, lk = Object.keys(labs), a = okAsa(p);
+  const sec = (t, v, k) => v ? `<h4 style="margin:14px 0 4px">${t}</h4>${okUl(okPts(v, k))}` : "";
+  const vit = [p.td ? "TD " + p.td : "", p.nadi ? "N " + p.nadi : "", p.rr ? "RR " + p.rr : "", p.suhu ? "S " + p.suhu : "", p.spo2 ? "SpO₂ " + p.spo2 : ""].filter(Boolean);
+  const kinds = [["radio", "Radiologi"], ["ekg", "EKG"], ["echo", "Echo"], ["lain", "Foto lain"]];
+  el.innerHTML = `<div class="card"><h3 style="margin:0">${esc(p.name)}</h3><div class="small muted">${esc([p.age, p.bb ? "BB " + p.bb : "", p.ruangan, p.jamOp ? "🕗 " + p.jamOp : ""].filter(Boolean).join(" · "))}</div>
+    ${st ? `<div class="small bad" style="margin-top:6px">${st.type === "batal" ? "⛔ BATAL" : "⏸ DITUNDA"}${st.text ? " – " + esc(st.text) : ""}</div>` : ""}
+    <div style="margin-top:8px">${p.asa ? `<span class="bdg ${a >= 3 ? "red" : a === 2 ? "amber" : "green"}" style="font-size:14px">PS ASA ${esc(p.asa)}</span>` : ""}</div>
+    <div class="small" style="margin-top:6px">${p.alergi && String(p.alergi).toLowerCase() !== "tidak ada" ? `<b class="bad">🚫 Alergi: ${esc(p.alergi)}</b>` : `<span class="muted">Alergi: ${p.alergi ? "tidak ada" : "tidak tertulis"}</span>`}</div>
+    ${(p._flags || []).length ? `<div class="pchips">${p._flags.map(([t, r]) => `<span class="pchip" style="${r ? "background:#fde2e2;color:#c62828" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}</div>
+    ${p.rencanaAnestesi ? `<div class="card" style="border-left:4px solid var(--p)"><b>📋 Rencana anestesi</b>${okUl(okPts(p.rencanaAnestesi, true))}</div>` : ""}
+    <div class="card">${sec("Diagnosis", p.diagnosis) + sec("Rencana operasi", p.rencana) + sec("DPJP / operator", p.dpjp) + sec("Komorbid", p.komorbid, true)}
+    ${vit.length ? `<h4 style="margin:14px 0 4px">Tanda vital</h4><div>${esc(vit.join(" · "))}</div>` : ""}
+    ${lk.length ? `<h4 style="margin:14px 0 4px">Lab${p.labDate ? " · " + esc(p.labDate) : ""}</h4><div class="oklab">${lk.map(k => `<div><b>${esc(k)}</b>${esc(labs[k])}</div>`).join("")}</div>` : ""}
+    ${sec("Riwayat penyakit dahulu", p.rpd, true) + sec("Advice TS", p.advice) + sec("Radiologi", p.radiologi) + sec("Echo", p.echo)}</div>
+    ${kinds.map(([k, l]) => { const f = (p.images || []).filter(r => r.startsWith(k + "|")).map(r => r.slice(r.indexOf("|") + 1)); return f.length ? `<div class="card"><b>${l} (${f.length})</b> <span class="small muted">· ketuk untuk memperbesar</span><div class="okth">${f.map(n => `<img data-n="${esc(n)}" alt="" onclick="okZoom(this)">`).join("")}</div></div>` : ""; }).join("")}
+    <p class="small muted center">🔒 Hanya untuk belajar. Jangan difoto atau disebarkan.</p>`;
+  const k = await okKunci();
+  for (const img of el.querySelectorAll(".okth img")) {
+    try { const b = await okGet(k, encodeURIComponent(hariIni()) + "/img/" + encodeURIComponent(img.dataset.n)); if (!b || !img.isConnected) continue; const u = URL.createObjectURL(new Blob([await okBuka(k, b)], { type: "image/jpeg" })); OK.urls.push(u); img.src = u; } catch (e) {}
+  }
+};
+function okZoom(img) { if (!img.src) return; modal(`<img src="${img.src}" style="width:100%;border-radius:10px;touch-action:pinch-zoom"><button class="btn ghost" onclick="closeModal()">Tutup</button>`); }
+
+// ---------- pengelola: hubungkan kode tim PREOP (sekali) ----------
+ROUTES.preopkode = async () => {
+  if (S.role !== "dpk") return go("home");
+  shell("📅 Jadwal OK ke Koas", `<div id="pkw">${SK(2)}</div>`);
+  let c = {}; try { c = await api("cekKodePreop", {}); } catch (e) { c = { err: e.message }; }
+  const el = $("#pkw"); if (!el) return;
+  if (!c.boleh) { el.innerHTML = kosong("Khusus pengelola", c.err || "Fitur ini hanya untuk pengelola aplikasi.", "kosong"); return; }
+  el.innerHTML = `<div class="card"><b>Status: ${c.ada ? "✅ Terhubung ke PREOP" : "⏳ Belum terhubung"}</b><p class="small muted" style="margin:6px 0">Tempel <b>kode tim PREOP</b> sekali saja. Server memakainya untuk membuat kunci baca bulanan yang hanya diberikan ke koas gelombang aktif. Kode tim tidak pernah dikirim ke HP koas.</p>
+    <textarea id="pkk" rows="3" placeholder="PREOP-XXXX-XXXX-…"></textarea><button class="btn" onclick="simpanKodePreop()">💾 Simpan kode tim</button>${c.ada ? `<button class="btn ghost" onclick="simpanKodePreop(true)">Putuskan</button>` : ""}</div>
+    <div class="card small">Cara pakai: di aplikasi PREOP (akun dokter) → Akun & pengaturan → <b>📤 Jadwal ke koas: Nyala</b> pada hari jaga. Koas langsung melihat kartu "📅 Jadwal OK" di beranda.</div>`;
+};
+function okNormKode(s) {
+  if (!s) return ""; const m = s.toUpperCase().replace(/\s+/g, "").match(/PREOP(?:-[A-Z0-9]{4}){6}/); if (m) return m[0];
+  const k = s.toLowerCase().match(/kode tim[^\n]*\n\s*\n?([^\n]+)/); let raw = s;
+  if (k && s.length > 60) { const i = s.toLowerCase().indexOf(k[1]); raw = s.substr(i, k[1].length); }
+  const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length >= 10 ? c : "";
+}
+async function simpanKodePreop(putus) {
+  const kode = putus ? "" : okNormKode($("#pkk").value);
+  if (!putus && !kode) return toast("Kode tim tidak dikenali", true);
+  await run(() => api("setKodePreop", { kode })); toast(putus ? "Diputuskan" : "Tersimpan ✓"); render();
 }
