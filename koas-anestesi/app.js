@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.48.0";
+const APP_VERSION = "1.49.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -636,7 +636,7 @@ ROUTES.home = async () => {
       }
       const masuk = (dk.battle || []).filter(b => b.status === "Menunggu" && sameNim(b.lawan, S.nim));
       const bc = $("#btc"); if (bc) bc.innerHTML = masuk.length ? `<button class="next battle" onclick="mainBattle('${masuk[0].id}')"><img class="bthumb" src="battle.webp" alt=""><div><small>Tantangan battle!</small><b>${esc(masuk[0].namaP)} menantangmu</b><span>${masuk.length > 1 ? `+${masuk.length - 1} tantangan lain · ` : ""}5 soal · ketuk untuk terima</span></div><span class="go">›</span></button>` : "";
-      const bb = $("#btBadge"); if (bb) { bb.textContent = masuk.length || ""; bb.style.display = masuk.length ? "" : "none"; }
+      const bb = $("#btBadge"); if (bb) { const tot = masuk.length + (+(bb.dataset.arena || 0) || 0); bb.dataset.koas = masuk.length; bb.textContent = tot || ""; bb.style.display = tot ? "" : "none"; } setTimeout(() => arenaPoll(false), 800);
       const wc = $("#wrc"); if (wc && stasePenutupan(S.gelombang)) wc.innerHTML = `<button class="next wrapped" onclick="go('penutupan')"><span class="ic">🎬</span><div><small>Stase selesai</small><b>Penutupan stase-mu sudah siap</b><span>Lencana terbaik, keterampilan, dan kesan dari dokter</span></div><span class="go">›</span></button>`;
       else if (wc && wrappedSiap(S.gelombang) && !store.get("wrapped_lihat_" + S.nim)) wc.innerHTML = `<button class="next wrapped" onclick="go('wrapped')"><span class="ic">🎞️</span><div><small>Baru!</small><b>Stase Wrapped-mu sudah siap</b><span>Lihat perjalanan 5 minggumu & bagikan ke story</span></div><span class="go">›</span></button>`;
       if (!dariCache) { kabarCard(dk); }
@@ -1650,6 +1650,7 @@ function hitungXP(dk) {
     ["✅", "Makalah ACC", acc * 50],
     ["🎤", "Presentasi selesai", pr * 75],
     ["⚔️", "Battle (main/menang)", bt.length * 5 + menang * 25],
+    ["🧑‍⚕️", "Arena vs penata", S && S.role === "koas" ? arenaXP() : 0],
     ["👏", "Tepuk tangan diterima", (dk.tepukTotal || 0) * 5],
     ["🎯", "Misi mingguan selesai", xpMisi(dk).xp],
     ["🏅", "Achievement", S && S.role === "koas" ? achXP(dk) : 0],
@@ -2497,7 +2498,8 @@ function soalBattle(seed, tg) {
 ROUTES.battle = async () => {
   if (S.role !== "koas") return go("home");
   shell("⚔️ Battle Kuis", `<div class="card bhero"><div class="bimg"><img src="battle.webp" alt="Battle kuis"></div><b>Tantang temanmu!</b><p class="small muted">5 soal yang sama untuk berdua · 20 detik per soal. Skor tertinggi menang — kalau seri, yang lebih cepat menang. Tidak masuk leaderboard, hanya untuk seru-seruan & XP.</p>
-  <button class="btn" onclick="pilihLawan()">⚔️ Tantang teman</button></div><div id="bl">${SK(2)}</div>`);
+  <button class="btn" onclick="pilihLawan()">⚔️ Tantang teman</button></div><div id="arw"></div><div id="bl">${SK(2)}</div>`);
+  arDraw(); arenaPoll(true);
   await live("dashboardKoas", {}, d => {
     const el = $("#bl"); if (!el) return;
     if (!d.battle) { el.innerHTML = `<p class="small muted center">Battle aktif setelah server diperbarui.</p>`; return; }
@@ -2714,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.49.0", "18 Des 2026", [["koas", "🤺", "Arena Penata vs Koas", "Di menu Battle kini ada Arena Penata: tantang penata anestesi dari aplikasi PREOP, atau terima tantangan mereka. 5 soal sama, 30 detik per soal, benar terbanyak menang (seri → tercepat). Ada papan skor bulanan Penata vs Koas. Main +5 XP, menang +25 XP."]]],
   ["1.48.0", "18 Des 2026", [["koas", "📅", "Jadwal OK hari ini", "Pada hari dr. Herry jaga, kartu 📅 Jadwal OK muncul di Beranda: daftar pasien operasi lengkap dengan rencana anestesi, lab, dan foto radiologi/EKG untuk dipelajari. Data hanya untuk belajar — jangan difoto atau disebarkan."]]],
   ["1.47.4", "17 Des 2026", [["semua", "🐞", "Daftar anggota tanpa kotak gulir", "Daftar centang anggota Party kini tampil penuh dan ikut menggulir bersama halaman, sehingga di APK tidak lagi memicu muat ulang saat digeser ke atas."]]],
   ["1.47.3", "17 Des 2026", [["semua", "🐞", "Perbaikan gulir", "Menggulir ke atas di dalam daftar (misalnya daftar anggota Party) tidak lagi memicu muat ulang halaman. Tarik-untuk-muat-ulang juga ditahan bila ada perubahan Party yang belum disimpan."]]],
@@ -4033,4 +4036,178 @@ async function simpanKodePreop(putus) {
   const kode = putus ? "" : okNormKode($("#pkk").value);
   if (!putus && !kode) return toast("Kode tim tidak dikenali", true);
   await run(() => api("setKodePreop", { kode })); toast(putus ? "Diputuskan" : "Tersimpan ✓"); render();
+}
+
+// ================= v1.49: ARENA PENATA vs KOAS (lintas aplikasi, Firebase PREOP · tim/{id}/kuis/arena) =================
+const ARENA = { sec: 30, exp: 3, keyC: {}, busy: false, BZ: null };
+const ARENA_TOPIK = /airway|jalan napas|dosis|henti jantung|syok|kegawatan|pediatri|spinal|obstetri|pulih|survey & trauma/i;
+function arNow() { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+function arB64e(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+async function arHex(s) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); return [...h].map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function arMyId() { let id = store.get("arId_" + S.nim); if (!id) { id = "k" + (await arHex(String(S.nim))).slice(0, 16); store.set("arId_" + S.nim, id); } return id; }
+async function arKey(k) { if (!ARENA.keyC[k.k]) ARENA.keyC[k.k] = await crypto.subtle.importKey("raw", okB64d(k.k), "AES-GCM", false, ["encrypt", "decrypt"]); return ARENA.keyC[k.k]; }
+function arBase(k) { return `https://firestore.googleapis.com/v1/projects/${PREOP_FB.project}/databases/(default)/documents/tim/${k.tim}/kuis/arena`; }
+async function arReq(k, method, path, body, q) {
+  const r = await fetch(arBase(k) + path + "?key=" + PREOP_FB.apiKey + (q || ""), { method, headers: Object.assign({ Authorization: "Bearer " + await okToken() }, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  if (r.status === 404) return null; if (!r.ok) throw new Error("Arena: " + r.status); return r.json();
+}
+function arFields(o) { const f = {}; for (const x in o) f[x] = { stringValue: String(o[x]) }; return { fields: f }; }
+async function arPack(k, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await arKey(k), new TextEncoder().encode(JSON.stringify(o)))), out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return { m: k.bulan, d: arB64e(out) }; }
+async function arOpen(k, b64) { const a = okB64d(b64); return JSON.parse(new TextDecoder().decode(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.subarray(0, 12) }, await arKey(k), a.subarray(12))))); }
+async function arRows(k, coll) {
+  const out = []; let page = "";
+  do {
+    const j = await arReq(k, "GET", coll, null, "&pageSize=300&mask.fieldPaths=m&mask.fieldPaths=d" + (page ? "&pageToken=" + encodeURIComponent(page) : "")); if (!j) break;
+    for (const doc of j.documents || []) { const f = doc.fields || {}, m = f.m && f.m.stringValue, d = f.d && f.d.stringValue; if (!m || !d || m !== k.bulan) continue; try { out.push(await arOpen(k, d)); } catch (e) {} }
+    page = j.nextPageToken || "";
+  } while (page);
+  return out;
+}
+async function arSiap() { if (S.role !== "koas") return null; try { const k = await okKunci(); return k && k.ada && k.tim && k.bulan ? k : null; } catch (e) { return null; } }
+function arWinner(o) { const A = o.ra, B = o.rb; if (!A || !B) return null; if (B.partial && Date.now() - new Date(B.st || o.at).getTime() < 3600e3) return null; if (A.s !== B.s) return A.s > B.s ? "a" : "b"; if (A.ms !== B.ms) return A.ms < B.ms ? "a" : "b"; return "seri"; }
+function arExpired(o) { return !o.rb && Date.now() - new Date(o.at).getTime() > ARENA.exp * 864e5; }
+async function arHello(k) {
+  if (store.get("arHi_" + S.nim) === hariIni()) return;
+  const d = dcGet("dashboardKoas", {}); let lv = 1; try { if (d) lv = hitungXP(d).lv; } catch (e) {}
+  try { await arReq(k, "PATCH", "", arFields({ x: "1" })); await arReq(k, "PATCH", "/u/" + encodeURIComponent(await arMyId()), arFields(await arPack(k, { id: await arMyId(), n: S.nama, r: "koas", lv, at: arNow() }))); store.set("arHi_" + S.nim, hariIni()); } catch (e) {}
+}
+async function arChanged(k) {
+  try { const j = await arReq(k, "GET", "/s/x"); const t = j && j.fields && j.fields.t ? j.fields.t.stringValue : "";
+    if (t && t === store.get("arS_" + S.nim) && Date.now() - (store.get("arAt_" + S.nim) || 0) < 30 * 60000) return false; store.set("arS_" + S.nim, t); return true; } catch (e) { return true; }
+}
+async function arList(k) {
+  const me = await arMyId(), mine = [], sc = { p: 0, k: 0 }, mon = k.bulan;
+  for (const o of await arRows(k, "/d")) {
+    if (!o || !o.a || !o.b) continue;
+    if (String(o.at).slice(0, 7) === mon) { const w = arWinner(o); if (w === "a" || w === "b") { if (o[w].r === "koas") sc.k++; else sc.p++; } }
+    if (o.a.uid === me || o.b.uid === me) mine.push(o);
+  }
+  mine.sort((a, b) => (a.at < b.at ? 1 : -1));
+  store.set("arenas_" + S.nim, mine); store.set("arScore_" + S.nim, sc); store.set("arAt_" + S.nim, Date.now());
+  return mine;
+}
+async function arRefresh(force) { const k = await arSiap(); if (!k) return store.get("arenas_" + S.nim, []); const ch = await arChanged(k); if (!force && !ch) return store.get("arenas_" + S.nim, []); return arList(k); }
+async function arSave(k, o) {
+  await arReq(k, "PATCH", "", arFields({ x: "1" }));
+  await arReq(k, "PATCH", "/d/" + encodeURIComponent(o.id), arFields(await arPack(k, o)));
+  const t = Date.now() + "-" + Math.random().toString(16).slice(2, 6); store.set("arS_" + S.nim, t);
+  try { await arReq(k, "PATCH", "/s/x", arFields({ t })); } catch (e) {}
+  const l = store.get("arenas_" + S.nim, []).filter(x => x.id !== o.id); l.unshift(o); store.set("arenas_" + S.nim, l);
+}
+function arHasilSaya(o, me) { const w = arWinner(o); if (!w) return null; if (w === "seri") return "seri"; return o[w].uid === me ? "menang" : "kalah"; }
+function arKlaim(list, me) {
+  const K = store.get("arKlaim_" + S.nim, {}), msgs = [];
+  for (const o of list) { if (K[o.id]) continue; const h = arHasilSaya(o, me); if (!h) continue;
+    K[o.id] = h; const lawan = o.a.uid === me ? o.b : o.a; msgs.push(`Battle vs penata ${lawan.n}: kamu ${h === "menang" ? "MENANG" : h === "seri" ? "SERI" : "kalah"} (+${5 + (h === "menang" ? 25 : 0)} XP)`); }
+  if (msgs.length) store.set("arKlaim_" + S.nim, K);
+  return msgs;
+}
+function arenaXP() { const K = store.get("arKlaim_" + S.nim, {}), v = Object.values(K); return v.length * 5 + v.filter(h => h === "menang").length * 25; }
+function arMasuk(list, me) { return list.filter(o => o.b.uid === me && o.ra && !o.rb && !arExpired(o)); }
+async function arenaPoll(force) {
+  if (ARENA.busy || S.role !== "koas" || document.hidden) return;
+  ARENA.busy = true;
+  try {
+    const k = await arSiap(); if (!k) return; arHello(k);
+    const list = await arRefresh(force), me = await arMyId(), seen = new Set(store.get("arSeen_" + S.nim, [])), msgs = [];
+    for (const o of arMasuk(list, me)) if (!seen.has(o.id)) { seen.add(o.id); msgs.push(`🤺 Penata ${o.a.n} menantangmu battle!`); }
+    store.set("arSeen_" + S.nim, [...seen].slice(-200));
+    msgs.push(...arKlaim(list, me));
+    if (msgs.length) {
+      if (NATIVE) { try { NATIVE.notify("Arena Penata vs Koas", msgs.join("\n")); } catch (e) {} }
+      else if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification("Arena Penata vs Koas", { body: msgs.join("\n"), icon: "icon-192.png", tag: "arena" })).catch(() => {});
+      toast(msgs[0]); try { syncXP(); } catch (e) {}
+    }
+    arBadge(list, me);
+    if ($("#arw")) arDraw();
+  } catch (e) {} finally { ARENA.busy = false; }
+}
+function arBadge(list, me) {
+  const n = arMasuk(list, me).length, bb = $("#btBadge"); if (!bb) return;
+  const lama = +(bb.dataset.koas || 0) || 0, tot = lama + n; bb.dataset.arena = n; bb.textContent = tot || ""; bb.style.display = tot ? "" : "none";
+}
+setInterval(() => { if (S && S.role === "koas") arenaPoll(false); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S && S.role === "koas") setTimeout(() => arenaPoll(false), 1500); });
+
+// ---------- tampilan di menu Battle ----------
+async function arDraw() {
+  const el = $("#arw"); if (!el) return;
+  const k = await arSiap();
+  if (!k) { el.innerHTML = `<div class="card small muted">🧑‍⚕️ Arena Penata aktif untuk koas gelombang aktif setelah dokter menghubungkan PREOP.</div>`; return; }
+  const me = await arMyId(), list = store.get("arenas_" + S.nim, []), sc = store.get("arScore_" + S.nim, { p: 0, k: 0 });
+  const masuk = arMasuk(list, me), tunggu = list.filter(o => o.a.uid === me && o.ra && !o.rb && !arExpired(o)), main = list.filter(o => o.b.uid === me && o.rb && o.rb.partial && !arWinner(o));
+  const selesai = list.filter(o => arWinner(o)), hangus = list.filter(o => arExpired(o)).slice(0, 5);
+  const lawan = o => (o.a.uid === me ? o.b : o.a);
+  el.innerHTML = `<div class="card arhd"><div class="lbh"><b>🧑‍⚕️ Arena Penata vs Koas</b><span class="small muted">${new Date().toLocaleDateString("id-ID", { month: "long" })}</span></div>
+    <div class="arsc"><div><small>Penata</small><b>${sc.p}</b></div><span>VS</span><div><small>Koas</small><b>${sc.k}</b></div></div>
+    <p class="small muted" style="margin:6px 0 8px">5 soal sama · ${ARENA.sec} detik per soal · benar terbanyak menang, seri → tercepat · tantangan hangus 3 hari.</p>
+    <button class="btn" onclick="arPilih()">🤺 Tantang penata</button></div>
+    ${masuk.length ? `<div class="sec">🔥 Tantangan dari penata</div>${masuk.map(o => `<div class="card brow in">${avatar(o.a.n, 38, o.a.uid)}<div><b>${esc(o.a.n)}</b><span class="small muted">penata · menantangmu</span></div><button class="btn sm" onclick="arMain('${o.id}','b')">Terima</button></div>`).join("")}` : ""}
+    ${main.length ? `<div class="sec">Sedang dimainkan</div>${main.map(o => `<div class="card brow">${avatar(lawan(o).n, 38, lawan(o).uid)}<div><b>vs ${esc(lawan(o).n)}</b><span class="small muted">dianggap kalah bila tidak diselesaikan</span></div></div>`).join("")}` : ""}
+    ${tunggu.length ? `<div class="sec">Menunggu penata</div>${tunggu.map(o => `<div class="card brow">${avatar(o.b.n, 38, o.b.uid)}<div><b>vs ${esc(o.b.n)}</b><span class="small muted">skormu ${o.ra.s}/5 · hangus 3 hari</span></div><span class="bdg amber">menunggu</span></div>`).join("")}` : ""}
+    ${selesai.length ? `<div class="sec">Riwayat arena</div>${selesai.slice(0, 10).map(o => { const h = arHasilSaya(o, me), saya = o.a.uid === me ? o.ra : o.rb, dia = o.a.uid === me ? o.rb : o.ra;
+      return `<div class="card brow">${avatar(lawan(o).n, 38, lawan(o).uid)}<div><b>vs ${esc(lawan(o).n)}</b><span class="small muted">${saya.s}–${dia.s} · ${(saya.ms / 1000).toFixed(1)} vs ${(Math.min(dia.ms, 999999) / 1000).toFixed(1)} detik</span></div><span class="bdg ${h === "menang" ? "green" : h === "kalah" ? "red" : "gray"}">${h}</span></div>`; }).join("")}` : ""}
+    ${hangus.length ? `<p class="small muted">${hangus.length} tantangan hangus (tidak dijawab 3 hari).</p>` : ""}`;
+}
+async function arPilih() {
+  const k = await arSiap(); if (!k) return toast("Arena belum aktif", true);
+  let ps = []; try { const old = Date.now() - 21 * 864e5; ps = (await run(() => arRows(k, "/u"))).filter(o => o.r === "penata" && o.n && new Date(o.at).getTime() > old).sort((a, b) => a.n.localeCompare(b.n)); } catch (e) { return; }
+  if (!ps.length) return modal(`<h3>🤺 Tantang penata</h3><p class="small muted">Belum ada penata yang aktif dalam 21 hari terakhir.</p><button class="btn ghost" onclick="closeModal()">Tutup</button>`);
+  CACHE.arPenata = ps;
+  modal(`<h3>🤺 Tantang penata</h3><p class="small muted" style="margin-top:-4px">Soal dari topik yang sama-sama dipelajari: jalan napas, obat, RJP, syok, kegawatan, pediatri.</p><div class="lawan">${ps.map((p, i) => `<button class="row" onclick="arTantang(${i})">${avatar(p.n, 36, p.id)}<div><b>${esc(p.n)}</b><span class="small muted">Penata · Level ${p.lv || 1}</span></div></button>`).join("")}</div><button class="btn ghost" onclick="closeModal()">Batal</button>`);
+}
+function arSoal() {
+  const acak = a => a.slice().sort(() => Math.random() - .5), n = bankN(hariIni());
+  const pool = acak(SOAL.slice(0, n).map((s, i) => i).filter(i => ARENA_TOPIK.test(SOAL[i].k || ""))).slice(0, 5);
+  return pool.map(i => { const s = SOAL[i], ord = acak([0, 1, 2, 3]); return { q: s.q, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a), e: s.p || "", t: s.k || "" }; });
+}
+async function arTantang(i) {
+  const p = (CACHE.arPenata || [])[i]; if (!p) return; closeModal();
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const o = { ar: 1, id, at: arNow(), sec: ARENA.sec, a: { uid: await arMyId(), n: S.nama, r: "koas" }, b: { uid: p.id, n: p.n, r: "penata" }, q: arSoal() };
+  arMulai(o, "a");
+}
+async function arMain(id, side) {
+  const o = store.get("arenas_" + S.nim, []).find(x => x.id === id); if (!o) return toast("Battle tidak ditemukan", true);
+  if (side === "b") { const k = await arSiap(); if (!k) return; o.rb = { s: 0, ms: 999999, k: [], partial: 1, st: arNow() }; try { await run(() => arSave(k, o)); } catch (e) { return; } }
+  arMulai(o, side);
+}
+function arMulai(o, side) {
+  const lawan = side === "a" ? o.b : o.a;
+  ARENA.BZ = { o, side, i: 0, benar: 0, ms: 0, k: [], timer: null, t0: 0 };
+  shell("🤺 Arena Penata", `<div id="arz"><div class="card center bstart"><div class="bimg"><img src="battle.webp" alt=""></div><div class="vsrow">${avatar(S.nama, 50, S.nim)}<span class="vs">VS</span>${avatar(lawan.n, 50, lawan.uid)}</div><h3>vs ${esc(lawan.n)} <small class="muted">(penata)</small></h3>
+    <p class="small muted">5 soal · ${o.sec || ARENA.sec} detik per soal · keluar aplikasi = soal gugur. ${side === "b" ? "Keluar di tengah = kalah." : "Tidak bisa diulang."}</p><button class="btn" onclick="arSoalTampil()">Mulai! 🤺</button></div></div>`);
+}
+function arSoalTampil() {
+  const Z = ARENA.BZ; if (!Z) return; const s = Z.o.q[Z.i], sec = Z.o.sec || ARENA.sec;
+  $("#arz").innerHTML = `<div class="prog"><div style="width:${Z.i * 20}%"></div></div><div class="kzt"><span class="small muted">🤺 Soal ${Z.i + 1} dari 5</span><b id="arw2">${sec}</b></div><div class="ktb"><div id="arb"></div></div>
+    <div class="card"><div class="kq">${esc(s.q)}</div>${s.o.map((o, j) => `<button class="opt" onclick="arJawab(${j})"><b>${"ABCD"[j]}</b> ${esc(o)}</button>`).join("")}</div>`;
+  Z.t0 = Date.now(); const akhir = Z.t0 + sec * 1000, idx = Z.i; clearInterval(Z.timer);
+  Z.timer = setInterval(() => {
+    if (!ARENA.BZ || ARENA.BZ.i !== idx || !$("#arw2")) return clearInterval(Z.timer);
+    const sisa = Math.max(0, (akhir - Date.now()) / 1000); $("#arw2").textContent = Math.ceil(sisa); $("#arw2").className = sisa <= 5 ? "hot" : ""; $("#arb").style.width = (sisa / sec * 100) + "%";
+    if (sisa <= 0) { toast("⏱️ Waktu habis"); arJawab(-1); }
+  }, 200);
+}
+function arJawab(j) {
+  const Z = ARENA.BZ; if (!Z || Z.k[Z.i] !== undefined || Z.i >= 5) return;
+  clearInterval(Z.timer); const sec = Z.o.sec || ARENA.sec;
+  Z.ms += j === -1 ? sec * 1000 : Math.min(sec * 1000, Date.now() - Z.t0); Z.k[Z.i] = j; if (j === Z.o.q[Z.i].a) Z.benar++;
+  Z.i++; Z.i < 5 ? arSoalTampil() : arSelesai();
+}
+document.addEventListener("visibilitychange", () => { const Z = ARENA.BZ; if (document.hidden && Z && Z.timer && Z.i < 5 && $("#arw2")) { arJawab(-1); setTimeout(() => toast("🚫 Keluar aplikasi — soal tadi gugur", true), 300); } });
+async function arSelesai() {
+  const Z = ARENA.BZ, o = Z.o, me = await arMyId(), hasil = { s: Z.benar, ms: Z.ms, k: Z.k };
+  if (Z.side === "a") o.ra = hasil; else o.rb = hasil;
+  const k = await arSiap(); if (!k) return toast("Arena belum aktif", true);
+  try { await run(() => arSave(k, o)); } catch (e) { return; }
+  const bahas = o.q.map((s, i) => `<div class="card rv ${Z.k[i] === s.a ? "ok" : "no"}"><div class="kq">${esc(s.q)}</div><div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div>${s.e ? `<div class="kexp ok" style="margin-top:6px">${esc(s.e)}</div>` : ""}</div>`).join("");
+  let head;
+  if (Z.side === "b") {
+    const h = arHasilSaya(o, me), lawan = o.a; arKlaim([o], me); try { syncXP(); } catch (e) {}
+    head = `<div class="card center bres ${h}">${h === "seri" ? `<div style="font-size:54px">🤝</div>` : `<img class="resimg" src="${h}.webp" alt="">`}<h3>${h === "menang" ? "Kamu MENANG atas penata!" : h === "kalah" ? "Penata menang kali ini…" : "Seri!"}</h3><p><b>${Z.benar}/5</b> vs ${o.ra.s}/5 · ${(Z.ms / 1000).toFixed(1)} vs ${(o.ra.ms / 1000).toFixed(1)} detik</p><p class="small muted">vs ${esc(lawan.n)} · +${5 + (h === "menang" ? 25 : 0)} XP</p></div>`;
+    if (h === "menang") setTimeout(konfeti, 300);
+  } else head = `<div class="card center"><div style="font-size:48px">⏳</div><h3>Skormu ${Z.benar}/5</h3><p class="small muted">Tantangan terkirim ke penata ${esc(o.b.n)}. Kamu dapat notifikasi saat dia selesai (hangus bila tidak dijawab 3 hari).</p></div>`;
+  ARENA.BZ = null;
+  $("#arz").innerHTML = head + `<div class="sec">📖 Pembahasan</div>${bahas}<button class="btn ghost" onclick="goReplace('battle')">Kembali ke Battle</button>`;
 }
