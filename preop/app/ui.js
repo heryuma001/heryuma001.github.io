@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.15.2';
 const CHANGELOG = {
+  '1.15.2': ['🤫 Ikon lencana rahasia|Enam lencana rahasia sekarang punya gambar sendiri. Gambarnya baru terlihat setelah lencana didapat.'],
   '1.15.1': ['🇬🇧 Nama lencana berbahasa Inggris|Contoh: Unstoppable → Rampage → Godlike, Monthly Champion → Dynasty → Emperor, Centurion → Elite Five Hundred → Thousand Strong, First Blood → Duelist → Warlord. Penjelasan syaratnya tetap berbahasa Indonesia.'],
   '1.15.0': ['⭐ Lencana bertingkat|14 lencana sekarang bisa naik tingkat ★ → ★★ → ★★★, dan namanya ikut berubah. Contoh: Tak Terkalahkan → Rampage → Godlike, Juara Bulanan → Dinasti → Kaisar, Seratus Benar → Lima Ratus Benar → Seribu Benar.', '🔍 Ketuk lencana untuk detail|Ada kelangkaan (Rare, Epic, Legendary), syarat, progres ke tingkat berikutnya, dan tangga tingkatnya.', '🤫 6 lencana rahasia|Tersembunyi sampai kamu mendapatkannya. Ketuk ❓ untuk petunjuk.'],
   '1.14.2': ['💠 Bingkai Mythical beranimasi|Honor: cincin merah-emas berputar dengan mahkota. Glory: sinar matahari berputar dengan api. Immortal: cincin kosmik dengan bintang yang mengorbit.'],
@@ -561,7 +562,7 @@ function achDetail(i, s, ach, achT, mine) {
   ov.querySelector('.btn').onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; document.body.appendChild(ov);
 }
 function bindAch(root, s, ach, achT, mine) { root.querySelectorAll('[data-ai]').forEach(b => (b.onclick = () => achDetail(+b.dataset.ai, s, ach, achT, mine))); }
-const ACH_IMG_N = 25;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
+const ACH_IMG_N = 31;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
 function checkAch() {
   if (Acc.isDoc()) return; const s = Q.get(), nw = [], up = []; s.achT = s.achT || {}; let ch = false;
