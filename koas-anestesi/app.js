@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.49.0";
+const APP_VERSION = "1.49.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2716,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.49.1", "18 Des 2026", [["koas", "🖼️", "Papan skor Arena bergambar", "Kartu papan skor Koas vs Penata di menu Battle kini memakai gambar arena: koas di kiri, penata di kanan, skor di tengah bawah."]]],
   ["1.49.0", "18 Des 2026", [["koas", "🤺", "Arena Penata vs Koas", "Di menu Battle kini ada Arena Penata: tantang penata anestesi dari aplikasi PREOP, atau terima tantangan mereka. 5 soal sama, 30 detik per soal, benar terbanyak menang (seri → tercepat). Ada papan skor bulanan Penata vs Koas. Main +5 XP, menang +25 XP."]]],
   ["1.48.0", "18 Des 2026", [["koas", "📅", "Jadwal OK hari ini", "Pada hari dr. Herry jaga, kartu 📅 Jadwal OK muncul di Beranda: daftar pasien operasi lengkap dengan rencana anestesi, lab, dan foto radiologi/EKG untuk dipelajari. Data hanya untuk belajar — jangan difoto atau disebarkan."]]],
   ["1.47.4", "17 Des 2026", [["semua", "🐞", "Daftar anggota tanpa kotak gulir", "Daftar centang anggota Party kini tampil penuh dan ikut menggulir bersama halaman, sehingga di APK tidak lagi memicu muat ulang saat digeser ke atas."]]],
@@ -4139,7 +4140,7 @@ async function arDraw() {
   const selesai = list.filter(o => arWinner(o)), hangus = list.filter(o => arExpired(o)).slice(0, 5);
   const lawan = o => (o.a.uid === me ? o.b : o.a);
   el.innerHTML = `<div class="card arhd"><div class="lbh"><b>🧑‍⚕️ Arena Penata vs Koas</b><span class="small muted">${new Date().toLocaleDateString("id-ID", { month: "long" })}</span></div>
-    <div class="arsc"><div><small>Penata</small><b>${sc.p}</b></div><span>VS</span><div><small>Koas</small><b>${sc.k}</b></div></div>
+    <div class="arbg"><div class="arsc"><div><small>Koas</small><b>${sc.k}</b></div><span>VS</span><div><small>Penata</small><b>${sc.p}</b></div></div></div>
     <p class="small muted" style="margin:6px 0 8px">5 soal sama · ${ARENA.sec} detik per soal · benar terbanyak menang, seri → tercepat · tantangan hangus 3 hari.</p>
     <button class="btn" onclick="arPilih()">🤺 Tantang penata</button></div>
     ${masuk.length ? `<div class="sec">🔥 Tantangan dari penata</div>${masuk.map(o => `<div class="card brow in">${avatar(o.a.n, 38, o.a.uid)}<div><b>${esc(o.a.n)}</b><span class="small muted">penata · menantangmu</span></div><button class="btn sm" onclick="arMain('${o.id}','b')">Terima</button></div>`).join("")}` : ""}
