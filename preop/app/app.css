@@ -256,3 +256,9 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 .pvkh{font-size:.72rem;font-weight:800;letter-spacing:.08em;opacity:.85}
 .pvks{display:flex;justify-content:center;align-items:center;gap:18px;margin:6px 0 10px}.pvks span{display:flex;flex-direction:column;font-size:.75rem;opacity:.9}.pvks b{font-size:1.9rem;line-height:1}.pvks i{font-size:1.5rem;font-style:normal;opacity:.6}
 .btn.kgo{background:#f5b700;color:#1b1b1b;width:100%}
+
+.pvk{padding:0;overflow:hidden}.pvk .btn.kgo{margin:10px;width:calc(100% - 20px)}
+.pvkimg{position:relative;aspect-ratio:1200/499;background:#0f3d3e url(pvk.webp) center/cover;display:flex;flex-direction:column;justify-content:space-between;padding:8px 0 10px}
+.pvkimg .pvkh{display:inline-block;align-self:center;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:10px;opacity:1}
+.pvkimg .pvks{margin:0;gap:14px;text-shadow:0 2px 6px #000,0 0 12px rgba(0,0,0,.8)}
+.pvkimg .pvks i{font-weight:900;font-size:1.1rem;opacity:1;color:#fff;background:linear-gradient(90deg,#3aa0ff,#f5b700);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}

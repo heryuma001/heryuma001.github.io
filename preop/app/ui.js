@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.13.1';
 const CHANGELOG = {
+  '1.13.1': ['🖼 Kartu Penata vs Koas bergambar|Papan skor Penata vs Koas di menu Duel sekarang memakai gambar arena: penata di kiri, koas di kanan.'],
   '1.13.0': ['🎓 Battle Penata vs Koas|Di menu Duel ada tombol Tantang koas. Koas yang sedang stase juga bisa menantang penata dari aplikasi Koas Anestesi. Tetap 5 soal yang sama dari topik yang dipelajari bersama.', '🔔 Notifikasi tantangan|Tantangan dan hasil battle dari koas muncul sebagai notifikasi dan angka merah di ubin Duel.', '📊 Skor Penata vs Koas|Papan skor bulanan: berapa kali penata menang lawan koas, dan sebaliknya.'],
   '1.12.0': ['📤 Jadwal ke koas (akun dokter)|Di Akun & pengaturan ada tombol Jadwal ke koas: Nyala/Mati. Jadwal OK hari ini tampil di aplikasi Koas Anestesi untuk belajar, terenkripsi, otomatis mati besok.'],
   '1.11.1': ['🖼 11 lencana baru bergambar|Darah Pertama sampai Penjaga Malam sekarang punya gambar lencana sendiri.'],
@@ -926,7 +927,7 @@ async function pageDuel(sub) {
     const sc = LS.get('arenaScore', { p: 0, k: 0 });
     main.innerHTML = `<div class="arenahd ${ARENA_IMG ? 'img' : ''}"><small>⚔ ARENA DUEL ⚔</small><b>${s.dw || 0}<i>menang</i></b><b>${s.dd || 0}<i>seri</i></b><b>${s.dl || 0}<i>kalah</i></b></div>
       <button class="btn duelgo" id="dg">⚔ Tantang penata</button>
-      <div class="card pvk"><div class="pvkh">🎓 PENATA vs KOAS · ${esc(monthLabelShort())}</div><div class="pvks"><span><b>${sc.p}</b>Penata</span><i>:</i><span><b>${sc.k}</b>Koas</span></div><button class="btn kgo" id="dk">🎓 Tantang koas</button></div>
+      <div class="card pvk"><div class="pvkimg"><div class="pvkh">🎓 PENATA vs KOAS · ${esc(monthLabelShort())}</div><div class="pvks"><span><b>${sc.p}</b>Penata</span><i>VS</i><span><b>${sc.k}</b>Koas</span></div></div><button class="btn kgo" id="dk">🎓 Tantang koas</button></div>
       <p class="mu">${DUEL_N} soal sama, ${DUEL_SEC} detik per soal. Benar terbanyak menang; seri → yang lebih cepat menang. Menang +${DUEL_XP.w} XP, seri +${DUEL_XP.d}, kalah +${DUEL_XP.l}. Sekali mulai tidak bisa diulang. Tantangan hangus setelah ${DUEL_EXP} hari.</p>
       ${inc.length ? `<div class="sec">🔥 Tantangan masuk</div>${inc.map(o => vsRow(o, `<button class="btn sm" data-acc="${o.id}">Terima ⚔</button>`)).join('')}` : ''}
       ${wait.length ? `<div class="sec">⏳ Menunggu lawan</div>${wait.map(o => vsRow(o, `<span class="dchip">${Duel.side(o) === 'a' ? 'skor kamu ' + o.ra.s + '/' + DUEL_N : 'berlangsung'}</span>`)).join('')}` : ''}
