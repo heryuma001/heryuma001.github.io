@@ -179,3 +179,11 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 .pstat{display:flex;gap:8px;margin:10px 0}.pstat span{flex:1;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 2px;font-size:.7rem;color:var(--mu)}.pstat b{display:block;font-size:1.1rem;color:var(--tx)}
 .lvcard.doc{background:radial-gradient(circle at 50% 20%,#7a5208,#1a1203 75%)}
 .who,.pd,[data-n]{cursor:pointer}
+
+.xpb{margin-top:8px;text-align:left}.xpb-tr{position:relative;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.xpb-tr i{display:block;height:100%;width:var(--w,0);background:linear-gradient(90deg,#6a2bd9,#12c8e0);border-radius:6px;animation:xpfill 1s ease-out}
+.xpb-tr u{position:absolute;top:0;height:100%;background:#ffe27a;box-shadow:0 0 8px #ffd166;animation:xpglow 1.2s ease-in-out infinite alternate}
+.xpb-tx{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:.74rem;margin-top:4px;color:var(--mu)}.xpb-tx b{color:var(--tx)}
+.xpb.dk .xpb-tr{background:#ffffff33}.xpb.dk .xpb-tr i{background:linear-gradient(90deg,#ffd166,#ff9f1c)}.xpb.dk .xpb-tx{color:#e3e0ff}.xpb.dk .xpb-tx b{color:#fff}
+.xpb.max .xpb-tr i{background:linear-gradient(90deg,#ffd166,#ff5fa2,#12c8e0)}
+@keyframes xpfill{from{width:0}}@keyframes xpglow{from{opacity:.55}to{opacity:1}}
