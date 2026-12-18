@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.11.1';
 const CHANGELOG = {
+  '1.11.1': ['🖼 11 lencana baru bergambar|Darah Pertama sampai Penjaga Malam sekarang punya gambar lencana sendiri.'],
   '1.11.0': ['🎖 11 lencana baru|Darah Pertama, Kilat, Tak Terkalahkan, Gladiator (duel); Pemburu Boss, Berlian Pertama, Serba Bisa (boss & penguasaan); Podium Bulanan, Dinasti, Perfeksionis, Penjaga Malam. Total sekarang 25 lencana.', '🔓 Ada yang langsung terbuka|Lencana dari data lama (boss, penguasaan topik, kuis sempurna, Hall of Fame) langsung terbuka kalau syaratnya sudah terpenuhi. Kilat dan Tak Terkalahkan dihitung mulai duel berikutnya.'],
   '1.10.1': ['🏟 Arena duel bergambar|Layar duel dan VS sekarang memakai latar arena kamar operasi.', '👑 Lencana baru bergambar|Lencana Juara Bulanan dan Duelis punya gambar sendiri, begitu juga mahkota di Hall of Fame.', '🔧 Perbaikan duel|Kalau keluar dari layar duel di tengah permainan, soal duel tidak lagi muncul menimpa halaman lain.'],
   '1.10.0': ['🤺 Duel 1 lawan 1|Tantang sesama penata dari menu Duel. Kalian menjawab 5 soal yang sama, 30 detik per soal. Benar lebih banyak menang; kalau seri, yang lebih cepat menang. Pemenang +30 XP, seri +15, kalah tetap +5.', '📆 Musim bulanan|Peringkat sekarang punya tab Bulan ini. Juara 1 tiap bulan diabadikan di Hall of Fame dan dapat lencana 👑 Juara Bulanan.', '🎉 Naik level layar penuh|Naik level sekarang dirayakan dengan animasi layar penuh dan bingkai avatar baru.', '🖼 Bingkai avatar sesuai level|Mulai Lv 2 avatar punya bingkai: Perunggu, Perak, Emas, Zamrud, Rubi, Ametis, sampai Pelangi Mythic. Terlihat di semua tempat.', '🌅 Sapaan sesuai waktu|Kartu sambutan berganti warna pagi, siang, sore, dan malam.', '📳 Getar saat menjawab|HP Android bergetar pendek kalau benar, dua kali kalau salah. Bisa dimatikan di menu Akun.', '📊 Rekap tim untuk dokter|Aktivitas 6 minggu, peta 17 topik, penata yang perlu disapa, dan rincian per penata.'],
@@ -483,7 +484,7 @@ const ACH = [
   ['dynasty', 'Dinasti', 'Juara bulanan 3 kali', '👑', s => (s.mch || []).length >= 3],
   ['perfect', 'Perfeksionis', '10 kali kuis 5/5 sempurna', '💎', s => (s.flaw || 0) >= 10],
   ['night', 'Penjaga Malam', 'Selesaikan kuis jam 00.00–04.00', '🌙', s => !!s.night]];
-const ACH_IMG_N = 14;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
+const ACH_IMG_N = 25;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
 function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
 function achPopup(list) {
