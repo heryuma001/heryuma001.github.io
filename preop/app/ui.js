@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.4.2';
 const CHANGELOG = {
+  '1.4.2': ['👤 Kartu profil di beranda: ketuk untuk ganti avatar', '🖼 36 avatar baru: tim OK, hewan, dan karakter'],
   '1.4.1': ['🖼 36 avatar baru: tim OK, hewan, dan karakter (robot, samurai, ninja, dll.)', '👑 Avatar khusus dokter dengan bingkai emas'],
   '1.4.0': ['🖼 Foto profil: pilih avatar di menu Akun', '💡 Tips anestesi harian', '🏆 Juara kuis minggu ini', '📢 Pengumuman dari dokter', '📊 Statistik operasi 7 hari', '🎖 Logo level di daftar petugas'],
   '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
@@ -205,7 +206,9 @@ async function pageHome() {
   try { for (const d of days) { if (!LS.get('stats', {})[d]) Extra.recordDay(d, await IDB.get('day:' + d)); } } catch (e) {}
   if (!window._tips) try { window._tips = await (await fetch('tips.json?v=' + APP_VERSION)).json(); } catch (e) { window._tips = []; }
   const news = LS.get('pengumuman', null), juara = LS.get('juara', []);
-  let h0 = (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
+  const me = Acc.me() || {}, myAv = Extra.avatarOf(me.uid, me.name), myQ = Q.get(), myLv = lvIdx(myQ.xp);
+  let h0 = `<div class="card mecard" onclick="go('#/profil')">${avatar(myAv, me.name, 54)}<div class="grow"><div class="b">Halo, ${esc((me.name || '').split(' ')[0] || 'kawan')} 👋</div><div class="row mu" style="gap:4px"><img src="lv${myLv + 1}.png" style="width:22px;height:22px" alt="">Lv ${myLv + 1} · ${LEVELS[myLv][1]} · ${myQ.xp} XP</div>${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><span class="mu" style="font-size:1.4rem">›</span></div>`
+    + (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
     + (hasToday ? dutyCard() : '')
     + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
     + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}">${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '');
