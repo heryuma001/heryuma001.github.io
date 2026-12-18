@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.14.1';
+const APP_VERSION = '1.14.2';
 const CHANGELOG = {
+  '1.14.2': ['💠 Bingkai Mythical beranimasi|Honor: cincin merah-emas berputar dengan mahkota. Glory: sinar matahari berputar dengan api. Immortal: cincin kosmik dengan bintang yang mengorbit.'],
   '1.14.1': ['🎖 Ikon tingkat Mythical|Mythical Honor, Mythical Glory, dan Mythical Immortal sekarang punya lencana sendiri: ETT bermahkota, mesin anestesi berapi emas, dan otak kosmik dengan gelombang EEG.'],
   '1.14.0': ['⭐ Bintang Mythic|Setelah Mythic, tiap 200 XP dapat 1 bintang ★, tanpa batas. Bar XP menunjukkan jarak ke bintang berikutnya.', '👑 3 tingkat baru|Mythical Honor (★25), Mythical Glory (★50), dan Mythical Immortal (★100), masing-masing dengan bingkai avatar baru: Mahkota Honor, Api Glory, Kosmik Immortal.'],
   '1.13.1': ['🖼 Kartu Penata vs Koas bergambar|Papan skor Penata vs Koas di menu Duel sekarang memakai gambar arena: penata di kiri, koas di kanan.'],
@@ -68,7 +69,12 @@ const AV_BG = ['#3a3fd4,#12c8e0', '#6a2bd9,#c43fe8', '#0aa6c4,#3a3fd4', '#e36414
 const FRAMES = ['', 'Perunggu', 'Perak', 'Emas', 'Zamrud', 'Rubi', 'Ametis', 'Pelangi Mythic', 'Mahkota Honor', 'Api Glory', 'Kosmik Immortal'];
 function lvOfName(name) { if (!name || isDrName(name)) return -1; const me = Acc.me(); if (me && !Acc.isDoc() && norm(me.name || '') === norm(name)) return lvIdx(Q.get().xp); const v = LS.get('lvByName', {})[norm(name)]; return v == null ? -1 : +v; }
 function buzz(p) { if (!LS.get('buzz', true)) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
-function avatar(av, name, px, lvF) {
+function avatar(av, name, px, lvF) {   // v1.14.2: Lv 9+ dibungkus bingkai ornamen (fx8–fx10)
+  const h = avatar0(av, name, px, lvF), lv = lvF != null ? lvF : lvOfName(name); px = px || 40;
+  if (lv < 8 || +av === AV_DR) return h;
+  return `<span class="avx fx${Math.min(10, lv)}${px < 34 ? ' sm' : ''}" style="--p:${px}px">${h}${lv >= 10 ? '<i></i>' : ''}</span>`;
+}
+function avatar0(av, name, px, lvF) {
   px = px || 40; const i = av == null ? -1 : +av;
   if (i === AV_DR) return `<img class="av avdr" src="avatar_dr.webp" style="width:${px}px;height:${px}px" alt="">`;
   const lv = lvF != null ? lvF : lvOfName(name), lf = lv > 0 ? ' lf' + Math.min(10, lv) : '';

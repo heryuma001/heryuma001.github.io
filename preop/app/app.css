@@ -270,6 +270,24 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 @keyframes frhonor{0%,100%{box-shadow:0 0 0 3px #b3122e,0 0 12px #ffd166}50%{box-shadow:0 0 0 3px #ffd166,0 0 20px #b3122e}}
 @keyframes frglory{0%,100%{box-shadow:0 0 0 3px #ff4500,0 0 14px #ffb000,0 0 24px rgba(255,69,0,.5)}50%{box-shadow:0 0 0 3px #ffd166,0 0 22px #ff4500,0 0 32px rgba(255,176,0,.6)}}
 @keyframes frimm{0%{box-shadow:0 0 0 3px #7b2ff7,0 0 18px #00e5ff,0 0 30px #7b2ff7}25%{box-shadow:0 0 0 3px #00e5ff,0 0 18px #ff3df2,0 0 30px #00e5ff}50%{box-shadow:0 0 0 3px #ff3df2,0 0 18px #ffd166,0 0 30px #ff3df2}75%{box-shadow:0 0 0 3px #ffd166,0 0 18px #7b2ff7,0 0 30px #ffd166}100%{box-shadow:0 0 0 3px #7b2ff7,0 0 18px #00e5ff,0 0 30px #7b2ff7}}
-.avring.r8{background:conic-gradient(#b3122e,#ffd166,#7a0c1f,#fff2b0,#b3122e);animation:spin 5s linear infinite}.avring.r8 .av{animation:spin 5s linear infinite reverse}
-.avring.r9{background:conic-gradient(#ff4500,#ffb000,#ffd166,#ff6a00,#ff4500);animation:spin 3s linear infinite}.avring.r9 .av{animation:spin 3s linear infinite reverse}
-.avring.r10{background:conic-gradient(#7b2ff7,#00e5ff,#ff3df2,#ffd166,#7b2ff7);animation:spin 2.5s linear infinite}.avring.r10 .av{animation:spin 2.5s linear infinite reverse}
+.avring.r8{background:conic-gradient(#b3122e,#ffd166,#7a0c1f,#fff2b0,#b3122e)}
+.avring.r9{background:conic-gradient(#ff4500,#ffb000,#ffd166,#ff6a00,#ff4500)}
+.avring.r10{background:conic-gradient(#7b2ff7,#00e5ff,#ff3df2,#ffd166,#7b2ff7)}
+/* v1.14.2 bingkai ornamen Lv 9–11 */
+.avx{position:relative;display:inline-flex;flex:none;isolation:isolate;vertical-align:middle}
+.avx>.av{position:relative;z-index:1}
+.avx::before{content:'';position:absolute;border-radius:50%;z-index:0;pointer-events:none}
+.avx::after{position:absolute;left:50%;z-index:2;line-height:1;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.avx.sm::after{display:none}
+.fx8::before{inset:calc(var(--p) * -.13);background:repeating-conic-gradient(#ffd166 0 10deg,#b3122e 10deg 20deg);-webkit-mask:radial-gradient(closest-side,transparent 76%,#000 79%);mask:radial-gradient(closest-side,transparent 76%,#000 79%);animation:spin 9s linear infinite;box-shadow:0 0 12px rgba(255,209,102,.6)}
+.fx8::after{content:'👑';top:calc(var(--p) * -.36);font-size:calc(var(--p) * .4)}
+.fx9::before{inset:calc(var(--p) * -.3);background:repeating-conic-gradient(rgba(255,176,0,.95) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(closest-side,transparent 62%,#000 66%,transparent 100%);mask:radial-gradient(closest-side,transparent 62%,#000 66%,transparent 100%);animation:spin 7s linear infinite}
+.fx9::after{content:'🔥';top:calc(var(--p) * -.4);font-size:calc(var(--p) * .42);animation:flick 1.2s ease-in-out infinite}
+@keyframes flick{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.15) translateY(-2px)}}
+.fx10::before{inset:calc(var(--p) * -.14);background:conic-gradient(#7b2ff7,#00e5ff,#ff3df2,#ffd166,#7b2ff7);-webkit-mask:radial-gradient(closest-side,transparent 74%,#000 78%);mask:radial-gradient(closest-side,transparent 74%,#000 78%);animation:spin 3s linear infinite;filter:drop-shadow(0 0 6px #b26bff)}
+.fx10::after{content:'🌟';top:calc(var(--p) * -.36);font-size:calc(var(--p) * .38)}
+.fx10>i{position:absolute;inset:calc(var(--p) * -.3);border-radius:50%;border:1px dashed rgba(180,220,255,.45);z-index:2;pointer-events:none;animation:spin 5s linear infinite}
+.fx10>i::before,.fx10>i::after{content:'✦';position:absolute;color:#fff;font-size:calc(var(--p) * .18);text-shadow:0 0 6px #00e5ff,0 0 10px #ff3df2;line-height:1}
+.fx10>i::before{top:-.5em;left:50%}.fx10>i::after{bottom:-.5em;left:42%}
+.avx.sm>i{display:none}
+.avring.r8,.avring.r9,.avring.r10{padding:2px;overflow:visible}
