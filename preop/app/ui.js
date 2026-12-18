@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.15.2';
+const APP_VERSION = '1.16.0';
 const CHANGELOG = {
+  '1.16.0': ['⚔ Arena untuk dokter|Ubin baru di Beranda dokter. Isinya papan skor Penata vs Koas bulan ini, daftar semua pertandingan (penata vs koas dan antar penata) lengkap dengan skor, waktu, dan pemenangnya, plus penata paling sering menang dan koas paling tangguh.'],
   '1.15.2': ['🤫 Ikon lencana rahasia|Enam lencana rahasia sekarang punya gambar sendiri. Gambarnya baru terlihat setelah lencana didapat.'],
   '1.15.1': ['🇬🇧 Nama lencana berbahasa Inggris|Contoh: Unstoppable → Rampage → Godlike, Monthly Champion → Dynasty → Emperor, Centurion → Elite Five Hundred → Thousand Strong, First Blood → Duelist → Warlord. Penjelasan syaratnya tetap berbahasa Indonesia.'],
   '1.15.0': ['⭐ Lencana bertingkat|14 lencana sekarang bisa naik tingkat ★ → ★★ → ★★★, dan namanya ikut berubah. Contoh: Tak Terkalahkan → Rampage → Godlike, Juara Bulanan → Dinasti → Kaisar, Seratus Benar → Lima Ratus Benar → Seribu Benar.', '🔍 Ketuk lencana untuk detail|Ada kelangkaan (Rare, Epic, Legendary), syarat, progres ke tingkat berikutnya, dan tangga tingkatnya.', '🤫 6 lencana rahasia|Tersembunyi sampai kamu mendapatkannya. Ketuk ❓ untuk petunjuk.'],
@@ -785,7 +786,7 @@ async function pageHome() {
   const nm = esc((me.name || '').replace(/^dr\.?\s*/i, '').split(' ')[0] || 'kawan'), dp = dayPart();
   const sub = doc ? `<div class="sub drt">${drBadge(22)}<b>Dokter Anestesi</b></div>` : `<div class="sub"><img src="${lvIcon(myLv)}" alt="">Lv ${myLv + 1} · ${LEVELS[myLv][1]}${starTxt(myQ.xp)}${stk ? ` · <span class="streak">🔥 ${stk}</span>` : ''}</div>${xpBar(myQ.xp, { dark: 1 })}`;
   let h = (BANNER_IMG ? '<img src="banner.webp" class="banner" alt="">' : '') + `<div class="welcome tp-${dp[0]} ${doc ? 'doc' : ''}" onclick="go('#/profil')"><span class="avring ${doc ? '' : 'r' + myLv}">${avatar(myAv, me.name, 62)}</span><div class="grow"><div class="hi">${dp[2]} ${dp[1]}, ${doc ? 'dr. ' : ''}${nm}</div>${sub}${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><div class="wk"><b>${nToday}</b>operasi<br>hari ini</div>${CAPNO}<span class="capl">EtCO₂</span></div>`;
-  h += doc ? tiles([['📅', 'Jadwal', '#/jadwal', 0], ['📥', 'Impor chat', 'impor', 0], ['📈', 'Rekap tim', '#/eval', 0], ['🏆', 'Peringkat tim', '#/rank', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0], ['👹', 'Boss minggu ini', 'bossinfo', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]])
+  h += doc ? tiles([['📅', 'Jadwal', '#/jadwal', 0], ['📥', 'Impor chat', 'impor', 0], ['📈', 'Rekap tim', '#/eval', 0], ['⚔', 'Arena', '#/arena', 0], ['🏆', 'Peringkat tim', '#/rank', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0], ['👹', 'Boss minggu ini', 'bossinfo', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]])
     : tiles([['📅', 'Jadwal', '#/jadwal', 0], ['🎯', 'Kuis', '#/kuis', 0], ['👹', 'Boss', 'boss', myQ.boss[week()] ? 0 : '!'], ['🤺', 'Duel', '#/duel', duelBadge()], ['🏆', 'Peringkat', '#/rank', 0], ['🏛', 'Hall of Fame', '#/rank/hof', 0], ['🎖', 'Lencana', '#/ach', 0], ['🆘', 'Darurat', '#/darurat', 0]], 4);
   h += (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
     + hofCard() + (hasToday ? dutyCard() : '') + (await jadwalCard(days))
@@ -931,6 +932,10 @@ const Duel = {
     }
     out.sort((a, b) => (a.at < b.at ? 1 : -1)); LS.set('duels', out); return out;
   },
+  async all() {   // v1.16 untuk dokter: semua duel antar penata (tanpa menghapus)
+    const out = []; for (const [, d] of await FS.list('/kuis/duel/d', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); if (o.a && o.b) out.push(o); } catch (e) {} }
+    return out;
+  },
   async save(o) { await FS.put('/kuis/duel', { x: '1' }); await FS.put('/kuis/duel/d/' + encodeURIComponent(o.id), { d: await seal(enc.encode(JSON.stringify(o))) }); FS.stamp('duel', todayIso()); },
   expired(o) { return !o.rb && Date.now() - new Date(o.at).getTime() > DUEL_EXP * 864e5; },
   winner(o) { const A = o.ra, B = o.rb; if (!A || !B) return null; if (B.partial && Date.now() - new Date(B.st || o.at).getTime() < 3600e3) return null; if (A.s !== B.s) return A.s > B.s ? 'a' : 'b'; if (A.ms !== B.ms) return A.ms < B.ms ? 'a' : 'b'; return 'seri'; },
@@ -1012,6 +1017,41 @@ async function arenaPoll(force) {   // dipanggil tiap ±1 menit: 1 baca penanda,
   return msgs;
 }
 function duelRes(o) { const sd = Duel.side(o), mine = o['r' + sd], th = o['r' + (sd === 'a' ? 'b' : 'a')]; return `${mine ? mine.s : '-'} : ${th ? th.s : '?'}`; }
+async function pageArena() {   // v1.16: ringkasan semua pertandingan (akun dokter)
+  setTitle('⚔ Arena', true); main.innerHTML = '<p class="mu">Memuat pertandingan…</p>';
+  let all = [];
+  try { const [d, a] = await Promise.all([Duel.all(), Arena.rows('/kuis/arena/d').then(r => r.map(x => Object.assign(x[1], { ar: 1 })))]); all = d.concat(a.filter(o => o.a && o.b)); }
+  catch (e) { main.innerHTML = '<div class="card">⚠ Gagal memuat pertandingan (cek internet).</div>'; return; }
+  all.sort((x, y) => (x.at < y.at ? 1 : -1));
+  const mon = todayIso().slice(0, 7), done = all.filter(o => { const w = Duel.winner(o); return w === 'a' || w === 'b' || w === 'seri'; });
+  const sc = { p: 0, k: 0, s: 0 }, wins = {}, koasW = {}, tally = (n, k) => { if (n) wins[n] = wins[n] || { w: 0, l: 0, k }; return wins[n]; };
+  for (const o of done) {
+    const w = Duel.winner(o);
+    if (o.ar && o.at.slice(0, 7) === mon) { if (w === 'seri') sc.s++; else if (o[w].r === 'koas') sc.k++; else sc.p++; }
+    if (w === 'seri') continue; const L = w === 'a' ? 'b' : 'a', isK = x => o.ar && o[x].r === 'koas';
+    if (isK(w)) { koasW[o[w].n] = (koasW[o[w].n] || 0) + 1; } else tally(o[w].n, false).w++;
+    if (!isK(L)) tally(o[L].n, false).l++;
+  }
+  const topP = Object.entries(wins).sort((a, b) => b[1].w - a[1].w || a[1].l - b[1].l).slice(0, 3), topK = Object.entries(koasW).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const status = o => {
+    const w = Duel.winner(o);
+    if (w === 'seri') return '<span class="dchip">🤝 Seri</span>';
+    if (w) return `<span class="dchip w">🏆 ${esc(o[w].n.split(' ')[0])}</span>`;
+    if (Duel.expired(o)) return '<span class="dchip">⌛ Hangus</span>';
+    if (o.rb && o.rb.partial) return '<span class="dchip">▶ Sedang main</span>';
+    return `<span class="dchip">⏳ Menunggu ${esc(o.b.n.split(' ')[0])}</span>`;
+  };
+  const side = (o, x) => { const r = o['r' + x], w = Duel.winner(o); return `<div class="aside ${w === x ? 'w' : ''}"><b>${esc(o[x].n)}</b>${o.ar && o[x].r === 'koas' ? ' <span class="kchip">🎓 koas</span>' : ''}<span>${r && !r.partial ? `${r.s}/${(o.q || []).length || DUEL_N} · ${(r.ms / 1000).toFixed(1)} dtk` : '—'}</span></div>`; };
+  const row = o => `<div class="card arow" data-k="${o.ar ? 'k' : 'p'}"><div class="arh"><span class="mu">${o.ar ? '🎓 Penata vs Koas' : '🤺 Antar penata'} · ${esc(dayLabel(o.at.slice(0, 10)))} ${o.at.slice(11, 16)}</span>${status(o)}</div><div class="arv">${side(o, 'a')}<i>VS</i>${side(o, 'b')}</div></div>`;
+  const nK = all.filter(o => o.ar).length, nP = all.length - nK;
+  main.innerHTML = `<div class="card pvk"><div class="pvkimg"><div class="pvkh">🎓 PENATA vs KOAS · ${esc(monthLabelShort())}</div><div class="pvks"><span><b>${sc.p}</b>Penata</span><i>VS</i><span><b>${sc.k}</b>Koas</span></div></div>${sc.s ? `<p class="mu" style="margin:6px 0 8px;text-align:center">+ ${sc.s} seri</p>` : ''}</div>
+    <div class="arstat"><div class="card"><div class="sec">🏅 Penata paling sering menang</div>${topP.map(([n, v], i) => `<div class="arl">${['🥇', '🥈', '🥉'][i]} <b>${esc(n)}</b><span>${v.w} menang · ${v.l} kalah</span></div>`).join('') || '<p class="mu">Belum ada</p>'}</div>
+    <div class="card"><div class="sec">🎓 Koas paling tangguh</div>${topK.map(([n, v], i) => `<div class="arl">${['🥇', '🥈', '🥉'][i]} <b>${esc(n)}</b><span>${v} kali mengalahkan penata</span></div>`).join('') || '<p class="mu">Belum ada koas yang menang</p>'}</div></div>
+    <div class="rtabs" id="arf"><button class="on" data-f="">Semua (${all.length})</button><button data-f="k">Penata vs Koas (${nK})</button><button data-f="p">Antar penata (${nP})</button></div>
+    <div id="arl">${all.map(row).join('') || '<div class="card">Belum ada pertandingan.</div>'}</div>
+    <p class="mu">Menampilkan pertandingan 14 hari terakhir (data yang lebih lama dihapus otomatis untuk menghemat kuota). Skor Penata vs Koas dihitung untuk bulan ini.</p>`;
+  main.querySelectorAll('#arf button').forEach(b => (b.onclick = () => { main.querySelectorAll('#arf button').forEach(x => x.classList.toggle('on', x === b)); main.querySelectorAll('.arow').forEach(r => (r.style.display = !b.dataset.f || r.dataset.k === b.dataset.f ? '' : 'none')); }));
+}
 async function pageDuel(sub) {
   if (Acc.isDoc()) return go('#/eval');
   setTitle('🤺 Duel', true); const s = Q.get();
@@ -1109,7 +1149,7 @@ async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
   document.body.classList.remove('arena'); const kq = document.querySelector('#nav a[data-t=kuis]'); if (kq) { const dk = Acc.isDoc(); kq.href = dk ? '#/eval' : '#/kuis'; kq.innerHTML = dk ? '<span>📈</span>Rekap' : '<span>🎯</span>Kuis'; }
-  const tab = h.startsWith('#/u/') ? 'home' : h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/duel') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
+  const tab = h.startsWith('#/u/') ? 'home' : h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/duel') || h.startsWith('#/arena') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
@@ -1126,6 +1166,7 @@ async function render() {
     if (h.startsWith('#/u/')) return pageUser(decodeURIComponent(h.slice(4)));
     if (h.startsWith('#/ach')) return pageAch();
     if (h.startsWith('#/duel')) return pageDuel(h.slice(7));
+    if (h.startsWith('#/arena')) return pageArena();
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
