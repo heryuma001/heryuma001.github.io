@@ -202,7 +202,7 @@ const Sync = {
       const duty = {};
       for (const [dev, d] of await FS.list('/tugas/' + todayIso() + '/p', 'd')) { if (!d) continue; try { duty[dev] = JSON.parse(dec.decode(await openSealed(d))); } catch (e) {} }
       LS.set('duty.' + todayIso(), duty);
-      await Extra.pullAll();
+      for (const m of (await Extra.pullAll()) || []) msgs.push(m);
       if (t) LS.set('stamp', t);
       LS.set('lastSync', nowIso()); this.lastFull = Date.now();
     } finally { this.busy = false; }
@@ -258,7 +258,7 @@ const Acc = {
 /* ---------- beranda: pengumuman, profil, juara, statistik ---------- */
 const Extra = {
   async pullAll() {
-    if (!Team.key) return;
+    if (!Team.key) return [];
     try { const d = await FS.get('/info/pengumuman'); LS.set('pengumuman', d && FS.field(d, 'd') ? JSON.parse(dec.decode(await openSealed(FS.field(d, 'd')))) : null); } catch (e) {}
     try { const m = {}; for (const [uid, d] of await FS.list('/profil', 'd')) { if (!d) continue; try { m[uid] = JSON.parse(dec.decode(await openSealed(d))); } catch (e) {} } LS.set('profil', m); } catch (e) {}
     try {
@@ -267,6 +267,7 @@ const Extra = {
       rows.sort((a, b) => b.w - a.w); LS.set('juara', rows.slice(0, 3));
       const lv = LS.get('lvByName', {}); for (const o of rows) lv[norm(o.n)] = o.lv || 0; LS.set('lvByName', lv);
     } catch (e) {}
+    try { return typeof pullSocial === 'function' ? await pullSocial() : []; } catch (e) { return []; }
   },
   async postNews(text) { const o = { text: text.trim(), by: LS.get('name', ''), at: nowIso() }; await FS.put('/info/pengumuman', { d: await seal(enc.encode(JSON.stringify(o))) }); FS.stamp('pengumuman', todayIso()); LS.set('pengumuman', o); },
   async clearNews() { await FS.put('/info/pengumuman', { d: '' }); LS.set('pengumuman', null); },

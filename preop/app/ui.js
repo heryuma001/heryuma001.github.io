@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '1.10.0';
 const CHANGELOG = {
+  '1.10.0': ['🤺 Duel 1 lawan 1|Tantang sesama penata dari menu Duel. Kalian menjawab 5 soal yang sama, 30 detik per soal. Benar lebih banyak menang; kalau seri, yang lebih cepat menang. Pemenang +30 XP, seri +15, kalah tetap +5.', '📆 Musim bulanan|Peringkat sekarang punya tab Bulan ini. Juara 1 tiap bulan diabadikan di Hall of Fame dan dapat lencana 👑 Juara Bulanan.', '🎉 Naik level layar penuh|Naik level sekarang dirayakan dengan animasi layar penuh dan bingkai avatar baru.', '🖼 Bingkai avatar sesuai level|Mulai Lv 2 avatar punya bingkai: Perunggu, Perak, Emas, Zamrud, Rubi, Ametis, sampai Pelangi Mythic. Terlihat di semua tempat.', '🌅 Sapaan sesuai waktu|Kartu sambutan berganti warna pagi, siang, sore, dan malam.', '📳 Getar saat menjawab|HP Android bergetar pendek kalau benar, dua kali kalau salah. Bisa dimatikan di menu Akun.', '📊 Rekap tim untuk dokter|Aktivitas 6 minggu, peta 17 topik, penata yang perlu disapa, dan rincian per penata.'],
   '1.9.2': ['📊 Bar XP lengkap|Sekarang terlihat XP yang sudah terkumpul di level ini dan berapa XP lagi untuk naik ke level berikutnya. Ada di Beranda, Kuis, Akun, dan profil penata.', '✨ XP baru ditandai|Selesai kuis, XP yang baru didapat menyala di bar sehingga kelihatan kemajuannya.'],
   '1.9.1': ['🎨 Ikon penguasaan kasus baru|17 topik kini punya ikon bergambar, dengan bingkai warna sesuai tingkat (Perunggu, Perak, Emas, Berlian).'],
   '1.9.0': ['👤 Profil penata|Ketuk nama atau avatar penata (di Petugas hari ini, Juara, Peringkat) untuk melihat profilnya: level, title, statistik, penguasaan kasus, dan lencana.', '🏅 Penguasaan kasus per topik|17 topik (SC, SAB, GA, airway, laparoskopi, DM, hipertensi, dll.) punya 4 tingkat: Perunggu → Perak → Emas → Berlian. Nama title berubah tiap naik tingkat, misalnya Penusuk Pemula → Master Spinal.', '🎯 Cara naik tingkat|Jawab benar soal topik itu. Perak butuh 15 benar & ≥60%, Emas 30 benar & ≥70%, Berlian 50 benar & ≥80%.', '👑 Logo Dokter Anestesi|Akun dokter kini memakai lambang khusus.'],
@@ -56,13 +57,17 @@ const AV_IMG = true;
 const AV_N = 36, AV_DR = 100;   // 1-12 hewan & teman, 13-24 tim OK, 25-36 karakter; 100 = khusus dokter
 const AV_GROUPS = [['🧑‍⚕️ Tim OK', 12, 24], ['🐾 Teman & hewan', 0, 12], ['🤖 Karakter', 24, 36]];
 const AV_BG = ['#3a3fd4,#12c8e0', '#6a2bd9,#c43fe8', '#0aa6c4,#3a3fd4', '#e36414,#f4a261', '#c62828,#e0457b', '#1b7f3b,#12c8e0'];
-function avatar(av, name, px) {
+const FRAMES = ['', 'Perunggu', 'Perak', 'Emas', 'Zamrud', 'Rubi', 'Ametis', 'Pelangi Mythic'];
+function lvOfName(name) { if (!name || isDrName(name)) return -1; const me = Acc.me(); if (me && !Acc.isDoc() && norm(me.name || '') === norm(name)) return lvIdx(Q.get().xp); const v = LS.get('lvByName', {})[norm(name)]; return v == null ? -1 : +v; }
+function buzz(p) { if (!LS.get('buzz', true)) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+function avatar(av, name, px, lvF) {
   px = px || 40; const i = av == null ? -1 : +av;
   if (i === AV_DR) return `<img class="av avdr" src="avatar_dr.webp" style="width:${px}px;height:${px}px" alt="">`;
-  if (i >= 0 && i < AV_N && AV_IMG) return `<img class="av" src="avatar${i + 1}.webp" style="width:${px}px;height:${px}px" alt="">`;
+  const lv = lvF != null ? lvF : lvOfName(name), lf = lv > 0 ? ' lf' + Math.min(7, lv) : '';
+  if (i >= 0 && i < AV_N && AV_IMG) return `<img class="av${lf}" src="avatar${i + 1}.webp" style="width:${px}px;height:${px}px" alt="">`;
   const bg = AV_BG[(i >= 0 ? i : (name || 'x').length) % AV_BG.length];
   const inner = i >= 0 ? AVATARS[i % AVATARS.length] : esc((name || '?').replace(/^(dr\.?\s*)/i, '').trim().charAt(0).toUpperCase());
-  return `<span class="av" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.5)}px;background:linear-gradient(135deg,${bg})">${inner}</span>`;
+  return `<span class="av${lf}" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.5)}px;background:linear-gradient(135deg,${bg})">${inner}</span>`;
 }
 function tipToday() { const t = window._tips; if (!t || !t.length) return ''; const d = Math.floor(Date.now() / 864e5); return t[d % t.length]; }
 
@@ -106,7 +111,7 @@ function checkMast() {
 function bestTitle(top) { let best = null; for (const t in MAST) { const { k, c } = tierOf(top, t); if (k >= 0 && (!best || k > best.k || (k === best.k && c > best.c))) best = { t, k, c }; } return best ? MAST[best.t][best.k + 1] : ''; }
 function userLink(n) { return `data-n="${esc(n)}" onclick="event.stopPropagation();openUser(this.dataset.n)"`; }
 function openUser(n) { if (!n) return; go('#/u/' + encodeURIComponent(n)); }
-function syncStats() { const q2 = Q.get(); Acc.pushStats({ xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp), ach: q2.ach || {}, best: q2.best || 0, boss: Object.keys(q2.boss || {}).length, days: Object.keys(q2.days || {}).length }); }
+function syncStats() { const q2 = Q.get(); Acc.pushStats({ duel: { w: q2.dw || 0, l: q2.dl || 0, d: q2.dd || 0 }, mch: q2.mch || [], xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp), ach: q2.ach || {}, best: q2.best || 0, boss: Object.keys(q2.boss || {}).length, days: Object.keys(q2.days || {}).length }); }
 async function pageUser(name) {
   setTitle('👤 Profil', true);
   const me = Acc.me() || {}; if (norm(name) === norm(me.name || '')) return go('#/profil');
@@ -116,9 +121,9 @@ async function pageUser(name) {
   let acc = (LS.get('accCache', []) || []).find(a => norm(a.name) === norm(name)); if (!acc) try { acc = (await Acc.list()).find(a => norm(a.name) === norm(name)); } catch (e) {}
   const st = acc ? await Acc.pullStats(acc.uid) : null;
   if (!st || !st.ans) { main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div><div style="color:#cfd3ff">Belum ada data kuis.</div></div>`; return; }
-  const li = lvIdx(st.xp || 0), bt = bestTitle(st.top), ach = st.ach || {};
+  const li = lvIdx(st.xp || 0), bt = bestTitle(st.top), ach = st.ach || {}; { const m = LS.get('lvByName', {}); m[norm(name)] = li; LS.set('lvByName', m); }
   main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div>${bt ? `<div class="ttl">🏅 ${esc(bt)}</div>` : ''}<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]}</div>${xpBar(st.xp, { dark: 1 })}</div>
-  <div class="pstat"><span><b>${st.ans}</b>jawaban</span><span><b>${Math.round(st.cor * 100 / st.ans)}%</b>benar</span><span><b>🔥${st.best || 0}</b>streak terbaik</span><span><b>⚔${st.boss || 0}</b>boss</span></div>
+  <div class="pstat"><span><b>${st.ans}</b>jawaban</span><span><b>${Math.round(st.cor * 100 / st.ans)}%</b>benar</span><span><b>🔥${st.best || 0}</b>streak terbaik</span><span><b>⚔${st.boss || 0}</b>boss</span><span><b>🤺${(st.duel || {}).w || 0}</b>menang duel</span></div>${crownsHtml(name)}
   <div class="sec">🏅 Penguasaan kasus</div>${mastGrid(st.top, false)}
   <div class="sec">🎖 Lencana (${ACH.filter(([id]) => ach[id]).length}/${ACH.length})</div><div class="achgrid">${ACH.map(([id, nm], i) => `<div class="achc ${ach[id] ? 'on' : ''}">${achIcon(i, 44, !!ach[id])}<b>${nm}</b></div>`).join('')}</div>
   <p class="mu">Terakhir aktif kuis: ${esc((st.at || '').replace('T', ' ').slice(0, 16))}</p>`;
@@ -261,7 +266,7 @@ function checkIn(force) {
 }
 
 /* ---------- beranda ---------- */
-function tiles(list) { return `<div class="tgrid">${list.map(([ic, l, act, nb]) => `<button class="tile" data-act="${act}"><span class="ic">${ic}</span>${l}${nb ? `<i class="nb">${nb}</i>` : ''}</button>`).join('')}</div>`; }
+function tiles(list, cols) { return `<div class="tgrid ${cols === 4 ? 't4' : ''}">${list.map(([ic, l, act, nb]) => `<button class="tile" data-act="${act}"><span class="ic">${ic}</span>${l}${nb ? `<i class="nb">${nb}</i>` : ''}</button>`).join('')}</div>`; }
 function bindTiles() { main.querySelectorAll('.tile[data-act]').forEach(t => (t.onclick = () => { const a = t.dataset.act; if (a[0] === '#') return go(a); if (a === 'boss') return bossIntro(); if (a === 'bossinfo') return bossIntro(true); if (a === 'news') return newsDialog(); if (a === 'stat') { const e = $('#stat'); e ? e.scrollIntoView({ behavior: 'smooth' }) : toast('Belum ada data operasi'); return; } if (a === 'impor') { if (window.Android && Android.openDoctor) Android.openDoctor(); else toast('Impor chat ada di aplikasi Android dokter'); } })); }
 async function pageJadwal() {
   setTitle('📅 Jadwal operasi', false);
@@ -462,8 +467,11 @@ const ACH = [
   ['duty', 'Rajin Bertugas', 'Absen 30 hari', '📅', () => dutyDays() >= 30],
   ['airway', 'Penjaga Airway', '20 soal jalan napas benar', '🫁', s => ((s.top.airway || [0, 0])[1]) >= 20],
   ['boss', 'Pembasmi Boss', 'Kalahkan boss mingguan', '⚔', s => Object.keys(s.boss).length >= 1],
-  ['legend', 'Legenda', 'Capai Lv 7 · Legend', '🌟', s => lvIdx(s.xp) >= 6]];
-function achIcon(i, px, on) { px = px || 48; return ACH_IMG ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
+  ['legend', 'Legenda', 'Capai Lv 7 · Legend', '🌟', s => lvIdx(s.xp) >= 6],
+  ['mchamp', 'Juara Bulanan', 'Juara 1 musim bulanan', '👑', s => (s.mch || []).length >= 1],
+  ['duel', 'Duelis', 'Menang 10 duel', '🤺', s => (s.dw || 0) >= 10]];
+const ACH_IMG_N = 12;   // ach1..12.webp sudah ada; naikkan jadi 14 setelah ach13.webp & ach14.webp dipasang
+function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
 function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
 function achPopup(list) {
   const ov = document.createElement('div'); ov.className = 'ovl';
@@ -483,7 +491,7 @@ function bossIntro(preview) {
   <div class="bi-rule"><span>❤️ ${BOSS_LIFE} nyawa</span><span>🗡 ${BOSS_HP} serangan</span><span>⚡ XP ganda</span><span>🏅 +50 XP & lencana</span></div>
   ${preview ? '<p class="bi-note">Mode pratinjau dokter. Penata melihat ini saat boss muncul.</p>' : done ? '<p class="bi-note">✅ Sudah kamu kalahkan minggu ini. Main lagi untuk latihan.</p>' : ''}
   <div class="row"><button class="btn o" id="bn">${preview ? 'Tutup' : 'Nanti'}</button>${preview ? '' : '<button class="btn bi-go" id="bg">⚔ Lawan sekarang</button>'}</div></div>`;
-  document.body.appendChild(ov); try { navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 500]); } catch (e) {}
+  document.body.appendChild(ov); buzz([250, 120, 250, 120, 500]);
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('go')));
   const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 350); };
   ov.querySelector('#bn').onclick = close; if (!preview) ov.querySelector('#bg').onclick = () => { close(); bossFight(); };
@@ -497,8 +505,10 @@ function pageAch() {
   <div class="achgrid">${ACH.map(([id, nm, ds], i) => `<div class="achc ${s.ach[id] ? 'on' : ''}">${achIcon(i, 56, !!s.ach[id])}<b>${nm}</b><span class="mu">${ds}</span>${s.ach[id] ? `<em>${s.ach[id].slice(8, 10)}/${s.ach[id].slice(5, 7)}</em>` : ''}</div>`).join('')}</div>`;
 }
 function week() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), w1 = new Date(y, 0, 4); const w = 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); return y + '-W' + String(w).padStart(2, '0'); }
-function addXp(s, g) { if (s.wk !== week()) { s.wk = week(); s.wxp = 0; } s.xp += g; s.wxp += g; }
-async function pushScore() { if (!Team.key || !LS.get('name', '') || Acc.isDoc()) return; const s = Q.get(), on = LS.get('rankOn', true); try { await FS.put('/kuis/' + week(), { x: '1' }); await FS.put('/kuis/' + week() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', w: on ? (s.wk === week() ? s.wxp : 0) : -1, xp: s.xp, lv: lvIdx(s.xp) }))) }); } catch (e) {} }
+function month() { return todayIso().slice(0, 7); }
+function monthName(mo, short) { return new Date(mo + '-01T00:00').toLocaleDateString('id-ID', { month: short ? 'short' : 'long', year: 'numeric' }); }
+function addXp(s, g) { if (s.wk !== week()) { s.wk = week(); s.wxp = 0; } if (s.mo !== month()) { s.mo = month(); s.mxp = 0; } s.xp += g; s.wxp += g; s.mxp += g; }
+async function pushScore() { if (!Team.key || !LS.get('name', '') || Acc.isDoc()) return; const s = Q.get(), on = LS.get('rankOn', true); try { await FS.put('/kuis/' + week(), { x: '1' }); await FS.put('/kuis/' + week() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', w: on ? (s.wk === week() ? s.wxp : 0) : -1, xp: s.xp, lv: lvIdx(s.xp) }))) }); await FS.put('/kuis/m-' + month(), { x: '1' }); await FS.put('/kuis/m-' + month() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', m: on ? (s.mo === month() ? s.mxp || 0 : 0) : -1, lv: lvIdx(s.xp) }))) }); } catch (e) {} }
 async function todayTopics() {
   const s = (await IDB.get('day:' + todayIso())) || (ST.day && (await IDB.get('day:' + ST.day))); const t = new Set(); if (!s) return t;
   for (const p of s.patients) { if (p.include === false) continue; const x = [p.diagnosis, p.rencana, p.rpd, p.komorbid, p.rencanaAnestesi].join(' ').toLowerCase();
@@ -547,7 +557,7 @@ function quiz(qs, boss) {
       main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (!ok) o.classList.add('no');
       let g = 0; if (ok) { g = (s.ok[q.id] ? 3 : 10) * (isB ? 2 : 1); s.ok[q.id] = 1; delete s.wrong[q.id]; score++; s.cor++; } else s.wrong[q.id] = Date.now();
       s.ans++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; addXp(s, g); Q.set(s); gained += g;
-      if (isB) { if (ok) { hp--; bossHit(hp); } else { life--; bossHurt(life); } }
+      if (isB) { if (ok) { hp--; bossHit(hp); } else { life--; bossHurt(life); } } else buzz(ok ? 35 : [90, 50, 90]);
       const over = isB && (hp <= 0 || life <= 0);
       $('#ex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${ok ? (isB ? '⚔ Serangan kena! ' : '✅ Benar  ') + '+' + g + ' XP' : isB ? '💥 Boss menyerang balik! -1 ❤️' : '❌ Kurang tepat'}</div><div class="expl">${esc(q.e)}</div><button class="btn" id="nx">${over ? (hp <= 0 ? '⚔ Tumbangkan boss!' : 'Lihat hasil') : i + 1 < qs.length ? 'Lanjut ›' : 'Lihat hasil'}</button>`;
       $('#nx').onclick = () => { i++; !over && i < qs.length ? show() : done(); };
@@ -560,11 +570,11 @@ function quiz(qs, boss) {
     s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && hp <= 0; if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
     pushScore(); syncStats(); const li = lvIdx(Q.get().xp);
     main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
-    ${li > start ? `<div class="b" style="color:#1b7f3b;font-size:1.3rem;margin-top:14px">🎉 NAIK LEVEL!</div><img src="lv${li + 1}.png" style="width:150px;animation:pop .6s"><div class="b" style="color:#1b7f3b">Lv ${li + 1} · ${LEVELS[li][1]}</div><style>@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}</style>` : ''}<div class="card" style="margin-top:12px;text-align:left"><div class="row"><b class="grow">Lv ${li + 1} · ${LEVELS[li][1]}</b><b style="color:#1b7f3b">+${gained} XP</b></div>${xpBar(Q.get().xp, { gain: gained })}</div></div>
+    <div class="card" style="margin-top:12px;text-align:left"><div class="row"><b class="grow">Lv ${li + 1} · ${LEVELS[li][1]}</b><b style="color:#1b7f3b">+${gained} XP</b></div>${xpBar(Q.get().xp, { gain: gained })}</div></div>
     <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>
     <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
     $('#ag').onclick = async () => { document.body.classList.remove('arena'); quiz(pick(await bank(), null, 5)); };
-    setTimeout(() => { checkAch(); checkMast(); syncStats(); }, 400);
+    setTimeout(() => { if (li > start) levelUpFx(li); checkAch(); checkMast(); syncStats(); }, 400);
   };
   show();
 }
@@ -572,19 +582,20 @@ function bossHit(hp) {
   const bb = $('#bb'), d = $('#dmg'), bar = $('#bhp'); if (!bb) return;
   bb.classList.remove('hit'); void bb.offsetWidth; bb.classList.add('hit'); if (bar) bar.style.width = Math.max(0, hp) / BOSS_HP * 100 + '%';
   const n = document.createElement('span'); n.className = 'dmg'; n.textContent = hp <= 0 ? '💥 K.O.!' : '💥 -1'; d.appendChild(n); setTimeout(() => n.remove(), 1100);
-  try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+  buzz(60);
 }
 function bossHurt(life) {
   const hud = $('.ba-hud'), fl = $('.ba-flash'), bb = $('#bb'), hl = $('#blife'); if (!hud) return;
   [hud, fl, bb].forEach(e => { if (e) { e.classList.remove('shake', 'on', 'atk'); void e.offsetWidth; } }); hud.classList.add('shake'); fl.classList.add('on'); if (bb) bb.classList.add('atk');
   if (hl) hl.textContent = '❤️'.repeat(Math.max(0, life)) + '🖤'.repeat(BOSS_LIFE - Math.max(0, life));
   const n = document.createElement('span'); n.className = 'dmg me'; n.textContent = 'BOSS MENYERANG! -1 ❤️'; $('#dmg').appendChild(n); setTimeout(() => n.remove(), 1200);
-  try { navigator.vibrate && navigator.vibrate([150, 60, 250]); } catch (e) {}
+  buzz([150, 60, 250]);
 }
 function bossCard() { const bi = bossNow(), done = Q.get().boss[week()]; return `<button class="bosscd ${done ? 'won' : ''}" id="boss">${bossIcon(bi, 64)}<span class="grow"><span class="sub">👹 BOSS MINGGU INI</span><b>${BOSSES[bi][0]}</b><span class="sub">${done ? '✅ Sudah dikalahkan · main lagi untuk latihan' : '❤️ 3 nyawa · 🗡 8 serangan · XP ganda · bonus +50'}</span></span><span style="font-size:1.6rem">›</span></button>`; }
-async function pageRank() {
+async function pageRank(sub) {
   setTitle('🏆 Peringkat', true);
-  main.innerHTML = `<div class="h2">Peringkat minggu ini</div><p class="mu">Hanya untuk seru-seruan. XP kuis Senin–Minggu.</p><div id="rk" class="mu">Memuat…</div>${Acc.isDoc() ? '' : `<label class="row" style="font-size:.95rem;color:var(--tx)"><input type="checkbox" id="ro" style="width:auto" ${LS.get('rankOn', true) ? 'checked' : ''}> Tampilkan nama saya</label>`}`;
+  if (sub === 'bulan' || sub === 'hof') return pageRankMonth(sub);
+  main.innerHTML = `${rankTabs('')}<div class="h2">Peringkat minggu ini</div><p class="mu">Hanya untuk seru-seruan. XP kuis Senin–Minggu.</p><div id="rk" class="mu">Memuat…</div>${Acc.isDoc() ? '' : `<label class="row" style="font-size:.95rem;color:var(--tx)"><input type="checkbox" id="ro" style="width:auto" ${LS.get('rankOn', true) ? 'checked' : ''}> Tampilkan nama saya</label>`}`;
   if ($('#ro')) $('#ro').onchange = e => { LS.set('rankOn', e.target.checked); pushScore(); };
   await pushScore();
   try {
@@ -593,21 +604,37 @@ async function pageRank() {
     $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card" ${userLink(o.n)}><b style="width:34px">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b>${avatar(Extra.avatarOf(null, o.n), o.n, 40)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:40px;height:40px"><span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.w} XP</b></div>`).join('') : 'Belum ada yang main kuis minggu ini. Jadilah yang pertama! ⚡';
   } catch (e) { $('#rk').textContent = 'Gagal memuat (cek internet).'; }
 }
+function weekOf(d0) { const d = new Date(d0); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), w1 = new Date(y, 0, 4); const w = 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); return y + '-W' + String(w).padStart(2, '0'); }
 async function pageEval() {
   if (!Acc.isDoc()) return go('#/');
-  setTitle('📊 Evaluasi kuis', true);
-  main.innerHTML = '<p class="mu">Memuat…</p>';
+  setTitle('📊 Rekap tim', true);
+  main.innerHTML = '<p class="mu">Memuat rekap tim…</p>';
   try {
-    const all = (await Acc.allStats()).filter(o => o.ans > 0).sort((a, b) => b.xp - a.xp);
-    const tot = {}; all.forEach(o => Object.entries(o.top || {}).forEach(([t, [a, c]]) => { tot[t] = tot[t] || [0, 0]; tot[t][0] += a; tot[t][1] += c; }));
-    const weak = Object.entries(tot).filter(([, [a]]) => a >= 3).map(([t, [a, c]]) => [t, c / a, a]).sort((x, y) => x[1] - y[1]).slice(0, 5);
-    main.innerHTML = `<div class="h2">Ringkasan tim</div><div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata aktif<b>${all.length}</b></div><div class="tile">Jawaban<b>${all.reduce((x, o) => x + o.ans, 0)}</b></div><div class="tile">Rata benar<b>${all.length ? Math.round(all.reduce((x, o) => x + o.cor, 0) * 100 / Math.max(1, all.reduce((x, o) => x + o.ans, 0))) : 0}%</b></div></div>
-      ${weak.length ? `<div class="sec">Topik terlemah tim</div>${weak.map(([t, r, a]) => `<div class="row"><span class="grow">${TOPICS[t] || t}</span><b style="color:${r < 0.6 ? '#c62828' : '#b7791f'}">${Math.round(r * 100)}%</b><span class="mu">&nbsp;(${a} jawaban)</span></div>`).join('')}` : ''}
-      <div class="sec">Per penata</div>${all.map(o => { const w = Object.entries(o.top || {}).filter(([, [a]]) => a >= 2).map(([t, [a, c]]) => [t, c / a]).sort((x, y) => x[1] - y[1])[0];
-        return `<div class="card" ${userLink(o.name)}><div class="row"><img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" style="width:42px;height:42px"><span class="grow"><b>${esc(o.name)}</b><br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]} · ${o.xp} XP</span></span><b>${Math.round(o.cor * 100 / o.ans)}%</b></div>
-        <div class="mu">${o.ans} jawaban · dikuasai ${Object.keys(o.ok || {}).length} soal${w ? ' · perlu latihan: ' + (TOPICS[w[0]] || w[0]) + ' (' + Math.round(w[1] * 100) + '%)' : ''} · terakhir ${esc((o.at || '').replace('T', ' ').slice(0, 16))}</div></div>`; }).join('') || '<p class="mu">Belum ada penata yang mengerjakan kuis.</p>'}`;
+    const [accs, seen, stats] = await Promise.all([Acc.list(), Acc.lastSeen().catch(() => ({})), Acc.allStats()]);
+    const pen = accs.filter(a => a.role === 'penata'), st = {}; stats.forEach(o => (st[o.uid] = o));
+    const all = pen.map(a => Object.assign({ name: a.name, uid: a.uid, ans: 0, cor: 0, xp: 0, top: {} }, st[a.uid] || {}, { name: a.name, uid: a.uid })).sort((a, b) => b.xp - a.xp);
+    const quizzed = all.filter(o => o.ans > 0);
+    const ago = t => (t ? Math.floor((Date.now() - new Date(t).getTime()) / 864e5) : 999);
+    // aktivitas 6 minggu (XP mingguan & jumlah penata yang ikut kuis)
+    const wks = []; for (let k = 5; k >= 0; k--) wks.push(weekOf(Date.now() - k * 7 * 864e5));
+    const act = await Promise.all(wks.map(async w => { let xp = 0, n = 0; try { for (const [, d] of await FS.list('/kuis/' + w + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); const v = Math.max(0, o.w || 0); if (v > 0) { xp += v; n++; } } catch (e) {} } } catch (e) {} return { w, xp, n }; }));
+    const mx = Math.max(1, ...act.map(a => a.xp)), thisWk = act[act.length - 1];
+    // peta topik
+    const tot = {}; quizzed.forEach(o => Object.entries(o.top || {}).forEach(([t, [a, c]]) => { tot[t] = tot[t] || [0, 0]; tot[t][0] += a; tot[t][1] += c; }));
+    const topics = Object.keys(TOPICS).map(t => { const [a, c] = tot[t] || [0, 0]; return [t, a, a ? c / a : null]; }).sort((x, y) => (x[2] == null) - (y[2] == null) || (x[2] || 0) - (y[2] || 0));
+    const col = r => (r == null ? 'var(--line)' : r < 0.6 ? '#e5484d' : r < 0.75 ? '#f5a524' : '#2bb673');
+    const sumA = quizzed.reduce((x, o) => x + o.ans, 0), sumC = quizzed.reduce((x, o) => x + o.cor, 0);
+    const quiet = all.filter(o => ago(o.at) >= 7 && ago(seen[o.uid]) >= 3);
+    main.innerHTML = `<div class="grid2" style="grid-template-columns:1fr 1fr"><div class="tile">Penata terdaftar<b>${pen.length}</b></div><div class="tile">Ikut kuis minggu ini<b>${thisWk.n}</b></div><div class="tile">Total jawaban<b>${sumA}</b></div><div class="tile">Rata-rata benar<b>${sumA ? Math.round(sumC * 100 / sumA) : 0}%</b></div></div>
+      <div class="card"><b>📈 Aktivitas kuis 6 minggu</b><div class="chart">${act.map((a, k) => `<div class="col ${k === act.length - 1 ? 'today' : ''}"><span>${a.xp || ''}</span><i style="height:${a.xp / mx * 100}%"></i><em>${k === act.length - 1 ? 'Ini' : 'W' + a.w.slice(-2)}</em></div>`).join('')}</div><div class="mu">Batang = total XP tim per minggu · ${act.map(a => a.n).join(' / ')} penata ikut</div></div>
+      <div class="card"><b>🗺 Peta topik tim</b><div class="mu" style="margin-bottom:6px">Urut dari yang paling lemah. 🔴 &lt;60% · 🟠 60–74% · 🟢 ≥75%</div>${topics.map(([t, a, r]) => `<div class="tmap"><span>${MAST[t] ? MAST[t][0] : ''} ${TOPICS[t]}</span><div class="tbar"><i style="width:${r == null ? 0 : r * 100}%;background:${col(r)}"></i></div><b style="color:${col(r)}">${r == null ? '–' : Math.round(r * 100) + '%'}</b><em>${a}</em></div>`).join('')}</div>
+      ${quiet.length ? `<div class="card"><b>👋 Perlu disapa</b><div class="mu">Belum kuis ≥7 hari dan jarang buka aplikasi</div>${quiet.map(o => `<div class="row" ${userLink(o.name)}>${avatar(Extra.avatarOf(o.uid, o.name), o.name, 34)}<span class="grow">${esc(o.name)}</span><span class="mu">${ago(o.at) >= 999 ? 'belum pernah kuis' : ago(o.at) + ' hari'}</span></div>`).join('')}</div>` : ''}
+      <div class="sec">Per penata</div>${all.map(o => { const w = Object.entries(o.top || {}).filter(([, [a]]) => a >= 2).map(([t, [a, c]]) => [t, c / a]).filter(x => x[1] < 0.75).sort((x, y) => x[1] - y[1])[0], li = lvIdx(o.xp || 0), du = o.duel || {};
+        return `<div class="card" ${userLink(o.name)}><div class="row">${avatar(Extra.avatarOf(o.uid, o.name), o.name, 42, li)}<span class="grow"><b>${esc(o.name)}</b><br><span class="mu">Lv ${li + 1} ${LEVELS[li][1]} · ${o.xp || 0} XP</span></span><b>${o.ans ? Math.round(o.cor * 100 / o.ans) + '%' : '–'}</b></div>
+        <div class="mu">${o.ans} jawaban · dikuasai ${Object.keys(o.ok || {}).length} soal · 🔥${o.best || 0} · ⚔${o.boss || 0} boss · 🤺 duel ${du.w || 0} menang, ${du.l || 0} kalah${(o.mch || []).length ? ' · 👑×' + o.mch.length : ''}${w ? ' · perlu latihan: <b>' + (TOPICS[w[0]] || w[0]) + ' (' + Math.round(w[1] * 100) + '%)</b>' : ''}<br>Kuis terakhir: ${o.at ? ago(o.at) === 0 ? 'hari ini' : ago(o.at) + ' hari lalu' : 'belum pernah'}</div></div>`; }).join('') || '<p class="mu">Belum ada penata terdaftar.</p>'}`;
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
+
 function newsDialog() {
   const cur = LS.get('pengumuman', null);
   const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
@@ -648,16 +675,16 @@ async function pageHome() {
   try { for (const d of days) { if (!LS.get('stats', {})[d]) Extra.recordDay(d, await IDB.get('day:' + d)); } } catch (e) {}
   if (!window._tips) try { window._tips = await (await fetch('tips.json?v=' + APP_VERSION)).json(); } catch (e) { window._tips = []; }
   const news = LS.get('pengumuman', null), juara = LS.get('juara', []);
-  if (!doc) { const s = Q.get(), me0 = norm((Acc.me() || {}).name || ''), ix = juara.findIndex(o => norm(o.n || '') === me0); if (ix >= 0 && me0) { const k = 'jw.' + (juara[0] && juara[0].wk || week()); if (!LS.get(k, false)) { LS.set(k, true); if (ix === 0) s.champ = (s.champ || 0) + 1; s.top3 = (s.top3 || 0) + 1; Q.set(s); } } setTimeout(checkAch, 800); }
+  if (!doc) { const s = Q.get(), me0 = norm((Acc.me() || {}).name || ''), ix = juara.findIndex(o => norm(o.n || '') === me0); if (ix >= 0 && me0) { const k = 'jw.' + (juara[0] && juara[0].wk || week()); if (!LS.get(k, false)) { LS.set(k, true); if (ix === 0) s.champ = (s.champ || 0) + 1; s.top3 = (s.top3 || 0) + 1; Q.set(s); } } setTimeout(() => { checkMonthChamp(); checkAch(); }, 800); }
   const me = Acc.me() || {}, myAv = Extra.avatarOf(me.uid, me.name), myQ = Q.get(), myLv = lvIdx(myQ.xp);
   const nToday = ((await IDB.get('day:' + todayIso())) || { patients: [] }).patients.filter(p => p.include !== false).length, stk = streakOf(myQ), nx = LEVELS[myLv + 1];
-  const nm = esc((me.name || '').replace(/^dr\.?\s*/i, '').split(' ')[0] || 'kawan');
+  const nm = esc((me.name || '').replace(/^dr\.?\s*/i, '').split(' ')[0] || 'kawan'), dp = dayPart();
   const sub = doc ? `<div class="sub drt">${drBadge(22)}<b>Dokter Anestesi</b></div>` : `<div class="sub"><img src="lv${myLv + 1}.png" alt="">Lv ${myLv + 1} · ${LEVELS[myLv][1]}${stk ? ` · <span class="streak">🔥 ${stk}</span>` : ''}</div>${xpBar(myQ.xp, { dark: 1 })}`;
-  let h = (BANNER_IMG ? '<img src="banner.webp" class="banner" alt="">' : '') + `<div class="welcome ${doc ? 'doc' : ''}" onclick="go('#/profil')"><span class="avring">${avatar(myAv, me.name, 62)}</span><div class="grow"><div class="hi">Halo, ${doc ? 'dr. ' : ''}${nm} 👋</div>${sub}${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><div class="wk"><b>${nToday}</b>operasi<br>hari ini</div>${CAPNO}<span class="capl">EtCO₂</span></div>`;
-  h += doc ? tiles([['📅', 'Jadwal', '#/jadwal', 0], ['📥', 'Impor chat', 'impor', 0], ['📈', 'Evaluasi kuis', '#/eval', 0], ['🏆', 'Peringkat tim', '#/rank', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0], ['👹', 'Boss minggu ini', 'bossinfo', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]])
-    : tiles([['📅', 'Jadwal', '#/jadwal', 0], ['🎯', 'Kuis', '#/kuis', 0], ['👹', 'Boss', 'boss', myQ.boss[week()] ? 0 : '!'], ['🏆', 'Peringkat', '#/rank', 0], ['🎖', 'Lencana', '#/ach', 0], ['🆘', 'Darurat', '#/darurat', 0]]);
+  let h = (BANNER_IMG ? '<img src="banner.webp" class="banner" alt="">' : '') + `<div class="welcome tp-${dp[0]} ${doc ? 'doc' : ''}" onclick="go('#/profil')"><span class="avring ${doc ? '' : 'r' + myLv}">${avatar(myAv, me.name, 62)}</span><div class="grow"><div class="hi">${dp[2]} ${dp[1]}, ${doc ? 'dr. ' : ''}${nm}</div>${sub}${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><div class="wk"><b>${nToday}</b>operasi<br>hari ini</div>${CAPNO}<span class="capl">EtCO₂</span></div>`;
+  h += doc ? tiles([['📅', 'Jadwal', '#/jadwal', 0], ['📥', 'Impor chat', 'impor', 0], ['📈', 'Rekap tim', '#/eval', 0], ['🏆', 'Peringkat tim', '#/rank', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0], ['👹', 'Boss minggu ini', 'bossinfo', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]])
+    : tiles([['📅', 'Jadwal', '#/jadwal', 0], ['🎯', 'Kuis', '#/kuis', 0], ['👹', 'Boss', 'boss', myQ.boss[week()] ? 0 : '!'], ['🤺', 'Duel', '#/duel', duelBadge()], ['🏆', 'Peringkat', '#/rank', 0], ['🏛', 'Hall of Fame', '#/rank/hof', 0], ['🎖', 'Lencana', '#/ach', 0], ['🆘', 'Darurat', '#/darurat', 0]], 4);
   h += (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
-    + (hasToday ? dutyCard() : '') + (await jadwalCard(days))
+    + hofCard() + (hasToday ? dutyCard() : '') + (await jadwalCard(days))
     + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
     + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}" ${userLink(o.n)}>${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '')
     + statCard();
@@ -669,7 +696,7 @@ function pageProfil() {
   setTitle('🖼 Foto profil', true);
   const cur = Extra.avatarOf(u.uid, u.name), q = Q.get(), li = lvIdx(q.xp);
   main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div>${Acc.isDoc() ? `<div class="row" style="justify-content:center;gap:6px">${drBadge(30)}<b>Dokter Anestesi</b></div>` : `${bestTitle(q.top) ? `<div class="ttl">🏅 ${esc(bestTitle(q.top))}</div>` : ''}<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]}</div>${xpBar(q.xp, { dark: 1 })}`}</div>
-    ${Acc.isDoc() ? '' : `<div class="pstat"><span><b>${q.ans}</b>jawaban</span><span><b>${q.ans ? Math.round(q.cor * 100 / q.ans) : 0}%</b>benar</span><span><b>🔥${q.best || 0}</b>streak terbaik</span><span><b>⚔${Object.keys(q.boss || {}).length}</b>boss</span></div><div class="sec">🏅 Penguasaan kasus</div>${mastGrid(q.top, true)}<div class="sec">🖼 Ganti avatar</div>`}
+    ${Acc.isDoc() ? '' : `<div class="pstat"><span><b>${q.ans}</b>jawaban</span><span><b>${q.ans ? Math.round(q.cor * 100 / q.ans) : 0}%</b>benar</span><span><b>🔥${q.best || 0}</b>streak terbaik</span><span><b>🤺${q.dw || 0}</b>menang duel</span><span><b>⚔${Object.keys(q.boss || {}).length}</b>boss</span></div><div class="sec">🏅 Penguasaan kasus</div>${mastGrid(q.top, true)}<div class="sec">🖼 Ganti avatar</div>`}
     ${Acc.isDoc() ? `<div class="sec">👑 Khusus dokter</div><div class="avgrid"><button class="avpick ${+cur === AV_DR ? 'on' : ''}" data-a="${AV_DR}">${avatar(AV_DR, u.name, 58)}</button></div>` : ''}
     ${AV_GROUPS.map(([t, a, b]) => `<div class="sec">${t}</div><div class="avgrid">${Array.from({ length: b - a }, (_, k) => a + k).map(i => `<button class="avpick ${cur != null && +cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`).join('')}`;
   main.querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => { try { await Extra.setAvatar(+b.dataset.a); toast('Avatar disimpan'); pageProfil(); } catch (e) { toast('⚠ ' + e.message); } }));
@@ -702,29 +729,207 @@ async function pageDarurat() {
 function pageSet() {
   setTitle('Akun & pengaturan', false);
   main.innerHTML = `<div class="card"><div class="b">🌙 Tampilan</div><div class="row"><button class="chip ${!LS.get('dark', false) ? 'on' : ''}" data-dk="0">☀ Terang</button><button class="chip ${LS.get('dark', false) ? 'on' : ''}" data-dk="1">🌙 Gelap</button></div>
+  <label>Getar saat menjawab (HP Android)</label><div class="row"><button class="chip ${LS.get('buzz', true) ? 'on' : ''}" data-bz="1">📳 Nyala</button><button class="chip ${!LS.get('buzz', true) ? 'on' : ''}" data-bz="0">🔕 Mati</button></div>
   <label>Ukuran huruf</label><div class="row">${[[1, 'Normal'], [1.15, 'Besar'], [1.3, 'Sangat besar']].map(([v, l]) => `<button class="chip ${LS.get('fs', 1) === v ? 'on' : ''}" data-fs="${v}">${l}</button>`).join('')}</div></div>
   <div class="card"><div class="row">${avatar(Extra.avatarOf((Acc.me() || {}).uid, (Acc.me() || {}).name), (Acc.me() || {}).name, 52)}<div class="grow"><div class="b">${esc((Acc.me() || {}).name || '-')}</div><span class="mu">${Acc.isDoc() ? 'dokter' : 'penata'}</span></div><button class="btn sm" onclick="go('#/profil')">🖼 Ganti avatar</button></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
   <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
   <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
   <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
   main.querySelectorAll('[data-dk]').forEach(b => (b.onclick = () => { LS.set('dark', b.dataset.dk === '1'); applyLook(); pageSet(); }));
+  main.querySelectorAll('[data-bz]').forEach(b => (b.onclick = () => { LS.set('buzz', b.dataset.bz === '1'); buzz(40); pageSet(); }));
   main.querySelectorAll('[data-fs]').forEach(b => (b.onclick = () => { LS.set('fs', +b.dataset.fs); applyLook(); pageSet(); }));
   $('#sw').onclick = () => { Acc.logout(); go('#/'); render(); };
   if ($('#lv')) $('#lv').onclick = async () => { if (confirm('Keluar dari tim? Jadwal di HP ini akan dihapus.')) { await Team.leave(); go('#/'); render(); } };
+}
+
+/* ---------- tampilan: sapaan waktu, naik level layar penuh ---------- */
+function dayPart() { const h = new Date().getHours(); return h >= 4 && h < 10 ? ['pagi', 'Selamat pagi', '☀️'] : h >= 10 && h < 15 ? ['siang', 'Selamat siang', '🌤️'] : h >= 15 && h < 18 ? ['sore', 'Selamat sore', '🌇'] : ['malam', 'Selamat malam', '🌙']; }
+function confettiHtml(n) { return '<div class="confetti">' + '🎉✨⭐🎊💫'.repeat(n || 5).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 9) * .13}s">${c}</i>`).join('') + '</div>'; }
+function bigFx(inner, cls) {
+  const ov = document.createElement('div'); ov.className = 'lvup ' + (cls || '');
+  ov.innerHTML = `<div class="lvup-rays"></div>${confettiHtml(6)}<div class="lvup-in">${inner}<button class="btn">Mantap!</button></div>`;
+  ov.querySelector('.btn').onclick = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 300); };
+  document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('go'));
+}
+function levelUpFx(li) {
+  buzz([80, 60, 80, 60, 300]); const me = Acc.me() || {};
+  bigFx(`<small>✨ NAIK LEVEL ✨</small><img class="lvup-ic" src="lv${li + 1}.png" alt=""><h1>Lv ${li + 1} · ${LEVELS[li][1]}</h1>
+    <div class="lvup-fr">${avatar(Extra.avatarOf(me.uid, me.name), me.name, 76, li)}<span>Bingkai avatar baru<br><b>${FRAMES[Math.min(7, li)] || '-'}</b></span></div>
+    ${LEVELS[li + 1] ? `<p>Berikutnya: Lv ${li + 2} ${LEVELS[li + 1][1]} di ${LEVELS[li + 1][0]} XP</p>` : '<p>👑 Level tertinggi tercapai!</p>'}`);
+}
+
+/* ---------- musim bulanan & Hall of Fame ---------- */
+// Disimpan di bawah koleksi kuis: /kuis/m-YYYY-MM/p/<device> dan /kuis/hof/m/<YYYY-MM>
+const MCHAMP_IMG = false;   // true setelah mchamp.webp (lencana juara bulanan) dipasang
+function prevMonth(k) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (k || 1)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function crownIcon(px) { return MCHAMP_IMG ? `<img src="mchamp.webp" style="width:${px}px;height:${px}px" alt="">` : `<span style="font-size:${Math.round(px * .75)}px;line-height:1">👑</span>`; }
+async function monthRows(mo) { const rows = []; for (const [dev, d] of await FS.list('/kuis/m-' + mo + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.m > 0 && o.n) rows.push(o); } catch (e) {} } return rows.sort((a, b) => b.m - a.m); }
+async function finalizeMonth(mo) {
+  if (LS.get('hofOk.' + mo, false)) return;
+  const ex = await FS.get('/kuis/hof/m/' + encodeURIComponent(mo)); if (ex && FS.field(ex, 'd')) { LS.set('hofOk.' + mo, true); return; }
+  const rows = await monthRows(mo); if (!rows.length) { LS.set('hofOk.' + mo, true); return; }
+  const top = rows.slice(0, 3).map(o => ({ n: o.n, m: o.m, lv: o.lv || 0 }));
+  await FS.put('/kuis/hof', { x: '1' });
+  await FS.put('/kuis/hof/m/' + encodeURIComponent(mo), { d: await seal(enc.encode(JSON.stringify({ mo, top, at: nowIso() }))) }); LS.set('hofOk.' + mo, true);
+}
+async function pullHof() { const out = []; for (const [mo, d] of await FS.list('/kuis/hof/m', 'd')) { if (!d) continue; try { out.push(JSON.parse(dec.decode(await openSealed(d)))); } catch (e) {} } out.sort((a, b) => (a.mo < b.mo ? 1 : -1)); LS.set('hof', out); return out; }
+function hofOf(name) { return LS.get('hof', []).filter(h => h.top && h.top[0] && norm(h.top[0].n) === norm(name || '')).map(h => h.mo); }
+function crownsHtml(name) { const ms = hofOf(name); return ms.length ? `<div class="crowns">${crownIcon(30)}<span class="grow"><b>Juara Bulanan ×${ms.length}</b><br><span class="mu">${ms.map(m => monthName(m)).join(' · ')}</span></span></div>` : ''; }
+function hofCard() {
+  const h = LS.get('hof', [])[0]; if (!h || h.mo !== prevMonth() || new Date().getDate() > 7 || !h.top || !h.top[0]) return '';
+  const c = h.top[0];
+  return `<div class="card hofcd" onclick="go('#/rank/hof')">${crownIcon(40)}<span class="avring r${Math.min(7, c.lv || 0)}">${avatar(Extra.avatarOf(null, c.n), c.n, 52)}</span><span class="grow"><span class="mu">👑 JUARA BULANAN ${esc(monthName(h.mo).toUpperCase())}</span><br><b>${esc(c.n)}</b><br><span class="mu">${c.m} XP sebulan · lihat Hall of Fame ›</span></span></div>`;
+}
+function checkMonthChamp() {
+  if (Acc.isDoc()) return; const me = Acc.me() || {}, s = Q.get(); s.mch = s.mch || [];
+  const nw = hofOf(me.name).filter(m => !s.mch.includes(m)); if (!nw.length) return;
+  s.mch = s.mch.concat(nw); Q.set(s); syncStats(); buzz([120, 80, 120, 80, 400]);
+  bigFx(`<small>👑 JUARA BULANAN 👑</small><div class="lvup-crown">${crownIcon(110)}</div><h1>${nw.map(m => monthName(m)).join(', ')}</h1>
+    <div class="lvup-fr">${avatar(Extra.avatarOf(me.uid, me.name), me.name, 76)}<span>Namamu diabadikan di<br><b>🏛 Hall of Fame</b></span></div><p>Lencana 👑 Juara Bulanan terbuka.</p>`, 'gold');
+}
+function rankTabs(cur) { return `<div class="rtabs"><a class="${cur === '' ? 'on' : ''}" href="#/rank">Minggu ini</a><a class="${cur === 'bulan' ? 'on' : ''}" href="#/rank/bulan">Bulan ini</a><a class="${cur === 'hof' ? 'on' : ''}" href="#/rank/hof">🏛 Hall of Fame</a></div>`; }
+async function pageRankMonth(sub) {
+  if (sub === 'hof') {
+    main.innerHTML = `${rankTabs('hof')}<div class="h2">🏛 Hall of Fame</div><p class="mu">Juara 1 tiap musim bulanan diabadikan di sini selamanya.</p><div id="hf" class="mu">Memuat…</div>`;
+    let hof = LS.get('hof', []); try { await finalizeMonth(prevMonth()); hof = await pullHof(); } catch (e) {}
+    $('#hf').innerHTML = hof.length ? hof.map(h => { const [c, ...rest] = h.top || []; return c ? `<div class="hofrow"><div class="hof-mo">${crownIcon(26)} ${esc(monthName(h.mo))}</div><div class="row" ${userLink(c.n)}><span class="avring r${Math.min(7, c.lv || 0)}">${avatar(Extra.avatarOf(null, c.n), c.n, 58)}</span><span class="grow"><b style="font-size:1.1rem">${esc(c.n)}</b><br><span class="mu">${c.m} XP · ${LEVELS[Math.min(7, c.lv || 0)][1]}</span></span></div>${rest.length ? `<div class="mu" style="margin-top:6px">${rest.map((o, i) => `${['🥈', '🥉'][i]} ${esc(o.n)} (${o.m} XP)`).join(' · ')}</div>` : ''}</div>` : ''; }).join('')
+      : `<div class="card" style="text-align:center">${crownIcon(56)}<p>Hall of Fame masih kosong.<br>Juara musim <b>${esc(monthName(month()))}</b> akan diabadikan pada tanggal 1 bulan depan.</p></div>`;
+    return;
+  }
+  const mo = month(), end = new Date(); end.setMonth(end.getMonth() + 1, 0); const left = end.getDate() - new Date().getDate();
+  main.innerHTML = `${rankTabs('bulan')}<div class="seasoncd"><small>📆 MUSIM BULANAN</small><b>${esc(monthName(mo))}</b><span>${left ? 'Berakhir ' + left + ' hari lagi' : 'Hari terakhir musim ini!'}</span><em>Juara 1 diabadikan di Hall of Fame + lencana 👑 Juara Bulanan</em></div><div id="rk" class="mu">Memuat…</div>`;
+  await pushScore();
+  try {
+    const rows = await monthRows(mo);
+    $('#rk').innerHTML = rows.length ? rows.map((o, i) => `<div class="row card ${i === 0 ? 'lead' : ''}" ${userLink(o.n)}><b style="width:34px">${i === 0 ? '👑' : ['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</b>${avatar(Extra.avatarOf(null, o.n), o.n, 40, o.lv || 0)}<span class="grow ${o.dev === deviceId() ? 'b' : ''}" style="color:var(--tx)">${esc(o.n)}<br><span class="mu">${LEVELS[Math.min(7, o.lv || 0)][1]}</span></span><b style="color:var(--ac)">${o.m} XP</b></div>`).join('') : '<p class="mu">Belum ada yang mengumpulkan XP bulan ini. Jadilah yang pertama!</p>';
+  } catch (e) { $('#rk').textContent = 'Gagal memuat (cek internet).'; }
+}
+
+/* ---------- duel 1 lawan 1 ---------- */
+// Disimpan di /kuis/duel/d/<id>, terenkripsi kode tim. A main dulu lalu dokumen dibuat; B menjawab 5 soal yang sama.
+const ARENA_IMG = false;   // true setelah arena.webp (latar arena duel) dipasang
+const DUEL_N = 5, DUEL_SEC = 30, DUEL_XP = { w: 30, d: 15, l: 5 }, DUEL_EXP = 3;
+const Duel = {
+  me() { return Acc.me() || {}; },
+  async list() {
+    const me = this.me(), out = [], old = Date.now() - 14 * 864e5;
+    for (const [id, d] of await FS.list('/kuis/duel/d', 'd')) {
+      if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); if (o.a.uid !== me.uid && o.b.uid !== me.uid) continue;
+        if (new Date(o.at).getTime() < old) { FS.del('/kuis/duel/d/' + encodeURIComponent(id)).catch(() => {}); continue; } out.push(o); } catch (e) {}
+    }
+    out.sort((a, b) => (a.at < b.at ? 1 : -1)); LS.set('duels', out); return out;
+  },
+  async save(o) { await FS.put('/kuis/duel', { x: '1' }); await FS.put('/kuis/duel/d/' + encodeURIComponent(o.id), { d: await seal(enc.encode(JSON.stringify(o))) }); FS.stamp('duel', todayIso()); },
+  expired(o) { return !o.rb && Date.now() - new Date(o.at).getTime() > DUEL_EXP * 864e5; },
+  winner(o) { const A = o.ra, B = o.rb; if (!A || !B) return null; if (B.partial && Date.now() - new Date(B.st || o.at).getTime() < 3600e3) return null; if (A.s !== B.s) return A.s > B.s ? 'a' : 'b'; if (A.ms !== B.ms) return A.ms < B.ms ? 'a' : 'b'; return 'seri'; },
+  side(o) { return o.a.uid === this.me().uid ? 'a' : 'b'; },
+  outcome(o) { const w = this.winner(o); return !w ? null : w === 'seri' ? 'd' : w === this.side(o) ? 'w' : 'l'; },
+  claim(list) {   // beri XP sekali per duel yang sudah selesai
+    const s = Q.get(), msgs = []; s.duelDone = s.duelDone || {};
+    for (const o of list) { const r = this.outcome(o); if (!r || s.duelDone[o.id]) continue; s.duelDone[o.id] = 1; addXp(s, DUEL_XP[r]); s['d' + r] = (s['d' + r] || 0) + 1;
+      const opp = this.side(o) === 'a' ? o.b.n : o.a.n; msgs.push(`🤺 Duel vs ${opp}: ${r === 'w' ? 'kamu MENANG' : r === 'd' ? 'SERI' : 'kamu kalah'} (+${DUEL_XP[r]} XP)`); }
+    if (msgs.length) { Q.set(s); pushScore(); syncStats(); } return msgs;
+  },
+};
+function duelBadge() { const me = (Acc.me() || {}).uid; return LS.get('duels', []).filter(o => o.b.uid === me && o.ra && !o.rb && !Duel.expired(o)).length || 0; }
+async function pullSocial() {
+  const msgs = [];
+  try { const m = LS.get('lvByName', {}); for (const o of await Acc.allStats()) if (o.name) m[norm(o.name)] = lvIdx(o.xp || 0); LS.set('lvByName', m); } catch (e) {}
+  try { await finalizeMonth(prevMonth()); await pullHof(); } catch (e) {}
+  if (Acc.me() && !Acc.isDoc()) try {
+    const list = await Duel.list(), seen = new Set(LS.get('duelSeen', [])), me = Duel.me().uid;
+    for (const o of list) if (o.b.uid === me && !o.rb && !seen.has(o.id) && !Duel.expired(o)) { seen.add(o.id); msgs.push(`🤺 ${o.a.n} menantangmu duel! Buka menu Duel.`); }
+    LS.set('duelSeen', [...seen].slice(-200)); msgs.push(...Duel.claim(list));
+  } catch (e) {}
+  return msgs;
+}
+function duelRes(o) { const sd = Duel.side(o), mine = o['r' + sd], th = o['r' + (sd === 'a' ? 'b' : 'a')]; return `${mine ? mine.s : '-'} : ${th ? th.s : '?'}`; }
+async function pageDuel(sub) {
+  if (Acc.isDoc()) return go('#/eval');
+  setTitle('🤺 Duel', true); const s = Q.get();
+  const draw = list => {
+    const me = Duel.me().uid, dn = o => Duel.winner(o) != null || Duel.expired(o), inc = list.filter(o => o.b.uid === me && !o.rb && !dn(o)), wait = list.filter(o => !dn(o) && !(o.b.uid === me && !o.rb)), fin = list.filter(dn).slice(0, 12);
+    const vsRow = (o, right) => { const opp = Duel.side(o) === 'a' ? o.b.n : o.a.n; return `<div class="card drow">${avatar(Extra.avatarOf(null, opp), opp, 44)}<span class="grow"><b>${esc(opp)}</b><br><span class="mu">${esc(dayLabel(o.at.slice(0, 10)))} ${o.at.slice(11, 16)}</span></span>${right}</div>`; };
+    main.innerHTML = `<div class="arenahd ${ARENA_IMG ? 'img' : ''}"><small>⚔ ARENA DUEL ⚔</small><b>${s.dw || 0}<i>menang</i></b><b>${s.dd || 0}<i>seri</i></b><b>${s.dl || 0}<i>kalah</i></b></div>
+      <button class="btn duelgo" id="dg">⚔ Tantang penata</button>
+      <p class="mu">${DUEL_N} soal sama, ${DUEL_SEC} detik per soal. Benar terbanyak menang; seri → yang lebih cepat menang. Menang +${DUEL_XP.w} XP, seri +${DUEL_XP.d}, kalah +${DUEL_XP.l}. Sekali mulai tidak bisa diulang. Tantangan hangus setelah ${DUEL_EXP} hari.</p>
+      ${inc.length ? `<div class="sec">🔥 Tantangan masuk</div>${inc.map(o => vsRow(o, `<button class="btn sm" data-acc="${o.id}">Terima ⚔</button>`)).join('')}` : ''}
+      ${wait.length ? `<div class="sec">⏳ Menunggu lawan</div>${wait.map(o => vsRow(o, `<span class="dchip">${Duel.side(o) === 'a' ? 'skor kamu ' + o.ra.s + '/' + DUEL_N : 'berlangsung'}</span>`)).join('')}` : ''}
+      ${fin.length ? `<div class="sec">📜 Riwayat</div>${fin.map(o => { const r = Duel.outcome(o); return vsRow(o, Duel.expired(o) ? '<span class="dchip">hangus</span>' : `<span class="dchip ${r}">${r === 'w' ? 'MENANG' : r === 'd' ? 'SERI' : 'KALAH'} ${duelRes(o)}</span>`); }).join('')}` : ''}
+      ${!list.length ? '<div class="card" style="text-align:center">Belum ada duel. Tantang temanmu sekarang! 🤺</div>' : ''}`;
+    $('#dg').onclick = () => duelPick(list);
+    main.querySelectorAll('[data-acc]').forEach(b => (b.onclick = () => { const o = list.find(x => x.id === b.dataset.acc); if (o && confirm(`Terima tantangan ${o.a.n}? Sekali mulai tidak bisa diulang.`)) duelPlay(o, 'b'); }));
+  };
+  draw(LS.get('duels', []));
+  try { const list = await Duel.list(); const m = Duel.claim(list); if (m.length) toast(m.join('\n'), 5000); if ((location.hash || '').startsWith('#/duel')) draw(list); } catch (e) { toast('⚠ Gagal memuat duel (cek internet)'); }
+}
+async function duelPick(list) {
+  main.innerHTML = '<div class="h2">Pilih lawan</div><p class="mu">Memuat daftar penata…</p>';
+  let accs = LS.get('accCache', []); try { accs = await Acc.list(); } catch (e) {}
+  const me = Duel.me().uid, busy = new Set(list.filter(o => o.a.uid === me && Duel.winner(o) == null && !Duel.expired(o)).map(o => o.b.uid));
+  const pen = accs.filter(a => a.role === 'penata' && a.uid !== me).sort((a, b) => a.name.localeCompare(b.name));
+  main.innerHTML = `<div class="h2">⚔ Pilih lawan</div>${pen.map(a => { const lv = lvOfName(a.name); return `<button class="card drow pick" data-u="${a.uid}" ${busy.has(a.uid) ? 'disabled' : ''}>${avatar(Extra.avatarOf(a.uid, a.name), a.name, 44)}<span class="grow" style="text-align:left"><b>${esc(a.name)}</b><br><span class="mu">${lv >= 0 ? 'Lv ' + (lv + 1) + ' · ' + LEVELS[lv][1] : 'Penata'}</span></span>${busy.has(a.uid) ? '<span class="dchip">menunggu</span>' : '<span style="font-size:1.4rem">⚔</span>'}</button>`; }).join('') || '<p class="mu">Belum ada penata lain yang terdaftar.</p>'}<button class="btn o" onclick="render()">Kembali</button>`;
+  main.querySelectorAll('[data-u]').forEach(b => (b.onclick = async () => {
+    const a = pen.find(x => x.uid === b.dataset.u), u = Duel.me(), bk = await bank();
+    const q = bk.slice().sort(() => Math.random() - 0.5).slice(0, DUEL_N).map(x => x.id);
+    duelPlay({ id: rid(16), at: nowIso(), a: { uid: u.uid, n: u.name }, b: { uid: a.uid, n: a.name }, q }, 'a');
+  }));
+}
+async function duelPlay(o, side) {
+  const bk = await bank(), byId = {}; bk.forEach(x => (byId[x.id] = x)); const qs = o.q.map(id => byId[id]).filter(Boolean);
+  if (!qs.length) return toast('Soal duel tidak ditemukan');
+  const opp = side === 'a' ? o.b : o.a, me = Duel.me(), log = []; let i = 0, score = 0, ms = 0, t0 = 0, tm = null;
+  document.body.classList.add('arena');
+  if (side === 'b') { o.rb = { s: 0, ms: 999999, k: [], partial: 1, st: nowIso() }; try { await Duel.save(o); } catch (e) { document.body.classList.remove('arena'); return toast('⚠ ' + e.message); } }
+  main.innerHTML = `<div class="vs ${ARENA_IMG ? 'img' : ''}"><div class="vs-p l">${avatar(Extra.avatarOf(me.uid, me.name), me.name, 96)}<b>${esc(me.name)}</b></div><div class="vs-x">VS</div><div class="vs-p r">${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 96)}<b>${esc(opp.n)}</b></div></div><div class="vs-go">Bersiap…</div>`;
+  buzz([60, 80, 60]);
+  const answer = k => {
+    if (tm) { clearInterval(tm); tm = null; } if (main.querySelector('.opt.ok')) return;
+    const q = qs[i], ok = k === q.a, dt = Math.min(DUEL_SEC * 1000, Date.now() - t0); ms += dt; log.push({ q, k, ok });
+    main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (k >= 0 && !ok) main.querySelector(`.opt[data-k="${k}"]`).classList.add('no');
+    if (ok) score++; buzz(ok ? 35 : [90, 50, 90]);
+    const s = Q.get(); s.ans++; if (ok) s.cor++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
+    $('#dsc').textContent = score; $('#dex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${k < 0 ? '⏰ Waktu habis' : ok ? '✅ Benar' : '❌ Salah'} · ${(dt / 1000).toFixed(1)} dtk</div><button class="btn" id="dnx">${i + 1 < qs.length ? 'Soal berikutnya ›' : 'Lihat hasil'}</button>`;
+    $('#dnx').onclick = () => { i++; i < qs.length ? show() : finish(); };
+  };
+  const show = () => {
+    const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
+    main.innerHTML = `<div class="dhud"><span>${avatar(Extra.avatarOf(me.uid, me.name), me.name, 34)}<b id="dsc">${score}</b></span><span class="dq">Soal ${i + 1}/${qs.length}</span><span><b>?</b>${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 34)}</span></div>
+      <div class="dtime"><i id="dt" style="animation-duration:${DUEL_SEC}s"></i></div><div class="dleft" id="dl">${DUEL_SEC}</div>
+      <div class="card qcard"><div class="b">${esc(q.q)}</div></div>${order.map(k => `<div class="opt" data-k="${k}">${esc(q.o[k])}</div>`).join('')}<div id="dex"></div>`;
+    t0 = Date.now(); main.querySelectorAll('.opt').forEach(b => (b.onclick = () => answer(+b.dataset.k)));
+    tm = setInterval(() => { const l = DUEL_SEC - Math.floor((Date.now() - t0) / 1000); const e = $('#dl'); if (e) e.textContent = Math.max(0, l); if (l <= 5 && e) e.classList.add('hot'); if (l <= 0) answer(-1); }, 250);
+    scrollTo(0, 0);
+  };
+  const finish = async () => {
+    const res = { s: score, ms, k: log.map(r => r.k) };
+    if (side === 'a') o.ra = res; else o.rb = res;
+    let saved = true; try { await Duel.save(o); } catch (e) { saved = false; }
+    const list = LS.get('duels', []).filter(x => x.id !== o.id); list.unshift(o); LS.set('duels', list);
+    const rev = `<div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok || r.k < 0 ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
+    if (!saved) { main.innerHTML = `<div class="card" style="text-align:center"><div class="h2">⚠ Gagal mengirim hasil</div><p>Cek internet lalu buka menu Duel lagi.</p></div>${rev}`; return; }
+    if (side === 'a') { main.innerHTML = `<div class="dend wait"><small>TANTANGAN TERKIRIM</small><b>${score}/${qs.length}</b><span>${(ms / 1000).toFixed(1)} detik</span><p>Menunggu <b>${esc(opp.n)}</b> menjawab. Hasilnya muncul di menu Duel & notifikasi.</p></div><button class="btn" onclick="go('#/duel');render()">Ke arena duel</button>${rev}`; return; }
+    const r = Duel.outcome(o), A = o.ra, B = o.rb; Duel.claim([o]); const prevLv = lvIdx(Q.get().xp - DUEL_XP[r]), nowLv = lvIdx(Q.get().xp);
+    main.innerHTML = `<div class="dend ${r}">${r === 'w' ? confettiHtml(4) : ''}<small>${r === 'w' ? '🏆 KAMU MENANG!' : r === 'd' ? '🤝 SERI!' : '💀 KAMU KALAH'}</small>
+      <div class="dscore"><span>${avatar(Extra.avatarOf(o.a.uid, o.a.n), o.a.n, 56)}<b>${A.s}</b><em>${(A.ms / 1000).toFixed(1)} dtk</em></span><i>:</i><span>${avatar(Extra.avatarOf(o.b.uid, o.b.n), o.b.n, 56)}<b>${B.s}</b><em>${(B.ms / 1000).toFixed(1)} dtk</em></span></div>
+      <p>+${DUEL_XP[r]} XP</p></div>${xpBar(Q.get().xp, { gain: DUEL_XP[r], dark: 1 })}<button class="btn" onclick="go('#/duel');render()">Ke arena duel</button>${rev}`;
+    buzz(r === 'w' ? [80, 60, 80, 60, 300] : [200]); if (nowLv > prevLv) setTimeout(() => levelUpFx(nowLv), 600);
+  };
+  setTimeout(show, 1800);
 }
 
 /* ---------- router & sinkron berkala ---------- */
 async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
-  document.body.classList.remove('arena'); const kq = document.querySelector('#nav a[data-t=kuis]'); if (kq) { const dk = Acc.isDoc(); kq.href = dk ? '#/eval' : '#/kuis'; kq.innerHTML = dk ? '<span>📈</span>Evaluasi' : '<span>🎯</span>Kuis'; }
-  const tab = h.startsWith('#/u/') ? 'home' : h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
+  document.body.classList.remove('arena'); const kq = document.querySelector('#nav a[data-t=kuis]'); if (kq) { const dk = Acc.isDoc(); kq.href = dk ? '#/eval' : '#/kuis'; kq.innerHTML = dk ? '<span>📈</span>Rekap' : '<span>🎯</span>Kuis'; }
+  const tab = h.startsWith('#/u/') ? 'home' : h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/duel') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
     if (h.startsWith('#/set')) return pageSet();
     if (h.startsWith('#/kuis')) return pageKuis();
-    if (h.startsWith('#/rank')) return pageRank();
+    if (h.startsWith('#/rank')) return pageRank(h.slice(7));
     if (h.startsWith('#/darurat')) return pageDarurat();
     if (!Team.key) return pageSetup();
     if (!Acc.me()) return pageLogin();
@@ -734,6 +939,7 @@ async function render() {
     if (h.startsWith('#/jadwal')) return pageJadwal();
     if (h.startsWith('#/u/')) return pageUser(decodeURIComponent(h.slice(4)));
     if (h.startsWith('#/ach')) return pageAch();
+    if (h.startsWith('#/duel')) return pageDuel(h.slice(7));
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
