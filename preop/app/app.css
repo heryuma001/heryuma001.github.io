@@ -291,3 +291,20 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 .fx10>i::before{top:-.5em;left:50%}.fx10>i::after{bottom:-.5em;left:42%}
 .avx.sm>i{display:none}
 .avring.r8,.avring.r9,.avring.r10{padding:2px;overflow:visible}
+/* v1.15 lencana bertingkat, detail, rahasia */
+button.achc{font:inherit;color:inherit;cursor:pointer;position:relative}
+.achc .achic,.achnew .achic,.adet .achic{display:inline-flex;border-radius:50%;padding:3px}
+.achic.tk1{box-shadow:0 0 0 2px #93c5fd,0 0 10px rgba(59,130,246,.45)}
+.achic.tk2{box-shadow:0 0 0 2px #c084fc,0 0 14px rgba(168,85,247,.6)}
+.achic.tk3{box-shadow:0 0 0 2px #fbbf24,0 0 18px rgba(245,158,11,.75);animation:tkglow 2s ease-in-out infinite}
+@keyframes tkglow{50%{box-shadow:0 0 0 3px #fde68a,0 0 26px rgba(245,158,11,.9)}}
+.achc.tk2{border-color:#c084fc}.achc.tk3{border-color:#f59e0b;background:linear-gradient(160deg,var(--card),rgba(245,158,11,.12))}
+.astars{color:#f59e0b;font-size:.8rem;letter-spacing:1px;line-height:1}.astars i{font-style:normal;color:#cbd5e1;opacity:.6}
+.achq{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(135deg,#312e81,#6d28d9);color:#fff;font-size:1.6rem;box-shadow:0 0 12px rgba(109,40,217,.45)}
+.achq.big{width:110px;height:110px;font-size:3.2rem}
+.achc.sec:not(.on){border-style:dashed;border-color:#a78bfa}
+.adet h2{margin:4px 0 2px;font-size:1.35rem}.arar{display:block;font-weight:900;letter-spacing:.12em;font-size:.78rem;margin-top:8px}
+.aqt{font-style:italic;margin:8px 0}
+.aprog{margin:10px 0;font-size:.78rem;color:var(--mu)}.aprog>div{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:4px}.aprog i{display:block;height:100%;background:linear-gradient(90deg,#a855f7,#f59e0b);border-radius:6px}.aprog.max{color:#b7791f;font-weight:800}
+.atangga{display:flex;flex-direction:column;gap:6px;margin:10px 0}.atangga span{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:12px;background:var(--line);font-weight:700;opacity:.55;text-align:left}.atangga span.on{opacity:1;background:linear-gradient(90deg,#fff3c4,#fde68a);color:#7c4a03}.atangga small{font-weight:600;opacity:.8}
+.achnew s{opacity:.6}

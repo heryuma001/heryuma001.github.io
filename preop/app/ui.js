@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.14.2';
+const APP_VERSION = '1.15.0';
 const CHANGELOG = {
+  '1.15.0': ['⭐ Lencana bertingkat|14 lencana sekarang bisa naik tingkat ★ → ★★ → ★★★, dan namanya ikut berubah. Contoh: Tak Terkalahkan → Rampage → Godlike, Juara Bulanan → Dinasti → Kaisar, Seratus Benar → Lima Ratus Benar → Seribu Benar.', '🔍 Ketuk lencana untuk detail|Ada kelangkaan (Rare, Epic, Legendary), syarat, progres ke tingkat berikutnya, dan tangga tingkatnya.', '🤫 6 lencana rahasia|Tersembunyi sampai kamu mendapatkannya. Ketuk ❓ untuk petunjuk.'],
   '1.14.2': ['💠 Bingkai Mythical beranimasi|Honor: cincin merah-emas berputar dengan mahkota. Glory: sinar matahari berputar dengan api. Immortal: cincin kosmik dengan bintang yang mengorbit.'],
   '1.14.1': ['🎖 Ikon tingkat Mythical|Mythical Honor, Mythical Glory, dan Mythical Immortal sekarang punya lencana sendiri: ETT bermahkota, mesin anestesi berapi emas, dan otak kosmik dengan gelombang EEG.'],
   '1.14.0': ['⭐ Bintang Mythic|Setelah Mythic, tiap 200 XP dapat 1 bintang ★, tanpa batas. Bar XP menunjukkan jarak ke bintang berikutnya.', '👑 3 tingkat baru|Mythical Honor (★25), Mythical Glory (★50), dan Mythical Immortal (★100), masing-masing dengan bingkai avatar baru: Mahkota Honor, Api Glory, Kosmik Immortal.'],
@@ -125,7 +126,7 @@ function checkMast() {
 function bestTitle(top) { let best = null; for (const t in MAST) { const { k, c } = tierOf(top, t); if (k >= 0 && (!best || k > best.k || (k === best.k && c > best.c))) best = { t, k, c }; } return best ? MAST[best.t][best.k + 1] : ''; }
 function userLink(n) { return `data-n="${esc(n)}" onclick="event.stopPropagation();openUser(this.dataset.n)"`; }
 function openUser(n) { if (!n) return; go('#/u/' + encodeURIComponent(n)); }
-function syncStats() { const q2 = Q.get(); Acc.pushStats({ duel: { w: q2.dw || 0, l: q2.dl || 0, d: q2.dd || 0 }, mch: q2.mch || [], xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp), ach: q2.ach || {}, best: q2.best || 0, boss: Object.keys(q2.boss || {}).length, days: Object.keys(q2.days || {}).length }); }
+function syncStats() { const q2 = Q.get(); Acc.pushStats({ duel: { w: q2.dw || 0, l: q2.dl || 0, d: q2.dd || 0 }, mch: q2.mch || [], xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp), ach: q2.ach || {}, achT: q2.achT || {}, best: q2.best || 0, boss: Object.keys(q2.boss || {}).length, days: Object.keys(q2.days || {}).length }); }
 async function pageUser(name) {
   setTitle('👤 Profil', true);
   const me = Acc.me() || {}; if (norm(name) === norm(me.name || '')) return go('#/profil');
@@ -139,8 +140,9 @@ async function pageUser(name) {
   main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(av, name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(name)}</div>${bt ? `<div class="ttl">🏅 ${esc(bt)}</div>` : ''}<div class="row" style="justify-content:center"><img src="${lvIcon(li)}" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]}${starTxt(st.xp)}</div>${xpBar(st.xp, { dark: 1 })}</div>
   <div class="pstat"><span><b>${st.ans}</b>jawaban</span><span><b>${Math.round(st.cor * 100 / st.ans)}%</b>benar</span><span><b>🔥${st.best || 0}</b>streak terbaik</span><span><b>⚔${st.boss || 0}</b>boss</span><span><b>🤺${(st.duel || {}).w || 0}</b>menang duel</span></div>${crownsHtml(name)}
   <div class="sec">🏅 Penguasaan kasus</div>${mastGrid(st.top, false)}
-  <div class="sec">🎖 Lencana (${ACH.filter(([id]) => ach[id]).length}/${ACH.length})</div><div class="achgrid">${ACH.map(([id, nm], i) => `<div class="achc ${ach[id] ? 'on' : ''}">${achIcon(i, 44, !!ach[id])}<b>${nm}</b></div>`).join('')}</div>
+  <div class="sec">🎖 Lencana (${achVis().filter(i => ach[ACH[i][0]]).length}/${achVis().length})</div><div class="achgrid">${achVis().map(i => achCard(i, ach, st.achT || {}, 44, false)).join('')}</div>
   <p class="mu">Terakhir aktif kuis: ${esc((st.at || '').replace('T', ' ').slice(0, 16))}</p>`;
+  bindAch(main, st, ach, st.achT || {}, false);
 }
 /* ---------- penanda BARU / BERUBAH ---------- */
 function sig(p) { return [p.rencana, p.rencanaAnestesi, p.asa, p.jamOp, p.dpjp].join('|'); }
@@ -504,13 +506,75 @@ const ACH = [
   ['mtop3', 'Podium Bulanan', 'Masuk 3 besar musim bulanan', '🥉', s => LS.get('hof', []).some(h => (h.top || []).some(o => norm(o.n) === norm((Acc.me() || {}).name || '')))],
   ['dynasty', 'Dinasti', 'Juara bulanan 3 kali', '👑', s => (s.mch || []).length >= 3],
   ['perfect', 'Perfeksionis', '10 kali kuis 5/5 sempurna', '💎', s => (s.flaw || 0) >= 10],
-  ['night', 'Penjaga Malam', 'Selesaikan kuis jam 00.00–04.00', '🌙', s => !!s.night]];
+  ['night', 'Penjaga Malam', 'Selesaikan kuis jam 00.00–04.00', '🌙', s => !!s.night],
+  // v1.15 lencana rahasia: tersembunyi sampai didapat; kolom ke-6 = petunjuk
+  ['comeback', 'Bangkit dari Kubur', 'Menang duel setelah kalah 3 kali berturut-turut', '🧟', s => !!s.comeback, 'Kekalahan bukan akhir cerita…'],
+  ['lastsec', 'Detik Terakhir', 'Jawab benar soal duel saat sisa waktu kurang dari 2 detik', '⏱', s => !!s.lastsec, 'Tenang… masih ada waktu, kan?'],
+  ['koas10', 'Pembasmi Koas', 'Menang 10 battle melawan koas', '🎓', s => (s.kw || 0) >= 10, 'Ajari adik-adikmu dengan cara yang keras.'],
+  ['humble', 'Rendah Hati', 'Kalah battle dari koas', '🙇', s => !!s.kl, 'Kadang murid mengalahkan gurunya.'],
+  ['zero', 'Nol Besar', 'Dapat 0 benar dalam satu kuis', '🥚', s => !!s.zero, 'Semua orang pernah di titik terendah.'],
+  ['f13', 'Jumat Keramat', 'Selesaikan kuis pada hari Jumat tanggal 13', '🐈‍⬛', s => !!s.f13, 'Tanggal sial? Bukan untuk penata.']];
+const ACH_SECRET = new Set(['comeback', 'lastsec', 'koas10', 'humble', 'zero', 'f13']);
+/* v1.15 lencana bertingkat ★/★★/★★★: nama berubah tiap tingkat. Lencana lama yang sejenis digabung (disembunyikan dari koleksi). */
+const ACH_T = {
+  str7: { v: s => s.best || 0, u: 'hari', st: [[7, 'Api 7 Hari'], [30, 'Api Abadi'], [100, 'Api Legenda']], d: 'Streak kuis {n} hari' },
+  c100: { v: s => s.cor || 0, u: 'benar', st: [[100, 'Seratus Benar'], [500, 'Lima Ratus Benar'], [1000, 'Seribu Benar']], d: '{n} jawaban benar' },
+  flaw: { v: s => s.flaw || 0, u: 'kali', st: [[1, 'Sempurna'], [10, 'Perfeksionis'], [50, 'Tanpa Cela']], d: '{n}× kuis 5/5 sempurna' },
+  champ: { v: s => s.champ || 0, u: 'kali', st: [[1, 'Juara Mingguan'], [5, 'Penguasa Minggu'], [10, 'Raja Mingguan']], d: 'Juara 1 peringkat mingguan {n}×' },
+  top3: { v: s => s.top3 || 0, u: 'kali', st: [[1, 'Tiga Besar'], [5, 'Langganan Podium'], [15, 'Ikon Peringkat']], d: 'Masuk 3 besar mingguan {n}×' },
+  duty: { v: () => dutyDays(), u: 'hari', st: [[30, 'Rajin Bertugas'], [100, 'Tulang Punggung OK'], [250, 'Veteran Kamar Operasi']], d: 'Absen {n} hari' },
+  airway: { v: s => (s.top.airway || [0, 0])[1], u: 'benar', st: [[20, 'Penjaga Airway'], [75, 'Ahli Airway'], [200, 'Master Airway']], d: '{n} soal jalan napas benar' },
+  boss: { v: s => Object.keys(s.boss || {}).length, u: 'boss', st: [[1, 'Pembasmi Boss'], [10, 'Penakluk Boss'], [25, 'Momok Para Boss']], d: 'Kalahkan boss mingguan {n}×' },
+  legend: { v: s => lvIdx(s.xp) + 1, u: 'level', st: [[7, 'Legenda'], [8, 'Mythic'], [11, 'Immortal']], d: 'Capai Lv {n}' },
+  mchamp: { v: s => (s.mch || []).length, u: 'kali', st: [[1, 'Juara Bulanan'], [3, 'Dinasti'], [6, 'Kaisar']], d: 'Juara 1 musim bulanan {n}×' },
+  fblood: { v: s => s.dw || 0, u: 'menang', st: [[1, 'Darah Pertama'], [10, 'Duelis'], [50, 'Panglima Duel']], d: 'Menang {n} duel' },
+  dstk3: { v: s => s.dbest || 0, u: 'beruntun', st: [[3, 'Tak Terkalahkan'], [5, 'Rampage'], [10, 'Godlike']], d: 'Menang {n} duel berturut-turut' },
+  glad: { v: s => (s.dw || 0) + (s.dl || 0) + (s.dd || 0), u: 'duel', st: [[50, 'Gladiator'], [150, 'Penghuni Arena'], [300, 'Abadi di Arena']], d: 'Ikut {n} duel' },
+  diamond: { v: s => Object.keys(MAST).filter(t => tierOf(s.top, t).k >= 3).length, u: 'topik', st: [[1, 'Berlian Pertama'], [5, 'Kolektor Berlian'], [17, 'Mahkota Berlian']], d: '{n} topik mencapai Berlian' },
+};
+const ACH_HIDE = new Set(['str30', 'c500', 'perfect', 'dynasty', 'duel']);   // sudah jadi tingkat ★★/★★★ lencana lain
+const RAR = [['RARE', '#3b82f6'], ['EPIC', '#a855f7'], ['LEGENDARY', '#f59e0b']];
+function achVis() { return ACH.map((a, i) => i).filter(i => !ACH_HIDE.has(ACH[i][0])); }
+function achTierOf(id, s) { const T = ACH_T[id]; if (!T) return 0; const v = T.v(s); let k = 0; T.st.forEach(([n], j) => { if (v >= n) k = j + 1; }); return k; }
+function achName(i, k) { const T = ACH_T[ACH[i][0]]; return T && k ? T.st[k - 1][1] : ACH[i][1]; }
+function achStars(k) { return `<span class="astars">${'★'.repeat(k)}<i>${'★'.repeat(Math.max(0, 3 - k))}</i></span>`; }
+function achCard(i, ach, achT, px, mine) {   // kartu di koleksi & profil
+  const [id, , ds] = ACH[i], on = !!ach[id], sec = ACH_SECRET.has(id), k = on ? (achT[id] || (ACH_T[id] ? 1 : 0)) : 0;
+  if (sec && !on) return `<button class="achc sec" data-ai="${i}"><span class="achq" style="width:${px}px;height:${px}px">❓</span><b>Rahasia</b>${mine ? '<span class="mu">Ketuk untuk petunjuk</span>' : ''}</button>`;
+  return `<button class="achc ${on ? 'on' : ''} ${k ? 'tk' + k : ''} ${sec ? 'sec' : ''}" data-ai="${i}"><span class="achic">${achIcon(i, px, on)}</span><b>${esc(achName(i, k))}</b>${ACH_T[id] ? achStars(k) : ''}${mine && !on ? `<span class="mu">${esc(ds)}</span>` : ''}${mine && on && ach[id].length >= 10 ? `<em>${ach[id].slice(8, 10)}/${ach[id].slice(5, 7)}</em>` : ''}</button>`;
+}
+function achDetail(i, s, ach, achT, mine) {
+  const [id, , ds, , , hint] = ACH[i], on = !!ach[id], sec = ACH_SECRET.has(id), T = ACH_T[id], k = on ? (achT[id] || (T ? 1 : 0)) : 0, ov = document.createElement('div'); ov.className = 'ovl';
+  let body;
+  if (sec && !on) body = `<span class="achq big">❓</span><div class="arar" style="color:#ec4899">RAHASIA</div><h2>???</h2>${mine ? `<p class="aqt">“${esc(hint)}”</p>` : ''}<p class="mu">Syaratnya dirahasiakan. Lencana ini terbuka sendiri saat syaratnya terpenuhi.</p>`;
+  else {
+    const rar = sec ? ['RAHASIA', '#ec4899'] : T ? RAR[Math.max(0, k - 1)] : ['RARE', '#3b82f6'];
+    const desc = T ? T.d.replace('{n}', T.st[Math.max(0, k - 1)][0]) : ds;
+    let prog = '';
+    if (T && mine) { const v = T.v(s), nx = T.st[k]; prog = nx ? `<div class="aprog"><div><i style="width:${Math.min(100, v / nx[0] * 100)}%"></i></div><span>${v} / ${nx[0]} ${T.u} → ${'★'.repeat(k + 1)} ${esc(nx[1])}</span></div>` : '<div class="aprog max">👑 Tingkat tertinggi tercapai</div>'; }
+    else if (!T && mine && !on) prog = '<p class="mu">Belum terbuka</p>';
+    const tangga = T ? `<div class="atangga">${T.st.map(([n, nm], j) => `<span class="${k > j ? 'on' : ''}">${'★'.repeat(j + 1)} ${esc(nm)}<small>${n} ${T.u}</small></span>`).join('')}</div>` : '';
+    body = `<span class="achic big ${k ? 'tk' + k : ''}">${achIcon(i, 110, on)}</span><div class="arar" style="color:${rar[1]}">${rar[0]}${T && k ? ' · ' + '★'.repeat(k) : ''}</div><h2>${esc(achName(i, k))}</h2><p class="mu">${esc(desc)}</p>${prog}${tangga}${on && ach[id].length >= 10 ? `<p class="mu">Pertama didapat ${esc(ach[id].slice(8, 10) + '/' + ach[id].slice(5, 7) + '/' + ach[id].slice(0, 4))}</p>` : ''}`;
+  }
+  ov.innerHTML = `<div class="card achpop adet">${body}<button class="btn o">Tutup</button></div>`;
+  ov.querySelector('.btn').onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); }; document.body.appendChild(ov);
+}
+function bindAch(root, s, ach, achT, mine) { root.querySelectorAll('[data-ai]').forEach(b => (b.onclick = () => achDetail(+b.dataset.ai, s, ach, achT, mine))); }
 const ACH_IMG_N = 25;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
-function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
-function achPopup(list) {
-  const ov = document.createElement('div'); ov.className = 'ovl';
-  ov.innerHTML = `<div class="card achpop"><div class="h2">🎉 Lencana baru!</div>${list.map(i => `<div class="achnew">${achIcon(i, 84, true)}<b>${ACH[i][1]}</b><span class="mu">${ACH[i][2]}</span></div>`).join('')}<button class="btn">Mantap!</button></div>`;
+function checkAch() {
+  if (Acc.isDoc()) return; const s = Q.get(), nw = [], up = []; s.achT = s.achT || {}; let ch = false;
+  ACH.forEach(([id], i) => {
+    if (ACH_HIDE.has(id)) return;
+    if (ACH_T[id]) { const k = achTierOf(id, s), was = s.achT[id] || (s.ach[id] ? 1 : 0); if (k > was) { s.achT[id] = k; if (!s.ach[id]) s.ach[id] = todayIso(); (was ? up : nw).push([i, k]); } else if (was && !s.achT[id]) { s.achT[id] = was; ch = true; } return; }
+    if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push([i, 0]); }
+  });
+  if (nw.length || up.length || ch) Q.set(s); if (nw.length || up.length) { achPopup(nw, up); syncStats(); }
+}
+function achPopup(list, up) {
+  up = up || []; const ov = document.createElement('div'); ov.className = 'ovl'; buzz([40, 30, 40]);
+  const row = ([i, k], naik) => { const T = ACH_T[ACH[i][0]], sec = ACH_SECRET.has(ACH[i][0]); return `<div class="achnew"><span class="achic ${k ? 'tk' + k : ''}">${achIcon(i, 84, true)}</span>${sec ? '<small class="arar" style="color:#ec4899">🤫 LENCANA RAHASIA</small>' : ''}${naik ? `<small class="arar" style="color:${RAR[k - 1][1]}">NAIK TINGKAT · ${'★'.repeat(k)}</small><span class="mu"><s>${esc(achName(i, k - 1))}</s> →</span>` : ''}<b>${esc(achName(i, k))}</b>${T ? achStars(k) : ''}<span class="mu">${esc(T ? T.d.replace('{n}', T.st[k - 1][0]) : ACH[i][2])}</span></div>`; };
+  ov.innerHTML = `<div class="card achpop"><div class="h2">${list.length ? '🎉 Lencana baru!' : '⬆ Lencana naik tingkat!'}</div>${list.map(x => row(x, false)).join('')}${list.length && up.length ? '<div class="h2" style="margin-top:6px">⬆ Naik tingkat!</div>' : ''}${up.map(x => row(x, true)).join('')}<button class="btn">Mantap!</button></div>`;
   ov.querySelector('.btn').onclick = () => ov.remove(); document.body.appendChild(ov);
 }
 const BOSSES = [
@@ -535,9 +599,12 @@ function bossNow() { const w = +week().slice(-2); return w % BOSSES.length; }
 function bossIcon(i, px) { px = px || 64; return BOSS_IMG ? `<img src="boss${i + 1}.webp" class="bossimg" style="width:${px}px;height:${px}px" alt="">` : `<span class="bossemo" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .55)}px">${BOSSES[i][1]}</span>`; }
 async function bossFight() { const bi = bossNow(), b = await bank(), t = new Set(BOSSES[bi][2]); let qs = b.filter(q => t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 12); if (qs.length < 12) qs = qs.concat(b.filter(q => !t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 12 - qs.length)); quiz(qs, bi); }
 function pageAch() {
-  setTitle('🎖 Lencana', true); const s = Q.get(), n = ACH.filter(([id]) => s.ach[id]).length;
-  main.innerHTML = `<div class="welcome"><div class="grow"><div class="hi">Koleksi lencana</div><div class="sub">${n} dari ${ACH.length} terbuka · streak terbaik ${s.best} hari</div></div><div class="wk"><b>${n}</b>/${ACH.length}</div></div>
-  <div class="achgrid">${ACH.map(([id, nm, ds], i) => `<div class="achc ${s.ach[id] ? 'on' : ''}">${achIcon(i, 56, !!s.ach[id])}<b>${nm}</b><span class="mu">${ds}</span>${s.ach[id] ? `<em>${s.ach[id].slice(8, 10)}/${s.ach[id].slice(5, 7)}</em>` : ''}</div>`).join('')}</div>`;
+  setTitle('🎖 Lencana', true); checkAch(); const s = Q.get(), vis = achVis(), n = vis.filter(i => s.ach[ACH[i][0]]).length, at = s.achT || {};
+  const stars = Object.keys(ACH_T).reduce((a, id) => a + (at[id] || (s.ach[id] ? 1 : 0)), 0), maxSt = Object.keys(ACH_T).length * 3;
+  const grp = (t, f) => { const l = vis.filter(f); return l.length ? `<div class="sec">${t}</div><div class="achgrid">${l.map(i => achCard(i, s.ach, at, 56, true)).join('')}</div>` : ''; };
+  main.innerHTML = `<div class="welcome"><div class="grow"><div class="hi">Koleksi lencana</div><div class="sub">${n} dari ${vis.length} terbuka · ★ ${stars}/${maxSt} tingkat · ketuk lencana untuk detail</div></div><div class="wk"><b>${n}</b>/${vis.length}</div></div>
+  ${grp('⭐ Lencana bertingkat', i => !!ACH_T[ACH[i][0]])}${grp('🎖 Lencana', i => !ACH_T[ACH[i][0]] && !ACH_SECRET.has(ACH[i][0]))}${grp('🤫 Lencana rahasia', i => ACH_SECRET.has(ACH[i][0]))}`;
+  bindAch(main, s, s.ach, at, true);
 }
 function week() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), w1 = new Date(y, 0, 4); const w = 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); return y + '-W' + String(w).padStart(2, '0'); }
 function month() { return todayIso().slice(0, 7); }
@@ -561,7 +628,7 @@ async function pageKuis() {
   const tt = await todayTopics();
   main.innerHTML = `<div class="lvcard"><img src="${lvIcon(li)}" alt=""><div style="font-size:1.4rem;font-weight:800">Lv ${li + 1} · ${LEVELS[li][1]}${starTxt(s.xp)}</div><div class="mu" style="color:#cfd2ff">Total ${s.xp} XP</div>${xpBar(s.xp, { dark: 1 })}</div>
   <p class="mu" style="text-align:center">Dikuasai ${mastered}/${b.length} soal${s.ans ? ' · benar ' + Math.round(s.cor * 100 / s.ans) + '% dari ' + s.ans : ''}</p>
-  ${bossCard()}<div class="row" style="justify-content:center;gap:8px;margin:4px 0"><span class="streak">🔥 ${streakOf(s)} hari</span><button class="chip" onclick="go('#/ach')">🎖 Lencana ${ACH.filter(([id]) => s.ach[id]).length}/${ACH.length}</button></div>
+  ${bossCard()}<div class="row" style="justify-content:center;gap:8px;margin:4px 0"><span class="streak">🔥 ${streakOf(s)} hari</span><button class="chip" onclick="go('#/ach')">🎖 Lencana ${achVis().filter(i => s.ach[ACH[i][0]]).length}/${achVis().length}</button></div>
   <button class="btn" id="k5">⚡ Kuis kilat · 5 soal</button>
   ${tt.size ? `<button class="btn" id="kt">🩺 Kasus hari ini · ${[...tt].map(t => TOPICS[t]).join(', ')}</button>` : ''}
   <button class="btn o" id="ktp">📚 Pilih topik</button>
@@ -601,7 +668,7 @@ function quiz(qs, boss) {
     scrollTo(0, 0);
   };
   const done = () => {
-    const s = Q.get(); if (new Date().getHours() < 4) s.night = 1; if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
+    const s = Q.get(), dn = new Date(); if (dn.getHours() < 4) s.night = 1; if (dn.getDay() === 5 && dn.getDate() === 13) s.f13 = 1; if (score === 0 && qs.length >= 5) s.zero = 1; if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
     s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && hp <= 0; if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
     pushScore(); syncStats(); const li = lvIdx(Q.get().xp);
     main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
@@ -870,6 +937,7 @@ const Duel = {
   claim(list) {   // beri XP sekali per duel yang sudah selesai
     const s = Q.get(), msgs = []; s.duelDone = s.duelDone || {};
     for (const o of list.slice().sort((x, y) => (x.at < y.at ? -1 : 1))) { const r = this.outcome(o); if (!r || s.duelDone[o.id]) continue; s.duelDone[o.id] = 1; addXp(s, DUEL_XP[r]); s['d' + r] = (s['d' + r] || 0) + 1;
+      if (r === 'w' && (s.dlstk || 0) >= 3) s.comeback = 1; s.dlstk = r === 'l' ? (s.dlstk || 0) + 1 : 0; if (o.ar && r === 'w') s.kw = (s.kw || 0) + 1; if (o.ar && r === 'l') s.kl = 1;
       s.dstk = r === 'w' ? (s.dstk || 0) + 1 : 0; s.dbest = Math.max(s.dbest || 0, s.dstk); const my = o['r' + this.side(o)]; if (r === 'w' && my && my.s >= DUEL_N && my.ms < 30000) s.dflash = 1;
       const opp = (o.ar ? 'koas ' : '') + (this.side(o) === 'a' ? o.b.n : o.a.n); msgs.push(`${o.ar ? '🎓 Battle' : '🤺 Duel'} vs ${opp}: ${r === 'w' ? 'kamu MENANG' : r === 'd' ? 'SERI' : 'kamu kalah'} (+${DUEL_XP[r]} XP)`); }
     if (msgs.length) { Q.set(s); pushScore(); syncStats(); setTimeout(checkAch, 600); } return msgs;
@@ -1003,7 +1071,7 @@ async function duelPlay(o, side) {
     const q = qs[i], ok = k === q.a, dt = Math.min(SEC * 1000, Date.now() - t0); ms += dt; log.push({ q, k, ok });
     main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (k >= 0 && !ok) main.querySelector(`.opt[data-k="${k}"]`).classList.add('no');
     if (ok) score++; buzz(ok ? 35 : [90, 50, 90]);
-    const s = Q.get(); s.ans++; if (ok) s.cor++; if (TOPICS[q.t]) { s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; } s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
+    const s = Q.get(); s.ans++; if (ok) s.cor++; if (ok && dt > (SEC - 2) * 1000 && dt < SEC * 1000) s.lastsec = 1; if (TOPICS[q.t]) { s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; } s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
     $('#dsc').textContent = score; $('#dex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${k < 0 ? '⏰ Waktu habis' : ok ? '✅ Benar' : '❌ Salah'} · ${(dt / 1000).toFixed(1)} dtk</div><button class="btn" id="dnx">${i + 1 < qs.length ? 'Soal berikutnya ›' : 'Lihat hasil'}</button>`;
     $('#dnx').onclick = () => { if (!alive()) return; i++; i < qs.length ? show() : finish(); };
   };
