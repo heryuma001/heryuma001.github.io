@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const CHANGELOG = {
+  '1.5.1': ['🖼 Banner tim OK, gambar lencana & boss baru'],
   '1.5.0': ['✨ Tampilan baru: kartu sambutan & menu ubin', '🔥 Streak kuis harian', '🎖 12 lencana achievement', '👹 Boss tantangan mingguan (XP ganda)', '🎨 Kartu pasien berwarna sesuai ASA'],
   '1.4.2': ['👤 Kartu profil di beranda: ketuk untuk ganti avatar', '🖼 36 avatar baru: tim OK, hewan, dan karakter'],
   '1.4.1': ['🖼 36 avatar baru: tim OK, hewan, dan karakter (robot, samurai, ninja, dll.)', '👑 Avatar khusus dokter dengan bingkai emas'],
@@ -399,7 +400,7 @@ async function bank() { if (!BANK) BANK = await (await fetch('kuis.json?v=' + AP
 const Q = { k: () => 'kuis.' + ((Acc.me() || {}).uid || 'x'), get() { return Object.assign({ xp: 0, ok: {}, wrong: {}, ans: 0, cor: 0, wk: '', wxp: 0, top: {}, days: {}, best: 0, flaw: 0, boss: {}, ach: {}, champ: 0, top3: 0 }, LS.get(this.k(), {})); }, set(v) { LS.set(this.k(), v); } };
 function lvIdx(xp) { let i = 0; LEVELS.forEach((l, k) => { if (xp >= l[0]) i = k; }); return i; }
 /* ---------- streak, lencana, boss ---------- */
-const BANNER_IMG = false, ACH_IMG = false, BOSS_IMG = false;   // true setelah banner.webp / ach1..12.webp / boss1..6.webp dipasang
+const BANNER_IMG = true, ACH_IMG = true, BOSS_IMG = true;   // true setelah banner.webp / ach1..12.webp / boss1..6.webp dipasang
 function streakOf(s) { let n = 0; for (let i = s.days[todayIso()] ? 0 : 1; s.days[todayIso(-i)]; i++) n++; return n; }
 function dutyDays() { return Object.keys(LS.get('dutyLog.' + ((Acc.me() || {}).uid || 'x'), {})).length; }
 const ACH = [
