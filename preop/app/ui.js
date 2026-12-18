@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const CHANGELOG = {
+  '1.8.0': ['🏠 Beranda & 📅 Jadwal dipisah|Menu bawah sekarang 5: Beranda, Jadwal, Kuis, Darurat, Akun. Beranda berisi ringkasan; jadwal lengkap ada di tab Jadwal.', '📅 Ringkasan operasi di Beranda|Kartu “Operasi hari ini” menampilkan jumlah pasien, cito, ASA ≥3, dan 4 pasien pertama. Ketuk untuk buka jadwal lengkap.', '👹 Boss sekarang beraksi|Boss muncul dengan peringatan & animasi. Jawaban benar = serangan ke boss (8 serangan untuk menang), jawaban salah = boss menyerang balik (3 nyawa).', '🫁 Gelombang kapnografi di kartu sambutan|Animasi EtCO₂ berjalan di kartu sambutan beranda.', '👑 Akun dokter|Dokter tampil dengan title “Dokter Anestesi”, tidak ikut kuis & peringkat, dan punya menu khusus.', '📝 Catatan update lebih jelas|Setiap update kini disertai keterangan singkat seperti ini.'],
   '1.7.0': ['📖 Pembahasan lengkap di akhir setiap kuis', '📚 Bank soal jadi 301 soal kasus praktis', '🎯 Pilihan jawaban dibuat lebih menantang'],
   '1.6.0': ['📚 Bank soal kuis bertambah jadi 214 soal kasus sehari-hari', '👹 Boss mingguan makin bervariasi'],
   '1.5.1': ['🖼 Banner tim OK, gambar lencana & boss baru'],
@@ -177,7 +178,7 @@ function dutyCard() {
   const duty = LS.get('duty.' + todayIso(), {}), by = {};
   for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-' || e.place === 'Libur') continue; (by[e.place] = by[e.place] || []).push(e.name); }
   const lvn = LS.get('lvByName', {});
-  const who = n => `<span class="who">${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${lvn[norm(n)] != null ? `<img src="lv${lvn[norm(n)] + 1}.png" class="lvmini" alt="">` : ''}</span>`;
+  const who = n => `<span class="who">${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${isDrName(n) ? `<span class="lvmini drm">${drBadge(20)}</span>` : lvn[norm(n)] != null ? `<img src="lv${lvn[norm(n)] + 1}.png" class="lvmini" alt="">` : ''}</span>`;
   const rows = PLACES.filter(p => by[p]).map(p => `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">${esc(p)}</b><span class="grow">${by[p].map(who).join('')}</span></div>`).join('');
   return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
 }
@@ -201,30 +202,15 @@ function checkIn(force) {
 
 /* ---------- beranda ---------- */
 function tiles(list) { return `<div class="tgrid">${list.map(([ic, l, act, nb]) => `<button class="tile" data-act="${act}"><span class="ic">${ic}</span>${l}${nb ? `<i class="nb">${nb}</i>` : ''}</button>`).join('')}</div>`; }
-function bindTiles() { main.querySelectorAll('.tile[data-act]').forEach(t => (t.onclick = () => { const a = t.dataset.act; if (a[0] === '#') return go(a); if (a === 'boss') return bossFight(); if (a === 'news') return newsDialog(); if (a === 'stat') { const e = $('#stat'); e ? e.scrollIntoView({ behavior: 'smooth' }) : toast('Belum ada data operasi'); return; } if (a === 'impor') { if (window.Android && Android.openDoctor) Android.openDoctor(); else toast('Impor chat ada di aplikasi Android dokter'); } })); }
-async function pageHome() {
-  const hasToday = !!(await IDB.get('day:' + todayIso()));
-  try { window.Android && Android.setToday && Android.setToday(hasToday ? todayIso() : ''); } catch (e) {}
-  if (hasToday && LS.get('dutyDone', '') !== todayIso()) return checkIn(false);
-  setTitle('Heryuma PREOP', false);
+function bindTiles() { main.querySelectorAll('.tile[data-act]').forEach(t => (t.onclick = () => { const a = t.dataset.act; if (a[0] === '#') return go(a); if (a === 'boss') return bossIntro(); if (a === 'bossinfo') return bossIntro(true); if (a === 'news') return newsDialog(); if (a === 'stat') { const e = $('#stat'); e ? e.scrollIntoView({ behavior: 'smooth' }) : toast('Belum ada data operasi'); return; } if (a === 'impor') { if (window.Android && Android.openDoctor) Android.openDoctor(); else toast('Impor chat ada di aplikasi Android dokter'); } })); }
+async function pageJadwal() {
+  setTitle('📅 Jadwal operasi', false);
   const days = await Sync.days();
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
-  try { for (const d of days) { if (!LS.get('stats', {})[d]) Extra.recordDay(d, await IDB.get('day:' + d)); } } catch (e) {}
-  if (!window._tips) try { window._tips = await (await fetch('tips.json?v=' + APP_VERSION)).json(); } catch (e) { window._tips = []; }
-  const news = LS.get('pengumuman', null), juara = LS.get('juara', []);
-  { const s = Q.get(), me0 = norm((Acc.me() || {}).name || ''), ix = juara.findIndex(o => norm(o.n || '') === me0); if (ix >= 0 && me0) { const k = 'jw.' + (juara[0] && juara[0].wk || week()); if (!LS.get(k, false)) { LS.set(k, true); if (ix === 0) s.champ = (s.champ || 0) + 1; s.top3 = (s.top3 || 0) + 1; Q.set(s); } } setTimeout(checkAch, 800); }
-  const me = Acc.me() || {}, myAv = Extra.avatarOf(me.uid, me.name), myQ = Q.get(), myLv = lvIdx(myQ.xp);
-  const nToday = ((await IDB.get('day:' + todayIso())) || { patients: [] }).patients.filter(p => p.include !== false).length, stk = streakOf(myQ), nx = LEVELS[myLv + 1];
-  let h0 = (BANNER_IMG ? '<img src="banner.webp" class="banner" alt="">' : '') + `<div class="welcome" onclick="go('#/profil')"><span class="avring">${avatar(myAv, me.name, 62)}</span><div class="grow"><div class="hi">Halo, ${esc((me.name || '').replace(/^dr\.?\s*/i, '').split(' ')[0] || 'kawan')} 👋</div><div class="sub"><img src="lv${myLv + 1}.png" alt="">Lv ${myLv + 1} · ${LEVELS[myLv][1]}${stk ? ` · <span class="streak">🔥 ${stk}</span>` : ''}</div>${nx ? `<div class="wbar"><i style="width:${(myQ.xp - LEVELS[myLv][0]) / (nx[0] - LEVELS[myLv][0]) * 100}%"></i></div>` : ''}${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><div class="wk"><b>${nToday}</b>operasi<br>hari ini</div></div>`
-    + tiles([['🎯', 'Kuis', '#/kuis', 0], ['👹', 'Boss', 'boss', myQ.boss[week()] ? 0 : '!'], ['🏆', 'Peringkat', '#/rank', 0], ['🎖', 'Lencana', '#/ach', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]]) + '<!--doc-->'
-    + (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
-    + (hasToday ? dutyCard() : '')
-    + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
-    + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}">${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '');
-  let h = h0.replace('<!--doc-->', Acc.isDoc() ? '<div class="sec">🩺 Menu dokter</div>' + tiles([['📥', 'Impor chat', 'impor', 0], ['📈', 'Evaluasi kuis', '#/eval', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0]]) : '');
+  let h = '';
   if (!ST.day) {
-    setTimeout(bindTiles); main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
+    main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
   }
   const s = await IDB.get('day:' + ST.day), evs = (await IDB.get('ev:' + ST.day)) || [];
@@ -236,7 +222,7 @@ async function pageHome() {
   h += `<div class="chips">${SUMMARY.map(([k, l]) => { const n = k === 'semua' ? ps.length : ps.filter(p => sumMatch(p, k)).length; return n || k === 'semua' ? `<button class="chip ${ST.filter === k ? 'on' : ''}" onclick="ST.filter='${k}';render()">${l}${k === 'semua' ? '' : ' (' + n + ')'}</button>` : ''; }).join('')}</div>`;
   if (nNew + nChg) h += `<div class="card news"><div class="row"><b class="grow">🔔 Sejak terakhir dibuka: ${nNew ? nNew + ' pasien baru' : ''}${nNew && nChg ? ' · ' : ''}${nChg ? nChg + ' berubah' : ''}</b><button class="btn sm o" id="rd">Tandai dibaca</button></div></div>`;
   h += `<input id="q" placeholder="🔍 Cari nama, No. RM, dokter" value="${esc(ST.q)}" style="margin:6px 0"><div id="list"></div>`;
-  main.innerHTML = h; bindTiles();
+  main.innerHTML = h;
   if ($('#rd')) $('#rd').onclick = () => { markSeen(ST.day, ps); render(); };
   const list = $('#list');
   const fill = () => {
@@ -259,15 +245,6 @@ async function pageHome() {
   };
   fill();
   $('#q').oninput = e => { ST.q = e.target.value; fill(); };
-  const st = LS.get('stats', {}), last7 = []; for (let i = 6; i >= 0; i--) last7.push([todayIso(-i), st[todayIso(-i)]]);
-  const fut = Object.keys(st).filter(d => d > todayIso()).sort().slice(0, 2).map(d => [d, st[d]]);
-  const ser = last7.concat(fut), mx = Math.max(1, ...ser.map(([, v]) => (v ? v.n : 0)));
-  const tot = ser.reduce((a, [, v]) => a + (v ? v.n : 0), 0);
-  if (tot) {
-    const asa = [0, 0, 0, 0, 0], cito = ser.reduce((a, [, v]) => a + (v ? v.cito : 0), 0); ser.forEach(([, v]) => v && v.asa.forEach((n, k) => (asa[k] += n)));
-    list.insertAdjacentHTML('afterend', `<div class="card" id="stat"><b>📊 Statistik operasi</b><div class="chart">${ser.map(([d, v]) => `<div class="col ${d === todayIso() ? 'today' : ''}"><span>${v ? v.n : ''}</span><i style="height:${(v ? v.n : 0) / mx * 100}%"></i><em>${d === todayIso() ? 'Hari ini' : new Date(d + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short' })}</em></div>`).join('')}</div>
-      <div class="mu">${tot} operasi · ${cito} cito · ASA 1: ${asa[1]} · ASA 2: ${asa[2]} · ASA 3: ${asa[3]} · ASA 4+: ${asa[4]}</div></div>`);
-  }
 }
 
 /* ---------- detail pasien ---------- */
@@ -419,18 +396,33 @@ const ACH = [
   ['boss', 'Pembasmi Boss', 'Kalahkan boss mingguan', '⚔', s => Object.keys(s.boss).length >= 1],
   ['legend', 'Legenda', 'Capai Lv 7 · Legend', '🌟', s => lvIdx(s.xp) >= 6]];
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
-function checkAch() { const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
+function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
 function achPopup(list) {
   const ov = document.createElement('div'); ov.className = 'ovl';
   ov.innerHTML = `<div class="card achpop"><div class="h2">🎉 Lencana baru!</div>${list.map(i => `<div class="achnew">${achIcon(i, 84, true)}<b>${ACH[i][1]}</b><span class="mu">${ACH[i][2]}</span></div>`).join('')}<button class="btn">Mantap!</button></div>`;
   ov.querySelector('.btn').onclick = () => ov.remove(); document.body.appendChild(ov);
 }
 const BOSSES = [
-  ['Syok Hemoragik', '🩸', ['trauma', 'darurat', 'obstetri']], ['Anafilaksis', '🐝', ['darurat', 'ga']], ['Jalan Napas Sulit', '🐍', ['airway', 'obesitas']],
-  ['Hipertermia Maligna', '🌋', ['ga', 'darurat']], ['Toksisitas Anestesi Lokal', '🕷', ['sab', 'darurat']], ['Hipoksia', '👻', ['airway', 'paru', 'rr']]];
+  ['Syok Hemoragik', '🩸', ['trauma', 'darurat', 'obstetri'], 'Darahmu akan kukuras setetes demi setetes…', '#e53935'], ['Anafilaksis', '🐝', ['darurat', 'ga'], 'Satu suntikan saja, dan semuanya membengkak!', '#ff5c8a'], ['Jalan Napas Sulit', '🐍', ['airway', 'obesitas'], 'Coba saja lewati lilitanku…', '#2bb673'],
+  ['Hipertermia Maligna', '🌋', ['ga', 'darurat'], 'Panaskan ruangan! EtCO₂-mu milikku!', '#ff7a00'], ['Toksisitas Anestesi Lokal', '🕷', ['sab', 'darurat'], 'Racunku mengalir sampai ke jantung…', '#a855f7'], ['Hipoksia', '👻', ['airway', 'paru', 'rr'], 'Tarik napas… kalau kau masih bisa.', '#3b82f6']];
+const BOSS_HP = 8, BOSS_LIFE = 3;
+function bossIntro(preview) {
+  const bi = bossNow(), B = BOSSES[bi], done = Q.get().boss[week()]; if (document.querySelector('.bossov')) return;
+  const ov = document.createElement('div'); ov.className = 'bossov'; ov.style.setProperty('--bc', B[4]);
+  ov.innerHTML = `<div class="bi-alarm"></div><div class="bi-warn"><span>⚠ WARNING ⚠ BOSS MUNCUL ⚠ WARNING ⚠ BOSS MUNCUL ⚠ WARNING ⚠ BOSS MUNCUL ⚠</span></div>
+  <div class="bi-stage"><div class="bi-aura"></div>${bossIcon(bi, 190).replace('class="bossimg"', 'class="bossimg bi-boss"').replace('class="bossemo"', 'class="bossemo bi-boss"')}</div>
+  <div class="bi-card"><small>👹 BOSS MINGGU INI</small><h1>${B[0]}</h1><p class="bi-kata">“${B[3]}”</p>
+  <div class="bi-rule"><span>❤️ ${BOSS_LIFE} nyawa</span><span>🗡 ${BOSS_HP} serangan</span><span>⚡ XP ganda</span><span>🏅 +50 XP & lencana</span></div>
+  ${preview ? '<p class="bi-note">Mode pratinjau dokter. Penata melihat ini saat boss muncul.</p>' : done ? '<p class="bi-note">✅ Sudah kamu kalahkan minggu ini. Main lagi untuk latihan.</p>' : ''}
+  <div class="row"><button class="btn o" id="bn">${preview ? 'Tutup' : 'Nanti'}</button>${preview ? '' : '<button class="btn bi-go" id="bg">⚔ Lawan sekarang</button>'}</div></div>`;
+  document.body.appendChild(ov); try { navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 500]); } catch (e) {}
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('go')));
+  const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 350); };
+  ov.querySelector('#bn').onclick = close; if (!preview) ov.querySelector('#bg').onclick = () => { close(); bossFight(); };
+}
 function bossNow() { const w = +week().slice(-2); return w % BOSSES.length; }
 function bossIcon(i, px) { px = px || 64; return BOSS_IMG ? `<img src="boss${i + 1}.webp" class="bossimg" style="width:${px}px;height:${px}px" alt="">` : `<span class="bossemo" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .55)}px">${BOSSES[i][1]}</span>`; }
-async function bossFight() { const bi = bossNow(), b = await bank(), t = new Set(BOSSES[bi][2]); let qs = b.filter(q => t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 10); if (qs.length < 10) qs = qs.concat(b.filter(q => !t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 10 - qs.length)); quiz(qs, bi); }
+async function bossFight() { const bi = bossNow(), b = await bank(), t = new Set(BOSSES[bi][2]); let qs = b.filter(q => t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 12); if (qs.length < 12) qs = qs.concat(b.filter(q => !t.has(q.t)).sort(() => Math.random() - 0.5).slice(0, 12 - qs.length)); quiz(qs, bi); }
 function pageAch() {
   setTitle('🎖 Lencana', true); const s = Q.get(), n = ACH.filter(([id]) => s.ach[id]).length;
   main.innerHTML = `<div class="welcome"><div class="grow"><div class="hi">Koleksi lencana</div><div class="sub">${n} dari ${ACH.length} terbuka · streak terbaik ${s.best} hari</div></div><div class="wk"><b>${n}</b>/${ACH.length}</div></div>
@@ -438,7 +430,7 @@ function pageAch() {
 }
 function week() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), w1 = new Date(y, 0, 4); const w = 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); return y + '-W' + String(w).padStart(2, '0'); }
 function addXp(s, g) { if (s.wk !== week()) { s.wk = week(); s.wxp = 0; } s.xp += g; s.wxp += g; }
-async function pushScore() { if (!Team.key || !LS.get('name', '')) return; const s = Q.get(), on = LS.get('rankOn', true); try { await FS.put('/kuis/' + week(), { x: '1' }); await FS.put('/kuis/' + week() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', w: on ? (s.wk === week() ? s.wxp : 0) : -1, xp: s.xp, lv: lvIdx(s.xp) }))) }); } catch (e) {} }
+async function pushScore() { if (!Team.key || !LS.get('name', '') || Acc.isDoc()) return; const s = Q.get(), on = LS.get('rankOn', true); try { await FS.put('/kuis/' + week(), { x: '1' }); await FS.put('/kuis/' + week() + '/p/' + encodeURIComponent(deviceId()), { d: await seal(enc.encode(JSON.stringify({ n: on ? LS.get('name', '') : '', w: on ? (s.wk === week() ? s.wxp : 0) : -1, xp: s.xp, lv: lvIdx(s.xp) }))) }); } catch (e) {} }
 async function todayTopics() {
   const s = (await IDB.get('day:' + todayIso())) || (ST.day && (await IDB.get('day:' + ST.day))); const t = new Set(); if (!s) return t;
   for (const p of s.patients) { if (p.include === false) continue; const x = [p.diagnosis, p.rencana, p.rpd, p.komorbid, p.rencanaAnestesi].join(' ').toLowerCase();
@@ -449,6 +441,7 @@ async function todayTopics() {
 }
 function pick(b, topics, n) { const s = Q.get(); const pool = b.filter(q => !topics || !topics.size || topics.has(q.t)); const fresh = pool.filter(q => !s.ok[q.id]).sort(() => Math.random() - 0.5), seen = pool.filter(q => s.ok[q.id]).sort(() => Math.random() - 0.5); return fresh.concat(seen).slice(0, n); }
 async function pageKuis() {
+  if (Acc.isDoc()) return go('#/eval');
   setTitle('🎯 Kuis Penata', false);
   const b = await bank(), s = Q.get(), li = lvIdx(s.xp), nx = LEVELS[li + 1];
   const mastered = b.filter(q => s.ok[q.id]).length, wrong = b.filter(q => s.wrong[q.id]), due = wrong.filter(q => Date.now() - s.wrong[q.id] > 2 * 864e5);
@@ -464,7 +457,7 @@ async function pageKuis() {
   <button class="btn red" onclick="go('#/darurat')">🆘 Kartu darurat (offline)</button>
   <p class="mu">Kuis bebas, tidak ada kewajiban harian. Benar pertama kali +10 XP, benar ulangan +3, 5/5 bonus +10. Soal yang salah muncul lagi beberapa hari kemudian.</p>
   <div class="sec">Tingkatan</div>${LEVELS.map((l, i) => `<div class="row" style="opacity:${i > li ? 0.4 : 1}"><img src="lv${i + 1}.png" style="width:40px;height:40px"><span class="${i === li ? 'b' : 'mu'}">Lv ${i + 1} · ${l[1]} · ${l[0]} XP</span></div>`).join('')}`;
-  $('#k5').onclick = () => quiz(pick(b, null, 5)); if ($('#boss')) $('#boss').onclick = bossFight;
+  $('#k5').onclick = () => quiz(pick(b, null, 5)); if ($('#boss')) $('#boss').onclick = () => bossIntro();
   if ($('#kt')) $('#kt').onclick = () => quiz(pick(b, tt, 5));
   if ($('#kw')) $('#kw').onclick = () => quiz((due.length ? due : wrong).sort(() => Math.random() - 0.5).slice(0, 5));
   $('#ktp').onclick = () => {
@@ -476,40 +469,55 @@ async function pageKuis() {
 }
 function quiz(qs, boss) {
   if (!qs.length) { toast('Belum ada soal untuk pilihan ini'); return; }
-  const isB = boss != null, log = []; let i = 0, score = 0, gained = 0; const start = lvIdx(Q.get().xp);
+  const isB = boss != null, log = []; let i = 0, score = 0, gained = 0, hp = BOSS_HP, life = BOSS_LIFE; if (isB) document.body.classList.add('arena'); const start = lvIdx(Q.get().xp);
   const show = () => {
     const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
-    main.innerHTML = (isB ? `<div class="bossbar">${bossIcon(boss, 44)}<div class="grow"><b>${BOSSES[boss][0]}</b><div class="hp"><i style="width:${(qs.length - score) / qs.length * 100}%"></i></div></div><span class="b">${qs.length - score} HP</span></div>` : '') + `<div class="row"><span class="mu b grow">Soal ${i + 1}/${qs.length}</span><span class="asa asa0" style="background:var(--pr)">${TOPICS[q.t] || q.t}</span></div><p style="font-size:1.15rem;font-weight:700">${esc(q.q)}</p>${order.map((k, j) => `<div class="opt" data-k="${k}">${'ABCD'[j]}.  ${esc(q.o[k])}</div>`).join('')}<div id="ex"></div>`;
+    main.innerHTML = (isB ? `<div class="ba-hud" style="--bc:${BOSSES[boss][4]}"><div class="ba-flash"></div><div class="ba-stage"><div class="bi-aura sm"></div>${bossIcon(boss, 120).replace('class="bossimg"', 'class="bossimg ba-boss" id="bb"').replace('class="bossemo"', 'class="bossemo ba-boss" id="bb"')}<div id="dmg" class="dmgl"></div></div><b class="ba-nm">${BOSSES[boss][0]}</b><div class="hp big"><i id="bhp" style="width:${hp / BOSS_HP * 100}%"></i></div><div class="row" style="justify-content:space-between"><span id="blife" class="hearts">${'❤️'.repeat(life)}${'🖤'.repeat(BOSS_LIFE - life)}</span><span class="b">🗡 ${BOSS_HP - hp}/${BOSS_HP}</span></div></div>` : '') + `<div class="row"><span class="mu b grow">Soal ${i + 1}${isB ? '' : '/' + qs.length}</span><span class="asa asa0" style="background:var(--pr)">${TOPICS[q.t] || q.t}</span></div><p style="font-size:1.15rem;font-weight:700">${esc(q.q)}</p>${order.map((k, j) => `<div class="opt" data-k="${k}">${'ABCD'[j]}.  ${esc(q.o[k])}</div>`).join('')}<div id="ex"></div>`;
     main.querySelectorAll('.opt').forEach(o => (o.onclick = () => {
       if (main.querySelector('.opt.ok')) return;
       const k = +o.dataset.k, ok = k === q.a, s = Q.get(); log.push({ q, k, ok });
       main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (!ok) o.classList.add('no');
       let g = 0; if (ok) { g = (s.ok[q.id] ? 3 : 10) * (isB ? 2 : 1); s.ok[q.id] = 1; delete s.wrong[q.id]; score++; s.cor++; } else s.wrong[q.id] = Date.now();
       s.ans++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; addXp(s, g); Q.set(s); gained += g;
-      $('#ex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${ok ? '✅ Benar  +' + g + ' XP' : '❌ Kurang tepat'}</div><div class="expl">${esc(q.e)}</div><button class="btn" id="nx">${i + 1 < qs.length ? 'Lanjut ›' : 'Lihat hasil'}</button>`;
-      $('#nx').onclick = () => { i++; i < qs.length ? show() : done(); };
+      if (isB) { if (ok) { hp--; bossHit(hp); } else { life--; bossHurt(life); } }
+      const over = isB && (hp <= 0 || life <= 0);
+      $('#ex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${ok ? (isB ? '⚔ Serangan kena! ' : '✅ Benar  ') + '+' + g + ' XP' : isB ? '💥 Boss menyerang balik! -1 ❤️' : '❌ Kurang tepat'}</div><div class="expl">${esc(q.e)}</div><button class="btn" id="nx">${over ? (hp <= 0 ? '⚔ Tumbangkan boss!' : 'Lihat hasil') : i + 1 < qs.length ? 'Lanjut ›' : 'Lihat hasil'}</button>`;
+      $('#nx').onclick = () => { i++; !over && i < qs.length ? show() : done(); };
       $('#ex').scrollIntoView({ behavior: 'smooth' });
     }));
     scrollTo(0, 0);
   };
   const done = () => {
     const s = Q.get(); if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
-    s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && score >= Math.ceil(qs.length * 0.8); if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
+    s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && hp <= 0; if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
     pushScore(); { const q2 = Q.get(); Acc.pushStats({ xp: q2.xp, ans: q2.ans, cor: q2.cor, ok: q2.ok, top: q2.top, lv: lvIdx(q2.xp) }); } const li = lvIdx(Q.get().xp);
-    main.innerHTML = `<div style="text-align:center">${isB ? `<div style="margin:6px auto">${bossIcon(boss, 110)}</div><div class="h2">${win ? '⚔ Boss tumbang!' : '💢 Boss masih bertahan'}</div><div class="mu">${win ? 'Bonus +50 XP minggu ini' : 'Butuh minimal ' + Math.ceil(qs.length * 0.8) + ' benar. Coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
+    main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
     ${li > start ? `<div class="b" style="color:#1b7f3b;font-size:1.3rem;margin-top:14px">🎉 NAIK LEVEL!</div><img src="lv${li + 1}.png" style="width:150px;animation:pop .6s"><div class="b" style="color:#1b7f3b">Lv ${li + 1} · ${LEVELS[li][1]}</div><style>@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}</style>` : ''}</div>
     <button class="btn" id="ag">⚡ 5 soal lagi</button><button class="btn o" onclick="render()">Kembali</button>
     <div class="sec">📖 Pembahasan</div>${log.map((r, j) => `<details class="card rv ${r.ok ? 'okk' : 'nok'}" ${r.ok ? '' : 'open'}><summary><b>${r.ok ? '✅' : '❌'} ${j + 1}. ${esc(r.q.q)}</b></summary>${r.ok ? '' : `<div class="rvx">Jawabanmu: ${esc(r.q.o[r.k])}</div>`}<div class="rvo">✔ ${esc(r.q.o[r.q.a])}</div><div class="expl">${esc(r.q.e)}</div></details>`).join('')}`;
-    $('#ag').onclick = async () => quiz(pick(await bank(), null, 5));
+    $('#ag').onclick = async () => { document.body.classList.remove('arena'); quiz(pick(await bank(), null, 5)); };
     setTimeout(checkAch, 400);
   };
   show();
 }
-function bossCard() { const bi = bossNow(), done = Q.get().boss[week()]; return `<button class="bosscd ${done ? 'won' : ''}" id="boss">${bossIcon(bi, 64)}<span class="grow"><span class="sub">👹 BOSS MINGGU INI</span><b>${BOSSES[bi][0]}</b><span class="sub">${done ? '✅ Sudah dikalahkan · main lagi untuk latihan' : '10 soal · XP ganda · bonus +50 jika menang'}</span></span><span style="font-size:1.6rem">›</span></button>`; }
+function bossHit(hp) {
+  const bb = $('#bb'), d = $('#dmg'), bar = $('#bhp'); if (!bb) return;
+  bb.classList.remove('hit'); void bb.offsetWidth; bb.classList.add('hit'); if (bar) bar.style.width = Math.max(0, hp) / BOSS_HP * 100 + '%';
+  const n = document.createElement('span'); n.className = 'dmg'; n.textContent = hp <= 0 ? '💥 K.O.!' : '💥 -1'; d.appendChild(n); setTimeout(() => n.remove(), 1100);
+  try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+}
+function bossHurt(life) {
+  const hud = $('.ba-hud'), fl = $('.ba-flash'), bb = $('#bb'), hl = $('#blife'); if (!hud) return;
+  [hud, fl, bb].forEach(e => { if (e) { e.classList.remove('shake', 'on', 'atk'); void e.offsetWidth; } }); hud.classList.add('shake'); fl.classList.add('on'); if (bb) bb.classList.add('atk');
+  if (hl) hl.textContent = '❤️'.repeat(Math.max(0, life)) + '🖤'.repeat(BOSS_LIFE - Math.max(0, life));
+  const n = document.createElement('span'); n.className = 'dmg me'; n.textContent = 'BOSS MENYERANG! -1 ❤️'; $('#dmg').appendChild(n); setTimeout(() => n.remove(), 1200);
+  try { navigator.vibrate && navigator.vibrate([150, 60, 250]); } catch (e) {}
+}
+function bossCard() { const bi = bossNow(), done = Q.get().boss[week()]; return `<button class="bosscd ${done ? 'won' : ''}" id="boss">${bossIcon(bi, 64)}<span class="grow"><span class="sub">👹 BOSS MINGGU INI</span><b>${BOSSES[bi][0]}</b><span class="sub">${done ? '✅ Sudah dikalahkan · main lagi untuk latihan' : '❤️ 3 nyawa · 🗡 8 serangan · XP ganda · bonus +50'}</span></span><span style="font-size:1.6rem">›</span></button>`; }
 async function pageRank() {
   setTitle('🏆 Peringkat', true);
-  main.innerHTML = `<div class="h2">Peringkat minggu ini</div><p class="mu">Hanya untuk seru-seruan. XP kuis Senin–Minggu.</p><div id="rk" class="mu">Memuat…</div><label class="row" style="font-size:.95rem;color:var(--tx)"><input type="checkbox" id="ro" style="width:auto" ${LS.get('rankOn', true) ? 'checked' : ''}> Tampilkan nama saya</label>`;
-  $('#ro').onchange = e => { LS.set('rankOn', e.target.checked); pushScore(); };
+  main.innerHTML = `<div class="h2">Peringkat minggu ini</div><p class="mu">Hanya untuk seru-seruan. XP kuis Senin–Minggu.</p><div id="rk" class="mu">Memuat…</div>${Acc.isDoc() ? '' : `<label class="row" style="font-size:.95rem;color:var(--tx)"><input type="checkbox" id="ro" style="width:auto" ${LS.get('rankOn', true) ? 'checked' : ''}> Tampilkan nama saya</label>`}`;
+  if ($('#ro')) $('#ro').onchange = e => { LS.set('rankOn', e.target.checked); pushScore(); };
   await pushScore();
   try {
     const rows = []; for (const [dev, d] of await FS.list('/kuis/' + week() + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.w > 0 && o.n) rows.push(o); } catch (e) {} }
@@ -542,11 +550,57 @@ function newsDialog() {
   if (ov.querySelector('#nd')) ov.querySelector('#nd').onclick = async () => { await Extra.clearNews(); ov.remove(); toast('Pengumuman dihapus'); render(); };
   ov.querySelector('#ns').onclick = async () => { const t = ov.querySelector('#nt').value; if (!t.trim()) return toast('Isi pengumuman'); try { await Extra.postNews(t); ov.remove(); toast('Terkirim ke tim'); render(); } catch (e) { toast('⚠ ' + e.message); } };
 }
+function statCard() {
+  const st = LS.get('stats', {}), last7 = []; for (let i = 6; i >= 0; i--) last7.push([todayIso(-i), st[todayIso(-i)]]);
+  const fut = Object.keys(st).filter(d => d > todayIso()).sort().slice(0, 2).map(d => [d, st[d]]);
+  const ser = last7.concat(fut), mx = Math.max(1, ...ser.map(([, v]) => (v ? v.n : 0)));
+  const tot = ser.reduce((a, [, v]) => a + (v ? v.n : 0), 0); if (!tot) return '';
+  const asa = [0, 0, 0, 0, 0], cito = ser.reduce((a, [, v]) => a + (v ? v.cito : 0), 0); ser.forEach(([, v]) => v && v.asa.forEach((n, k) => (asa[k] += n)));
+  return `<div class="card" id="stat"><b>📊 Statistik operasi</b><div class="chart">${ser.map(([d, v]) => `<div class="col ${d === todayIso() ? 'today' : ''}"><span>${v ? v.n : ''}</span><i style="height:${(v ? v.n : 0) / mx * 100}%"></i><em>${d === todayIso() ? 'Hari ini' : new Date(d + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short' })}</em></div>`).join('')}</div>
+    <div class="mu">${tot} operasi · ${cito} cito · ASA 1: ${asa[1]} · ASA 2: ${asa[2]} · ASA 3: ${asa[3]} · ASA 4+: ${asa[4]}</div></div>`;
+}
+async function jadwalCard(days) {
+  const d = days.filter(x => x >= todayIso()).sort()[0]; if (!d) return `<div class="card jcard" onclick="go('#/jadwal')"><b>📅 Jadwal operasi</b><div class="mu">Belum ada jadwal terbaru. Jadwal muncul otomatis begitu dokter membagikannya.</div></div>`;
+  const s = await IDB.get('day:' + d); if (!s) return '';
+  const ps = s.patients.filter(p => p.include !== false), cito = ps.filter(p => /c[iy]to/i.test([p.rencana, p.diagnosis, p.jamOp].join(' '))).length, berat = ps.filter(p => p.asa && asaLevel(p) >= 3).length;
+  return `<div class="card jcard" onclick="go('#/jadwal')"><div class="row"><b class="grow">📅 ${d === todayIso() ? 'Operasi hari ini' : 'Operasi ' + esc(dayLabel(d))}</b><span class="mu">lihat semua ›</span></div>
+    <div class="jstat"><span><b>${ps.length}</b>pasien</span><span class="c"><b>${cito}</b>cito</span><span class="r"><b>${berat}</b>ASA ≥3</span></div>
+    ${ps.slice(0, 4).map(p => `<div class="jrow pa${p.asa ? Math.min(4, asaLevel(p)) : 0}">${p.jamOp ? `<span class="jam">${esc(p.jamOp)}</span>` : '<span class="jam o">--.--</span>'}<span class="grow"><b>${esc(p.name || '-')}</b> <span class="mu">${esc((p.rencana || '').slice(0, 40))}</span></span></div>`).join('')}${ps.length > 4 ? `<div class="mu" style="text-align:center;margin-top:4px">+${ps.length - 4} pasien lainnya</div>` : ''}</div>`;
+}
+const DR_TITLE_IMG = false;   // true setelah gambar drtitle.webp dipasang
+function drBadge(px) { return DR_TITLE_IMG ? `<img src="drtitle.webp" style="width:${px}px;height:${px}px" alt="">` : `<span style="font-size:${Math.round(px * .8)}px;line-height:1">👑</span>`; }
+const isDrName = n => /^dr\.?\s/i.test(n || '');
+const CAPNO = '<svg class="capno" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="' + Array.from({ length: 4 }, (_, k) => { const x = k * 200; return `M${x} 34 L${x + 60} 34 L${x + 68} 10 Q${x + 110} 6 ${x + 140} 4 L${x + 148} 34 L${x + 200} 34`; }).join(' ') + '"/></svg>';
+async function pageHome() {
+  const hasToday = !!(await IDB.get('day:' + todayIso()));
+  try { window.Android && Android.setToday && Android.setToday(hasToday ? todayIso() : ''); } catch (e) {}
+  if (hasToday && LS.get('dutyDone', '') !== todayIso()) return checkIn(false);
+  setTitle('Heryuma PREOP', false);
+  const days = await Sync.days(), doc = Acc.isDoc();
+  try { for (const d of days) { if (!LS.get('stats', {})[d]) Extra.recordDay(d, await IDB.get('day:' + d)); } } catch (e) {}
+  if (!window._tips) try { window._tips = await (await fetch('tips.json?v=' + APP_VERSION)).json(); } catch (e) { window._tips = []; }
+  const news = LS.get('pengumuman', null), juara = LS.get('juara', []);
+  if (!doc) { const s = Q.get(), me0 = norm((Acc.me() || {}).name || ''), ix = juara.findIndex(o => norm(o.n || '') === me0); if (ix >= 0 && me0) { const k = 'jw.' + (juara[0] && juara[0].wk || week()); if (!LS.get(k, false)) { LS.set(k, true); if (ix === 0) s.champ = (s.champ || 0) + 1; s.top3 = (s.top3 || 0) + 1; Q.set(s); } } setTimeout(checkAch, 800); }
+  const me = Acc.me() || {}, myAv = Extra.avatarOf(me.uid, me.name), myQ = Q.get(), myLv = lvIdx(myQ.xp);
+  const nToday = ((await IDB.get('day:' + todayIso())) || { patients: [] }).patients.filter(p => p.include !== false).length, stk = streakOf(myQ), nx = LEVELS[myLv + 1];
+  const nm = esc((me.name || '').replace(/^dr\.?\s*/i, '').split(' ')[0] || 'kawan');
+  const sub = doc ? `<div class="sub drt">${drBadge(22)}<b>Dokter Anestesi</b></div>` : `<div class="sub"><img src="lv${myLv + 1}.png" alt="">Lv ${myLv + 1} · ${LEVELS[myLv][1]}${stk ? ` · <span class="streak">🔥 ${stk}</span>` : ''}</div>${nx ? `<div class="wbar"><i style="width:${(myQ.xp - LEVELS[myLv][0]) / (nx[0] - LEVELS[myLv][0]) * 100}%"></i></div>` : ''}`;
+  let h = (BANNER_IMG ? '<img src="banner.webp" class="banner" alt="">' : '') + `<div class="welcome ${doc ? 'doc' : ''}" onclick="go('#/profil')"><span class="avring">${avatar(myAv, me.name, 62)}</span><div class="grow"><div class="hi">Halo, ${doc ? 'dr. ' : ''}${nm} 👋</div>${sub}${myAv == null ? '<div class="pickav">🖼 Pilih avatar kamu ›</div>' : ''}</div><div class="wk"><b>${nToday}</b>operasi<br>hari ini</div>${CAPNO}<span class="capl">EtCO₂</span></div>`;
+  h += doc ? tiles([['📅', 'Jadwal', '#/jadwal', 0], ['📥', 'Impor chat', 'impor', 0], ['📈', 'Evaluasi kuis', '#/eval', 0], ['🏆', 'Peringkat tim', '#/rank', 0], ['👥', 'Akun tim', '#/akun', 0], ['📢', 'Pengumuman', 'news', 0], ['👹', 'Boss minggu ini', 'bossinfo', 0], ['🆘', 'Darurat', '#/darurat', 0], ['📊', 'Statistik', 'stat', 0]])
+    : tiles([['📅', 'Jadwal', '#/jadwal', 0], ['🎯', 'Kuis', '#/kuis', 0], ['👹', 'Boss', 'boss', myQ.boss[week()] ? 0 : '!'], ['🏆', 'Peringkat', '#/rank', 0], ['🎖', 'Lencana', '#/ach', 0], ['🆘', 'Darurat', '#/darurat', 0]]);
+  h += (news && news.text ? `<div class="card news2"><div class="row"><b class="grow">📢 Pengumuman</b><span class="mu">${esc((news.at || '').slice(8, 10) + '/' + (news.at || '').slice(5, 7))}</span></div><div style="white-space:pre-line;margin-top:4px">${esc(news.text)}</div><div class="mu">— ${esc(news.by || 'dokter')}</div></div>` : '')
+    + (hasToday ? dutyCard() : '') + (await jadwalCard(days))
+    + (tipToday() ? `<div class="card tip"><b>💡 Tips hari ini</b><div>${esc(tipToday())}</div></div>` : '')
+    + (juara.length ? `<div class="card"><div class="row"><b class="grow">🏆 Juara kuis minggu ini</b><a class="mu" href="#/rank">lihat semua ›</a></div><div class="podium">${juara.map((o, i) => `<div class="pd p${i}">${avatar(Extra.avatarOf(null, o.n), o.n, i ? 44 : 56)}<img src="lv${Math.min(8, (o.lv || 0) + 1)}.png" alt=""><b>${['🥇', '🥈', '🥉'][i]} ${esc(o.n)}</b><span class="mu">${o.w} XP</span></div>`).join('')}</div></div>` : '')
+    + statCard();
+  main.innerHTML = h; bindTiles();
+  if (!doc && !myQ.boss[week()] && !LS.get('bossIntro.' + week() + '.' + me.uid, false)) { let tries = 0; const tryIntro = () => { if (!(location.hash === '' || location.hash === '#/')) return; if (document.querySelector('.ov,.ovl,.tour')) { if (++tries < 40) setTimeout(tryIntro, 1500); return; } LS.set('bossIntro.' + week() + '.' + me.uid, true); bossIntro(); }; setTimeout(tryIntro, 1500); }
+}
 function pageProfil() {
   const u = Acc.me(); if (!u) return go('#/');
   setTitle('🖼 Foto profil', true);
   const cur = Extra.avatarOf(u.uid, u.name), q = Q.get(), li = lvIdx(q.xp);
-  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div><div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div></div>
+  main.innerHTML = `<div class="lvcard" style="padding:20px">${avatar(cur, u.name, 96)}<div style="font-size:1.3rem;font-weight:800;margin-top:8px">${esc(u.name)}</div>${Acc.isDoc() ? `<div class="row" style="justify-content:center;gap:6px">${drBadge(30)}<b>Dokter Anestesi</b></div>` : `<div class="row" style="justify-content:center"><img src="lv${li + 1}.png" style="width:34px;height:34px"> Lv ${li + 1} · ${LEVELS[li][1]} · ${q.xp} XP</div>`}</div>
     ${Acc.isDoc() ? `<div class="sec">👑 Khusus dokter</div><div class="avgrid"><button class="avpick ${+cur === AV_DR ? 'on' : ''}" data-a="${AV_DR}">${avatar(AV_DR, u.name, 58)}</button></div>` : ''}
     ${AV_GROUPS.map(([t, a, b]) => `<div class="sec">${t}</div><div class="avgrid">${Array.from({ length: b - a }, (_, k) => a + k).map(i => `<button class="avpick ${cur != null && +cur === i ? 'on' : ''}" data-a="${i}">${avatar(i, u.name, 58)}</button>`).join('')}</div>`).join('')}`;
   main.querySelectorAll('[data-a]').forEach(b => (b.onclick = async () => { try { await Extra.setAvatar(+b.dataset.a); toast('Avatar disimpan'); pageProfil(); } catch (e) { toast('⚠ ' + e.message); } }));
@@ -594,7 +648,8 @@ function pageSet() {
 async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
-  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') || h.startsWith('#/ach') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
+  document.body.classList.remove('arena'); const kq = document.querySelector('#nav a[data-t=kuis]'); if (kq) { const dk = Acc.isDoc(); kq.href = dk ? '#/eval' : '#/kuis'; kq.innerHTML = dk ? '<span>📈</span>Evaluasi' : '<span>🎯</span>Kuis'; }
+  const tab = h.startsWith('#/jadwal') || h.startsWith('#/p/') ? 'jadwal' : h.startsWith('#/kuis') || h.startsWith('#/rank') || h.startsWith('#/ach') || h.startsWith('#/eval') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/profil') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
@@ -607,6 +662,7 @@ async function render() {
     if (h.startsWith('#/eval')) return pageEval();
     if (h.startsWith('#/akun')) return pageAkun();
     if (h.startsWith('#/profil')) return pageProfil();
+    if (h.startsWith('#/jadwal')) return pageJadwal();
     if (h.startsWith('#/ach')) return pageAch();
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
@@ -660,9 +716,11 @@ function tour(role) {
 function whatsNew() {
   if (document.querySelector('.tour')) { LS.set('seenVer', APP_VERSION); return; }
   const last = LS.get('seenVer', ''); LS.set('seenVer', APP_VERSION);
-  if (!last || last === APP_VERSION || !CHANGELOG[APP_VERSION]) return;
+  const vn = v => v.split('.').map(Number).reduce((a, x) => a * 1000 + x, 0);
+  const vs = Object.keys(CHANGELOG).filter(v => !last || vn(v) > vn(last)).sort((a, b) => vn(b) - vn(a)).slice(0, 3);
+  if (!last || last === APP_VERSION || !vs.length) return;
   const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = '#000a'; ov.style.touchAction = 'auto';
-  ov.innerHTML = `<div class="card" style="width:90%;max-width:460px;background:var(--bg)"><div class="h2">✨ Yang baru di PREOP</div>${ul(CHANGELOG[APP_VERSION])}<button class="btn">Oke</button></div>`;
+  ov.innerHTML = `<div class="card wnbox"><div class="h2">✨ Yang baru di PREOP</div><div class="wnscroll">${vs.map(v => `<div class="sec">Versi ${v}</div>${CHANGELOG[v].map(x => { const [t, d] = x.split('|'); return `<div class="wn"><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</div>`; }).join('')}`).join('')}</div><button class="btn">Oke, mengerti</button></div>`;
   ov.querySelector('button').onclick = () => ov.remove(); document.body.appendChild(ov);
 }
 async function checkVersion() {
