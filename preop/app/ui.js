@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.10.1';
 const CHANGELOG = {
+  '1.10.1': ['🏟 Arena duel bergambar|Layar duel dan VS sekarang memakai latar arena kamar operasi.', '👑 Lencana baru bergambar|Lencana Juara Bulanan dan Duelis punya gambar sendiri, begitu juga mahkota di Hall of Fame.', '🔧 Perbaikan duel|Kalau keluar dari layar duel di tengah permainan, soal duel tidak lagi muncul menimpa halaman lain.'],
   '1.10.0': ['🤺 Duel 1 lawan 1|Tantang sesama penata dari menu Duel. Kalian menjawab 5 soal yang sama, 30 detik per soal. Benar lebih banyak menang; kalau seri, yang lebih cepat menang. Pemenang +30 XP, seri +15, kalah tetap +5.', '📆 Musim bulanan|Peringkat sekarang punya tab Bulan ini. Juara 1 tiap bulan diabadikan di Hall of Fame dan dapat lencana 👑 Juara Bulanan.', '🎉 Naik level layar penuh|Naik level sekarang dirayakan dengan animasi layar penuh dan bingkai avatar baru.', '🖼 Bingkai avatar sesuai level|Mulai Lv 2 avatar punya bingkai: Perunggu, Perak, Emas, Zamrud, Rubi, Ametis, sampai Pelangi Mythic. Terlihat di semua tempat.', '🌅 Sapaan sesuai waktu|Kartu sambutan berganti warna pagi, siang, sore, dan malam.', '📳 Getar saat menjawab|HP Android bergetar pendek kalau benar, dua kali kalau salah. Bisa dimatikan di menu Akun.', '📊 Rekap tim untuk dokter|Aktivitas 6 minggu, peta 17 topik, penata yang perlu disapa, dan rincian per penata.'],
   '1.9.2': ['📊 Bar XP lengkap|Sekarang terlihat XP yang sudah terkumpul di level ini dan berapa XP lagi untuk naik ke level berikutnya. Ada di Beranda, Kuis, Akun, dan profil penata.', '✨ XP baru ditandai|Selesai kuis, XP yang baru didapat menyala di bar sehingga kelihatan kemajuannya.'],
   '1.9.1': ['🎨 Ikon penguasaan kasus baru|17 topik kini punya ikon bergambar, dengan bingkai warna sesuai tingkat (Perunggu, Perak, Emas, Berlian).'],
@@ -470,7 +471,7 @@ const ACH = [
   ['legend', 'Legenda', 'Capai Lv 7 · Legend', '🌟', s => lvIdx(s.xp) >= 6],
   ['mchamp', 'Juara Bulanan', 'Juara 1 musim bulanan', '👑', s => (s.mch || []).length >= 1],
   ['duel', 'Duelis', 'Menang 10 duel', '🤺', s => (s.dw || 0) >= 10]];
-const ACH_IMG_N = 12;   // ach1..12.webp sudah ada; naikkan jadi 14 setelah ach13.webp & ach14.webp dipasang
+const ACH_IMG_N = 14;   // ach1..12.webp sudah ada; naikkan jadi 14 setelah ach13.webp & ach14.webp dipasang
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
 function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
 function achPopup(list) {
@@ -760,7 +761,7 @@ function levelUpFx(li) {
 
 /* ---------- musim bulanan & Hall of Fame ---------- */
 // Disimpan di bawah koleksi kuis: /kuis/m-YYYY-MM/p/<device> dan /kuis/hof/m/<YYYY-MM>
-const MCHAMP_IMG = false;   // true setelah mchamp.webp (lencana juara bulanan) dipasang
+const MCHAMP_IMG = true;   // true setelah mchamp.webp (lencana juara bulanan) dipasang
 function prevMonth(k) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (k || 1)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 function crownIcon(px) { return MCHAMP_IMG ? `<img src="mchamp.webp" style="width:${px}px;height:${px}px" alt="">` : `<span style="font-size:${Math.round(px * .75)}px;line-height:1">👑</span>`; }
 async function monthRows(mo) { const rows = []; for (const [dev, d] of await FS.list('/kuis/m-' + mo + '/p', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.dev = dev; if (o.m > 0 && o.n) rows.push(o); } catch (e) {} } return rows.sort((a, b) => b.m - a.m); }
@@ -807,7 +808,7 @@ async function pageRankMonth(sub) {
 
 /* ---------- duel 1 lawan 1 ---------- */
 // Disimpan di /kuis/duel/d/<id>, terenkripsi kode tim. A main dulu lalu dokumen dibuat; B menjawab 5 soal yang sama.
-const ARENA_IMG = false;   // true setelah arena.webp (latar arena duel) dipasang
+const ARENA_IMG = true;   // true setelah arena.webp (latar arena duel) dipasang
 const DUEL_N = 5, DUEL_SEC = 30, DUEL_XP = { w: 30, d: 15, l: 5 }, DUEL_EXP = 3;
 const Duel = {
   me() { return Acc.me() || {}; },
@@ -879,20 +880,22 @@ async function duelPlay(o, side) {
   const bk = await bank(), byId = {}; bk.forEach(x => (byId[x.id] = x)); const qs = o.q.map(id => byId[id]).filter(Boolean);
   if (!qs.length) return toast('Soal duel tidak ditemukan');
   const opp = side === 'a' ? o.b : o.a, me = Duel.me(), log = []; let i = 0, score = 0, ms = 0, t0 = 0, tm = null;
+  const H = location.hash, alive = () => { if (location.hash === H) return true; if (tm) { clearInterval(tm); tm = null; } return false; };   // keluar dari layar duel = duel berhenti
   document.body.classList.add('arena');
   if (side === 'b') { o.rb = { s: 0, ms: 999999, k: [], partial: 1, st: nowIso() }; try { await Duel.save(o); } catch (e) { document.body.classList.remove('arena'); return toast('⚠ ' + e.message); } }
   main.innerHTML = `<div class="vs ${ARENA_IMG ? 'img' : ''}"><div class="vs-p l">${avatar(Extra.avatarOf(me.uid, me.name), me.name, 96)}<b>${esc(me.name)}</b></div><div class="vs-x">VS</div><div class="vs-p r">${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 96)}<b>${esc(opp.n)}</b></div></div><div class="vs-go">Bersiap…</div>`;
   buzz([60, 80, 60]);
   const answer = k => {
-    if (tm) { clearInterval(tm); tm = null; } if (main.querySelector('.opt.ok')) return;
+    if (!alive()) return; if (tm) { clearInterval(tm); tm = null; } if (main.querySelector('.opt.ok')) return;
     const q = qs[i], ok = k === q.a, dt = Math.min(DUEL_SEC * 1000, Date.now() - t0); ms += dt; log.push({ q, k, ok });
     main.querySelector(`.opt[data-k="${q.a}"]`).classList.add('ok'); if (k >= 0 && !ok) main.querySelector(`.opt[data-k="${k}"]`).classList.add('no');
     if (ok) score++; buzz(ok ? 35 : [90, 50, 90]);
     const s = Q.get(); s.ans++; if (ok) s.cor++; s.top[q.t] = s.top[q.t] || [0, 0]; s.top[q.t][0]++; if (ok) s.top[q.t][1]++; s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); Q.set(s);
     $('#dsc').textContent = score; $('#dex').innerHTML = `<div class="b" style="color:${ok ? '#1b7f3b' : '#c62828'};margin-top:8px">${k < 0 ? '⏰ Waktu habis' : ok ? '✅ Benar' : '❌ Salah'} · ${(dt / 1000).toFixed(1)} dtk</div><button class="btn" id="dnx">${i + 1 < qs.length ? 'Soal berikutnya ›' : 'Lihat hasil'}</button>`;
-    $('#dnx').onclick = () => { i++; i < qs.length ? show() : finish(); };
+    $('#dnx').onclick = () => { if (!alive()) return; i++; i < qs.length ? show() : finish(); };
   };
   const show = () => {
+    if (!alive()) return;
     const q = qs[i], order = q.o.map((_, k) => k).sort(() => Math.random() - 0.5);
     main.innerHTML = `<div class="dhud"><span>${avatar(Extra.avatarOf(me.uid, me.name), me.name, 34)}<b id="dsc">${score}</b></span><span class="dq">Soal ${i + 1}/${qs.length}</span><span><b>?</b>${avatar(Extra.avatarOf(opp.uid, opp.n), opp.n, 34)}</span></div>
       <div class="dtime"><i id="dt" style="animation-duration:${DUEL_SEC}s"></i></div><div class="dleft" id="dl">${DUEL_SEC}</div>
