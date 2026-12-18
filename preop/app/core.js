@@ -94,6 +94,7 @@ const FS = {
   },
   field(doc, f) { return doc && doc.fields && doc.fields[f] ? doc.fields[f].stringValue || '' : ''; },
   get(path) { return this.req('GET', path); },
+  del(path) { return this.req('DELETE', path); },
   put(path, obj) { const fields = {}; for (const k in obj) fields[k] = { stringValue: String(obj[k]) }; return this.req('PATCH', path, { fields }); },
   async list(coll, field) {
     const out = []; let page = '';
@@ -247,5 +248,8 @@ const Acc = {
   isDoc() { const u = this.me(); return !!u && u.role === 'dokter'; },
   async pushStats(st) { const u = this.me(); if (!u || !Team.key) return; try { await FS.put('/statkuis/' + encodeURIComponent(u.uid), { d: await seal(enc.encode(JSON.stringify(Object.assign({ name: u.name, at: nowIso() }, st)))) }); } catch (e) {} },
   async pullStats(uid) { try { const d = await FS.get('/statkuis/' + encodeURIComponent(uid)); return d ? JSON.parse(dec.decode(await openSealed(FS.field(d, 'd')))) : null; } catch (e) { return null; } },
+  async ping() { const u = this.me(); if (!u || !Team.key || LS.get('pinged', '') === todayIso()) return; try { await FS.put('/aktif/' + encodeURIComponent(u.uid), { d: await seal(enc.encode(JSON.stringify({ at: nowIso() }))) }); LS.set('pinged', todayIso()); } catch (e) {} },
+  async lastSeen() { const m = {}; for (const [uid, d] of await FS.list('/aktif', 'd')) { if (!d) continue; try { m[uid] = JSON.parse(dec.decode(await openSealed(d))).at; } catch (e) {} } return m; },
+  async remove(uid) { await FS.del('/akun/' + encodeURIComponent(uid)); try { await FS.del('/statkuis/' + encodeURIComponent(uid)); await FS.del('/aktif/' + encodeURIComponent(uid)); } catch (e) {} },
   async allStats() { const out = []; for (const [uid, d] of await FS.list('/statkuis', 'd')) { if (!d) continue; try { const o = JSON.parse(dec.decode(await openSealed(d))); o.uid = uid; out.push(o); } catch (e) {} } return out; },
 };

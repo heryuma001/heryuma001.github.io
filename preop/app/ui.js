@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const CHANGELOG = {
   '1.3.0': ['🎨 Tampilan baru: menu bawah (Jadwal · Kuis · Darurat · Akun)', '🏖 Pilihan "Libur" saat absen', '⏰ Pengingat absen jam 08.00 (Android)', '❓ Panduan cara pakai di menu Akun'],
   '1.2.0': ['👤 Masuk sebagai Dokter (password) atau Penata (pilih nama, PIN opsional)', '👶 Tombol buka Heryuma PACE untuk pasien anak (Android)', '📊 Hasil kuis tersimpan per akun'],
@@ -145,7 +145,7 @@ async function afterLogin() {
   LS.set('seenVer', APP_VERSION);   // panduan dulu, jendela "Yang baru" tidak menimpa
   const st = await Acc.pullStats(u.uid); const loc = Q.get();
   if (st && (st.xp || 0) > (loc.xp || 0)) Q.set(Object.assign(loc, { xp: st.xp, ok: st.ok || {}, ans: st.ans || 0, cor: st.cor || 0, top: st.top || {} }));
-  toast('Selamat datang, ' + u.name); go('#/'); render();
+  toast('Selamat datang, ' + u.name); go('#/'); render(); LS.del('pinged'); Acc.ping();
   if (!LS.get('tour.' + u.uid, false)) { LS.set('tour.' + u.uid, true); setTimeout(() => tour(u.role), 600); }
 }
 
@@ -183,7 +183,7 @@ async function pageHome() {
   const upcoming = days.filter(d => d >= todayIso(-1));
   if (!ST.day || !days.includes(ST.day)) ST.day = upcoming.find(d => d >= todayIso()) || upcoming[upcoming.length - 1] || days[days.length - 1] || null;
   let h0 = hasToday ? dutyCard() : '';
-  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button></div>` : '') + h0;
+  let h = (Acc.isDoc() ? `<div class="card" style="border:1.5px solid var(--pr)"><b>🩺 Menu dokter</b>${window.Android && Android.openDoctor ? '<button class="btn" onclick="Android.openDoctor()">📥 Impor chat & susun jadwal</button>' : '<p class="mu">Impor chat & susun jadwal ada di aplikasi Android dokter.</p>'}<button class="btn o" onclick="go(\'#/eval\')">📊 Evaluasi kuis penata</button><button class="btn o" onclick="go(\'#/akun\')">👥 Daftar akun tim</button></div>` : '') + h0;
   if (!ST.day) {
     main.innerHTML = h + `<div class="card"><b>Belum ada jadwal.</b><p class="mu">Jadwal muncul otomatis begitu dokter membagikannya (dicek tiap ±1 menit).${LS.get('lastSync', '') ? '<br>Cek terakhir: ' + LS.get('lastSync', '').replace('T', ' ') : ''}</p><button class="btn" onclick="refresh(true)">↻ Cek jadwal sekarang</button></div>`;
     return;
@@ -444,6 +444,23 @@ async function pageEval() {
         <div class="mu">${o.ans} jawaban · dikuasai ${Object.keys(o.ok || {}).length} soal${w ? ' · perlu latihan: ' + (TOPICS[w[0]] || w[0]) + ' (' + Math.round(w[1] * 100) + '%)' : ''} · terakhir ${esc((o.at || '').replace('T', ' ').slice(0, 16))}</div></div>`; }).join('') || '<p class="mu">Belum ada penata yang mengerjakan kuis.</p>'}`;
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
+async function pageAkun() {
+  if (!Acc.isDoc()) return go('#/');
+  setTitle('👥 Akun tim', true);
+  main.innerHTML = '<p class="mu">Memuat…</p>';
+  try {
+    const [accs, seen, stats] = await Promise.all([Acc.list(), Acc.lastSeen(), Acc.allStats()]);
+    const st = {}; stats.forEach(o => (st[o.uid] = o));
+    const pen = accs.filter(a => a.role === 'penata').sort((a, b) => a.name.localeCompare(b.name)), doc = accs.filter(a => a.role === 'dokter');
+    const d = t => (t ? t.slice(8, 10) + '/' + t.slice(5, 7) + ' ' + t.slice(11, 16) : '-');
+    const row = a => `<div class="card"><div class="row"><span class="grow"><b>${a.role === 'dokter' ? '🩺' : '💉'} ${esc(a.name)}</b> ${a.pw ? '<span class="mu">🔒 ' + (a.role === 'dokter' ? 'password' : 'PIN') + '</span>' : '<span class="mu">tanpa PIN</span>'}<br>
+      <span class="mu">Daftar ${d(a.created)} · aktif terakhir ${d(seen[a.uid])}${st[a.uid] ? ' · kuis ' + st[a.uid].xp + ' XP' : ''}</span></span>
+      ${a.role === 'penata' ? `<button class="btn sm o" data-del="${a.uid}">Hapus</button>` : ''}</div></div>`;
+    main.innerHTML = `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata<b>${pen.length}</b></div><div class="tile">Pakai PIN<b>${pen.filter(a => a.pw).length}</b></div><div class="tile">Aktif hari ini<b>${pen.filter(a => (seen[a.uid] || '').startsWith(todayIso())).length}</b></div></div>
+      <div class="sec">Penata</div>${pen.map(row).join('') || '<p class="mu">Belum ada penata yang daftar.</p>'}<div class="sec">Dokter</div>${doc.map(row).join('')}`;
+    main.querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => { const a = pen.find(x => x.uid === b.dataset.del); if (!confirm('Hapus akun ' + a.name + '? Riwayat kuisnya ikut terhapus.')) return; try { await Acc.remove(a.uid); toast('Akun dihapus'); pageAkun(); } catch (e) { toast('⚠ ' + e.message); } }));
+  } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
+}
 async function pageDarurat() {
   setTitle('🆘 Kartu darurat', false);
   const cs = await (await fetch('darurat.json?v=' + APP_VERSION)).json();
@@ -470,7 +487,7 @@ function pageSet() {
 async function render() {
   ST.urls.forEach(u => URL.revokeObjectURL(u)); ST.urls = [];
   const h = location.hash || '#/';
-  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') || h.startsWith('#/eval') ? 'set' : 'home';
+  const tab = h.startsWith('#/kuis') || h.startsWith('#/rank') ? 'kuis' : h.startsWith('#/darurat') ? 'darurat' : h.startsWith('#/set') ? 'set' : 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
@@ -481,6 +498,7 @@ async function render() {
     if (!Team.key) return pageSetup();
     if (!Acc.me()) return pageLogin();
     if (h.startsWith('#/eval')) return pageEval();
+    if (h.startsWith('#/akun')) return pageAkun();
     const m = h.match(/^#\/p\/([^/]+)\/(.+)$/); if (m) return pagePatient(m[1], decodeURIComponent(m[2]));
     return pageHome();
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
@@ -550,7 +568,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
   if (!Team.code && window.Android && Android.teamCode) { try { const c = Android.teamCode(); if (c) { await Team.set(c); } } catch (e) {} }
   await Team.init().catch(() => {});
   if (window.Android && Android.setTeam && Team.id) try { Android.setTeam(Team.id); } catch (e) {}
-  render(); checkVersion(); refresh(false); whatsNew(); sendRecap();
+  render(); checkVersion(); refresh(false); whatsNew(); sendRecap(); Acc.ping();
   setInterval(() => refresh(false), 60000);
   setInterval(checkVersion, 30 * 60000);
 })();
