@@ -249,3 +249,4 @@ body.arena .expl{background:#221a38;border-color:#4a3a78;color:#e8e2ff}body.aren
 .tmap{display:grid;grid-template-columns:1fr 90px 38px 26px;align-items:center;gap:6px;font-size:.8rem;margin:3px 0}.tmap .tbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.tmap .tbar i{display:block;height:100%}.tmap em{font-style:normal;color:var(--mu);font-size:.7rem;text-align:right}
 @keyframes blink{50%{opacity:.35}}
 .tgrid.t4{grid-template-columns:repeat(4,1fr);gap:8px}.tgrid.t4 .tile{font-size:.72rem;min-height:78px;padding:10px 2px;line-height:1.15;text-align:center}.tgrid.t4 .tile .ic{width:40px;height:40px;font-size:1.5rem}
+.achpop{max-height:86vh;overflow:auto}

@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.10.1';
+const APP_VERSION = '1.11.0';
 const CHANGELOG = {
+  '1.11.0': ['🎖 11 lencana baru|Darah Pertama, Kilat, Tak Terkalahkan, Gladiator (duel); Pemburu Boss, Berlian Pertama, Serba Bisa (boss & penguasaan); Podium Bulanan, Dinasti, Perfeksionis, Penjaga Malam. Total sekarang 25 lencana.', '🔓 Ada yang langsung terbuka|Lencana dari data lama (boss, penguasaan topik, kuis sempurna, Hall of Fame) langsung terbuka kalau syaratnya sudah terpenuhi. Kilat dan Tak Terkalahkan dihitung mulai duel berikutnya.'],
   '1.10.1': ['🏟 Arena duel bergambar|Layar duel dan VS sekarang memakai latar arena kamar operasi.', '👑 Lencana baru bergambar|Lencana Juara Bulanan dan Duelis punya gambar sendiri, begitu juga mahkota di Hall of Fame.', '🔧 Perbaikan duel|Kalau keluar dari layar duel di tengah permainan, soal duel tidak lagi muncul menimpa halaman lain.'],
   '1.10.0': ['🤺 Duel 1 lawan 1|Tantang sesama penata dari menu Duel. Kalian menjawab 5 soal yang sama, 30 detik per soal. Benar lebih banyak menang; kalau seri, yang lebih cepat menang. Pemenang +30 XP, seri +15, kalah tetap +5.', '📆 Musim bulanan|Peringkat sekarang punya tab Bulan ini. Juara 1 tiap bulan diabadikan di Hall of Fame dan dapat lencana 👑 Juara Bulanan.', '🎉 Naik level layar penuh|Naik level sekarang dirayakan dengan animasi layar penuh dan bingkai avatar baru.', '🖼 Bingkai avatar sesuai level|Mulai Lv 2 avatar punya bingkai: Perunggu, Perak, Emas, Zamrud, Rubi, Ametis, sampai Pelangi Mythic. Terlihat di semua tempat.', '🌅 Sapaan sesuai waktu|Kartu sambutan berganti warna pagi, siang, sore, dan malam.', '📳 Getar saat menjawab|HP Android bergetar pendek kalau benar, dua kali kalau salah. Bisa dimatikan di menu Akun.', '📊 Rekap tim untuk dokter|Aktivitas 6 minggu, peta 17 topik, penata yang perlu disapa, dan rincian per penata.'],
   '1.9.2': ['📊 Bar XP lengkap|Sekarang terlihat XP yang sudah terkumpul di level ini dan berapa XP lagi untuk naik ke level berikutnya. Ada di Beranda, Kuis, Akun, dan profil penata.', '✨ XP baru ditandai|Selesai kuis, XP yang baru didapat menyala di bar sehingga kelihatan kemajuannya.'],
@@ -470,8 +471,19 @@ const ACH = [
   ['boss', 'Pembasmi Boss', 'Kalahkan boss mingguan', '⚔', s => Object.keys(s.boss).length >= 1],
   ['legend', 'Legenda', 'Capai Lv 7 · Legend', '🌟', s => lvIdx(s.xp) >= 6],
   ['mchamp', 'Juara Bulanan', 'Juara 1 musim bulanan', '👑', s => (s.mch || []).length >= 1],
-  ['duel', 'Duelis', 'Menang 10 duel', '🤺', s => (s.dw || 0) >= 10]];
-const ACH_IMG_N = 14;   // ach1..12.webp sudah ada; naikkan jadi 14 setelah ach13.webp & ach14.webp dipasang
+  ['duel', 'Duelis', 'Menang 10 duel', '🤺', s => (s.dw || 0) >= 10],
+  ['fblood', 'Darah Pertama', 'Menang duel pertama', '🗡', s => (s.dw || 0) >= 1],
+  ['flash', 'Kilat', 'Menang duel 5/5 di bawah 30 detik', '⚡', s => !!s.dflash],
+  ['dstk3', 'Tak Terkalahkan', 'Menang 3 duel berturut-turut', '🔥', s => (s.dbest || 0) >= 3],
+  ['glad', 'Gladiator', 'Ikut 50 duel', '🏟', s => (s.dw || 0) + (s.dl || 0) + (s.dd || 0) >= 50],
+  ['bossall', 'Pemburu Boss', 'Kalahkan keenam boss', '👹', s => new Set(Object.keys(s.boss || {}).map(w => +w.slice(-2) % BOSSES.length)).size >= BOSSES.length],
+  ['diamond', 'Berlian Pertama', 'Satu topik mencapai Berlian', '💠', s => Object.keys(MAST).some(t => tierOf(s.top, t).k >= 3)],
+  ['allround', 'Serba Bisa', '17 topik minimal Perunggu', '🗺', s => Object.keys(MAST).every(t => tierOf(s.top, t).k >= 0)],
+  ['mtop3', 'Podium Bulanan', 'Masuk 3 besar musim bulanan', '🥉', s => LS.get('hof', []).some(h => (h.top || []).some(o => norm(o.n) === norm((Acc.me() || {}).name || '')))],
+  ['dynasty', 'Dinasti', 'Juara bulanan 3 kali', '👑', s => (s.mch || []).length >= 3],
+  ['perfect', 'Perfeksionis', '10 kali kuis 5/5 sempurna', '💎', s => (s.flaw || 0) >= 10],
+  ['night', 'Penjaga Malam', 'Selesaikan kuis jam 00.00–04.00', '🌙', s => !!s.night]];
+const ACH_IMG_N = 14;   // ach1..14.webp sudah ada; naikkan setelah ach15.webp dst. dipasang (urut)
 function achIcon(i, px, on) { px = px || 48; return ACH_IMG && i < ACH_IMG_N ? `<img src="ach${i + 1}.webp" style="width:${px}px;height:${px}px;${on ? '' : 'filter:grayscale(1);opacity:.35'}" alt="">` : `<span class="achemo" style="font-size:${Math.round(px * .7)}px;${on ? '' : 'filter:grayscale(1);opacity:.3'}">${ACH[i][3]}</span>`; }
 function checkAch() { if (Acc.isDoc()) return; const s = Q.get(), nw = []; ACH.forEach(([id], i) => { if (!s.ach[id] && ACH[i][4](s)) { s.ach[id] = todayIso(); nw.push(i); } }); if (nw.length) { Q.set(s); achPopup(nw); } }
 function achPopup(list) {
@@ -567,7 +579,7 @@ function quiz(qs, boss) {
     scrollTo(0, 0);
   };
   const done = () => {
-    const s = Q.get(); if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
+    const s = Q.get(); if (new Date().getHours() < 4) s.night = 1; if (score === qs.length && qs.length >= 5) { addXp(s, 10); s.flaw = (s.flaw || 0) + 1; gained += 10; }
     s.days[todayIso()] = 1; s.best = Math.max(s.best || 0, streakOf(s)); const win = isB && hp <= 0; if (win && !s.boss[week()]) { s.boss[week()] = 1; addXp(s, 50); gained += 50; } Q.set(s);
     pushScore(); syncStats(); const li = lvIdx(Q.get().xp);
     main.innerHTML = `<div style="text-align:center">${isB ? `<div class="ba-end ${win ? 'win' : 'lose'}" style="--bc:${BOSSES[boss][4]}">${win ? '<div class="confetti">' + '🎉✨⭐💥🎊'.repeat(4).split('').filter(c => c.trim()).map((c, k) => `<i style="left:${(k * 37) % 100}%;animation-delay:${(k % 7) * .12}s">${c}</i>`).join('') + '</div>' : ''}${bossIcon(boss, 140)}</div><div class="h2 ba-title">${win ? '⚔ BOSS TUMBANG!' : '💀 Kamu tumbang…'}</div><div class="mu">${win ? (s.boss[week()] === 1 && gained >= 50 ? 'Bonus +50 XP & lencana Pembasmi Boss' : 'Kemenangan latihan') : 'Boss masih bertahan dengan ' + hp + ' HP. Pelajari pembahasan, lalu coba lagi!'}</div>` : `<div style="font-size:3.5rem">${score === qs.length ? '🏆' : score * 2 >= qs.length ? '👍' : '📖'}</div>`}<div class="streakbig">🔥 Streak ${streakOf(Q.get())} hari</div><div class="h2" style="font-size:1.6rem">${score} / ${qs.length} benar</div><div class="b" style="color:var(--ac)">+${gained} XP</div>
@@ -827,9 +839,10 @@ const Duel = {
   outcome(o) { const w = this.winner(o); return !w ? null : w === 'seri' ? 'd' : w === this.side(o) ? 'w' : 'l'; },
   claim(list) {   // beri XP sekali per duel yang sudah selesai
     const s = Q.get(), msgs = []; s.duelDone = s.duelDone || {};
-    for (const o of list) { const r = this.outcome(o); if (!r || s.duelDone[o.id]) continue; s.duelDone[o.id] = 1; addXp(s, DUEL_XP[r]); s['d' + r] = (s['d' + r] || 0) + 1;
+    for (const o of list.slice().sort((x, y) => (x.at < y.at ? -1 : 1))) { const r = this.outcome(o); if (!r || s.duelDone[o.id]) continue; s.duelDone[o.id] = 1; addXp(s, DUEL_XP[r]); s['d' + r] = (s['d' + r] || 0) + 1;
+      s.dstk = r === 'w' ? (s.dstk || 0) + 1 : 0; s.dbest = Math.max(s.dbest || 0, s.dstk); const my = o['r' + this.side(o)]; if (r === 'w' && my && my.s >= DUEL_N && my.ms < 30000) s.dflash = 1;
       const opp = this.side(o) === 'a' ? o.b.n : o.a.n; msgs.push(`🤺 Duel vs ${opp}: ${r === 'w' ? 'kamu MENANG' : r === 'd' ? 'SERI' : 'kamu kalah'} (+${DUEL_XP[r]} XP)`); }
-    if (msgs.length) { Q.set(s); pushScore(); syncStats(); } return msgs;
+    if (msgs.length) { Q.set(s); pushScore(); syncStats(); setTimeout(checkAch, 600); } return msgs;
   },
 };
 function duelBadge() { const me = (Acc.me() || {}).uid; return LS.get('duels', []).filter(o => o.b.uid === me && o.ra && !o.rb && !Duel.expired(o)).length || 0; }
@@ -905,7 +918,7 @@ async function duelPlay(o, side) {
     scrollTo(0, 0);
   };
   const finish = async () => {
-    const res = { s: score, ms, k: log.map(r => r.k) };
+    const res = { s: score, ms, k: log.map(r => r.k) }; if (new Date().getHours() < 4) { const s0 = Q.get(); s0.night = 1; Q.set(s0); }
     if (side === 'a') o.ra = res; else o.rb = res;
     let saved = true; try { await Duel.save(o); } catch (e) { saved = false; }
     const list = LS.get('duels', []).filter(x => x.id !== o.id); list.unshift(o); LS.set('duels', list);
