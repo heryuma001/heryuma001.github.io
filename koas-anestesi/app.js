@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.50.1";
+const APP_VERSION = "1.50.2";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2716,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.50.2", "19 Des 2026", [["koas", "⚔️", "Namamu tampil di Party", "Di menu Tugas, daftar anggota Party kini juga memuat namamu sendiri (ditandai \"kamu\") supaya jelas kamu di kelompok mana."]]],
   ["1.50.1", "19 Des 2026", [["dpk", "🖥️", "Slide masuk Perlu tindakan", "Slide yang baru diunggah koas kini muncul di kotak Perlu tindakan dan hitungan perlu koreksi, berstatus Menunggu dicek sampai dokter memberi Revisi atau ACC."]]],
   ["1.50.0", "19 Des 2026", [["semua", "💬", "Komentar untuk slide", "Dokter pembimbing kini bisa menulis komentar pada slide Review Article, Case Review, dan Penyuluhan: koreksi (status Revisi, upload ulang) atau catatan ACC. Komentar tampil di menu Tugas koas."]]],
   ["1.49.1", "18 Des 2026", [["koas", "🖼️", "Papan skor Arena bergambar", "Kartu papan skor Koas vs Penata di menu Battle kini memakai gambar arena: koas di kiri, penata di kanan, skor di tengah bawah."]]],
@@ -3202,7 +3203,7 @@ ROUTES.tugas = async () => {
         : lengkap ? `<button class="btn pres-btn" onclick="ajukanPres('${kat.id}')">🎤 Ajukan presentasi ${kat.nama}</button>` : `<p class="small muted center" style="margin:8px 0 0">🎤 Ajukan presentasi setelah makalah & slide diupload.</p>`;
       return `<div class="card task" style="--kc:${kat.warna}"><div class="th"><div><b style="font-size:17px">${kat.ic} ${kat.quest}</b><span class="small muted">(${kat.asli})</span>${bagi.length ? `<span class="small muted">📄 ${esc(bagi.map(x => x.topik).join(" · "))}</span>` : ""}${pb.length ? `<span class="small muted">👨‍⚕️ Pembimbing: ${esc(pb.map(n => n.replace(/,.*$/, "")).join(", "))}</span>` : ""}</div>
         <span class="bdg ${lengkap ? "green" : "gray"}">${lengkap ? "Lengkap ✓" : "Belum lengkap"}</span></div>
-        ${anggota.length ? `<div class="kel">⚔️ Party: ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload & mengajukan — berlaku untuk semua anggota.</span></div>` : ""}
+        ${anggota.length ? `<div class="kel">⚔️ Party: <b>${esc(S.nama)} (kamu)</b>, ${esc(anggota.map(n => nama[n] || n).join(", "))}<br><span class="small muted">Cukup satu orang yang upload & mengajukan — berlaku untuk semua anggota.</span></div>` : ""}
         ${slot}${presHtml}</div>`;
     }).join("") + (!pres ? `<p class="small muted center">Fitur pengajuan presentasi aktif setelah server diperbarui.</p>` : "");
   });
