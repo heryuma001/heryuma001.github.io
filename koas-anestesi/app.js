@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.50.2";
+const APP_VERSION = "1.51.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2716,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.51.0", "19 Des 2026", [["koas", "⚔️", "Kabar Party baru", "Saat kamu dimasukkan ke Party Review Article, Case Review, atau Penyuluhan (atau topiknya diubah), muncul kabar di beranda dan notifikasi HP, lengkap dengan fokus bahasanmu."]]],
   ["1.50.2", "19 Des 2026", [["koas", "⚔️", "Namamu tampil di Party", "Di menu Tugas, daftar anggota Party kini juga memuat namamu sendiri (ditandai \"kamu\") supaya jelas kamu di kelompok mana."]]],
   ["1.50.1", "19 Des 2026", [["dpk", "🖥️", "Slide masuk Perlu tindakan", "Slide yang baru diunggah koas kini muncul di kotak Perlu tindakan dan hitungan perlu koreksi, berstatus Menunggu dicek sampai dokter memberi Revisi atau ACC."]]],
   ["1.50.0", "19 Des 2026", [["semua", "💬", "Komentar untuk slide", "Dokter pembimbing kini bisa menulis komentar pada slide Review Article, Case Review, dan Penyuluhan: koreksi (status Revisi, upload ulang) atau catatan ACC. Komentar tampil di menu Tugas koas."]]],
@@ -2858,11 +2859,24 @@ function kabarSnapshot(dk) {
   const snap = {};
   JENIS.forEach(j => { const t = latest(dk.tugas, S.nim, j.id); if (t) snap[j.id] = [t.versi, t.status, t.nilai, t.koreksi].join("|"); });
   (dk.pengumuman || []).forEach(p => snap["p_" + p.id] = "1");
+  // v1.51: Party yang memuat koas ini (per kategori) → kabar bila baru masuk / topik berubah
+  KATEGORI.forEach(k => { const r = (dk.pembagian || []).find(x => x.jenis === k.bagi && splitNims(x.nim).some(n => sameNim(n, S.nim))); if (r) snap["pb_" + k.id] = r.id + "|" + String(r.topik || ""); });
   if (dk.server) KATEGORI.forEach(k => { const p = presOf(dk.presentasi, S.nim, k.id); if (p) snap["pr_" + k.id] = p.status; });
   (dk.battle || []).forEach(b => { if (b.status === "Menunggu" && sameNim(b.lawan, S.nim)) snap["bt_" + b.id] = "1"; });
   (dk.sorotan || []).forEach(s => snap["so_" + s.id] = "1");
   const aku = dk.lb && (dk.lb.harian || []).find(x => sameNim(x.nim, S.nim)); if (aku && aku.tepuk) snap["tp_" + hariIni()] = aku.tepuk;
   return snap;
+}
+// v1.51: ambil bagian topik yang menyebut nama koas, mis. "… nyeri perioperatif (kadek putra)"
+function fokusSaya(topik) {
+  const STOP = ["muhamad", "muhammad", "lalu", "kadek", "baiq", "putu", "made", "komang", "ketut", "wayan", "gede", "putri", "dewi", "nyoman"];
+  const kata = String(S.nama || "").toLowerCase().split(/\s+/).filter(w => w.length >= 4 && !STOP.includes(w));
+  const ada = (teks, w) => new RegExp("(^|[^a-z])" + w.replace(/[^a-z]/g, "") + "($|[^a-z])").test(String(teks).toLowerCase());
+  const seg = String(topik).split(/(?<=\))\s*[.;]?\s*/).find(x => { const m = x.match(/\(([^)]*)\)\s*$/); return m && kata.some(w => ada(m[1], w)); });
+  if (seg) return seg.replace(/\([^)]*\)\s*$/, "").replace(/^\s*\d+\.\s*/, "").trim().slice(0, 140);
+  // format "Nama Koas: fokus bahasan. Nama lain: …"
+  const seg2 = String(topik).split(/(?<=\.)\s*(?=[A-Z][^.:]{2,45}:)/).find(x => { const i = x.indexOf(":"); return i > 0 && kata.some(w => ada(x.slice(0, i), w)); });
+  return seg2 ? seg2.slice(seg2.indexOf(":") + 1).trim().slice(0, 140) : "";
 }
 function kabarCard(dk) {
   const key = "kabar_" + S.nim + "_" + S.gelombangId, lama = store.get(key, null), baru = kabarSnapshot(dk);
@@ -2873,6 +2887,11 @@ function kabarCard(dk) {
     const t = latest(dk.tugas, S.nim, j.id);
     if (t.status === "Revisi") items.push({ ic: "✏️", t: `${j.nama}: perlu revisi`, s: t.koreksi ? String(t.koreksi).split(/\n+/).filter(Boolean).length + " poin koreksi dari pembimbing" : "Lihat catatan pembimbing", go: "tugas", c: "red" });
     else if (t.status === "ACC" && (lama[j.id] || "").split("|")[1] !== "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: t.koreksi ? "Disetujui pembimbing · ada catatan" : "Sudah disetujui pembimbing", go: "tugas", c: "green", hore: 1 });
+  });
+  KATEGORI.forEach(k => {
+    const b = baru["pb_" + k.id]; if (!b || b === lama["pb_" + k.id]) return;
+    const ganti = String(lama["pb_" + k.id] || "").split("|")[0] === b.split("|")[0], topik = b.slice(b.indexOf("|") + 1), fokus = fokusSaya(topik);
+    items.push({ ic: "⚔️", t: `${ganti ? "Topik Party diperbarui" : "Kamu masuk Party"} ${k.nama}`, s: fokus ? "Fokusmu: " + fokus : topik.slice(0, 110) || "Lihat anggota & pembimbing di menu Tugas", go: "tugas", c: "blue" });
   });
   KATEGORI.forEach(k => { if (baru["pr_" + k.id] === "Selesai" && lama["pr_" + k.id] !== "Selesai") items.push({ ic: "🎤", t: `Presentasi ${k.nama} tercatat ✓`, s: "Ditandai oleh dokter pembimbing", go: "tugas", c: "green", hore: 1 }); });
   (dk.battle || []).forEach(b => {
