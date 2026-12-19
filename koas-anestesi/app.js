@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.51.0";
+const APP_VERSION = "1.51.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -1795,17 +1795,21 @@ ROUTES.boss = async (demoId) => {
   if (!now) { toast("Boss belum muncul. Datang lagi hari Jumat!"); return goReplace("bossinfo"); }
   shell(now.b[1], `<div id="bsw" class="center">${SK(2)}</div>`);
   let row = null;
+  let putus = false;
   if (!pratinjau) {
     const dk = await run(() => api("dashboardKoas", {})); PF_DK = dk;
     row = bossBaris(dk, now.jumat);
     const lokal = store.get("boss_" + normNim(S.nim) + "_" + now.jumat, null);
     if (row && row.status !== "mulai") { toast("Boss minggu ini sudah kamu lawan"); return goReplace("bossinfo"); }
-    if (row && row.status === "mulai" && !lokal) { try { await api("selesaiBoss", { id: row.id, menang: false, benar: 0, salah: now.b[5] }); } catch (e) {} toast("Pertarungan sebelumnya terputus — boss lolos", true); return goReplace("bossinfo"); }
+    // v1.51.1: dulu langsung kalah total bila progres tak sempat tersimpan (HP error di detik awal) → kini cukup -1 nyawa lalu lanjut
+    if (row && row.status === "mulai" && !lokal) putus = true;
     if (!row) { try { row = await run(() => api("mulaiBoss", { jumat: now.jumat })); } catch (e) { toast(e.message, true); return goReplace("bossinfo"); } PF_DK.boss = [...(PF_DK.boss || []), row]; }
   }
   BS = { now, b: now.b, jumat: now.jumat, row, demo: pratinjau, soal: bossSoal(normNim(S.nim || S.nama || "x") + "|" + now.jumat, now.jumat), i: 0, hit: 0, nyawa: now.b[5], jawab: [], timer: null, kunci: false };
   const lokal = !pratinjau && store.get(bsKey(), null);
   if (lokal) { Object.assign(BS, lokal); BS.jawab.push({ i: BS.i, j: -1 }); BS.nyawa--; BS.i++; toast("Kamu sempat keluar — boss menyerang saat kamu pergi!", true); }
+  else if (putus) { BS.jawab.push({ i: 0, j: -1 }); BS.nyawa--; BS.i = 1; toast("Pertarungan sempat terputus — boss menyerang (-1 ❤️). Lanjutkan!", true); }
+  bossSimpan();   // v1.51.1: progres langsung tersimpan sejak detik pertama
   bossArena();
   if (BS.nyawa <= 0) return setTimeout(() => bossAkhir(false), 600);
   if (BS.i >= BS.soal.length) return setTimeout(() => bossAkhir(BS.hit >= BS.b[4]), 600);
@@ -2716,6 +2720,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.51.1", "19 Des 2026", [["koas", "🛠️", "Boss tidak lagi kalah total saat HP error", "Bila HP error atau aplikasi tertutup tepat saat boss dimulai, kamu tidak lagi langsung kalah. Boss cukup menyerang sekali (-1 ❤️) lalu pertarungan dilanjutkan."]]],
   ["1.51.0", "19 Des 2026", [["koas", "⚔️", "Kabar Party baru", "Saat kamu dimasukkan ke Party Review Article, Case Review, atau Penyuluhan (atau topiknya diubah), muncul kabar di beranda dan notifikasi HP, lengkap dengan fokus bahasanmu."]]],
   ["1.50.2", "19 Des 2026", [["koas", "⚔️", "Namamu tampil di Party", "Di menu Tugas, daftar anggota Party kini juga memuat namamu sendiri (ditandai \"kamu\") supaya jelas kamu di kelompok mana."]]],
   ["1.50.1", "19 Des 2026", [["dpk", "🖥️", "Slide masuk Perlu tindakan", "Slide yang baru diunggah koas kini muncul di kotak Perlu tindakan dan hitungan perlu koreksi, berstatus Menunggu dicek sampai dokter memberi Revisi atau ACC."]]],
