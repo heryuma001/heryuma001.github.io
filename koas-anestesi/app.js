@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.49.1";
+const APP_VERSION = "1.50.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2716,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.50.0", "19 Des 2026", [["semua", "💬", "Komentar untuk slide", "Dokter pembimbing kini bisa menulis komentar pada slide Review Article, Case Review, dan Penyuluhan: koreksi (status Revisi, upload ulang) atau catatan ACC. Komentar tampil di menu Tugas koas."]]],
   ["1.49.1", "18 Des 2026", [["koas", "🖼️", "Papan skor Arena bergambar", "Kartu papan skor Koas vs Penata di menu Battle kini memakai gambar arena: koas di kiri, penata di kanan, skor di tengah bawah."]]],
   ["1.49.0", "18 Des 2026", [["koas", "🤺", "Arena Penata vs Koas", "Di menu Battle kini ada Arena Penata: tantang penata anestesi dari aplikasi PREOP, atau terima tantangan mereka. 5 soal sama, 30 detik per soal, benar terbanyak menang (seri → tercepat). Ada papan skor bulanan Penata vs Koas. Main +5 XP, menang +25 XP."]]],
   ["1.48.0", "18 Des 2026", [["koas", "📅", "Jadwal OK hari ini", "Pada hari dr. Herry jaga, kartu 📅 Jadwal OK muncul di Beranda: daftar pasien operasi lengkap dengan rencana anestesi, lab, dan foto radiologi/EKG untuk dipelajari. Data hanya untuk belajar — jangan difoto atau disebarkan."]]],
@@ -2869,7 +2870,7 @@ function kabarCard(dk) {
     if (!baru[j.id] || baru[j.id] === lama[j.id]) return;
     const t = latest(dk.tugas, S.nim, j.id);
     if (t.status === "Revisi") items.push({ ic: "✏️", t: `${j.nama}: perlu revisi`, s: t.koreksi ? String(t.koreksi).split(/\n+/).filter(Boolean).length + " poin koreksi dari pembimbing" : "Lihat catatan pembimbing", go: "tugas", c: "red" });
-    else if (t.status === "ACC" && (lama[j.id] || "").split("|")[1] !== "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: "Sudah disetujui pembimbing", go: "tugas", c: "green", hore: 1 });
+    else if (t.status === "ACC" && (lama[j.id] || "").split("|")[1] !== "ACC") items.push({ ic: "✅", t: `${j.nama}: ACC`, s: t.koreksi ? "Disetujui pembimbing · ada catatan" : "Sudah disetujui pembimbing", go: "tugas", c: "green", hore: 1 });
   });
   KATEGORI.forEach(k => { if (baru["pr_" + k.id] === "Selesai" && lama["pr_" + k.id] !== "Selesai") items.push({ ic: "🎤", t: `Presentasi ${k.nama} tercatat ✓`, s: "Ditandai oleh dokter pembimbing", go: "tugas", c: "green", hore: 1 }); });
   (dk.battle || []).forEach(b => {
@@ -3191,7 +3192,7 @@ ROUTES.tugas = async () => {
       const slot = JENIS.filter(j => j.kat === kat.id).map(j => {
         const t = latest(d.tugas, S.nim, j.id), hist = d.tugas.filter(x => x.jenis === j.id).sort((a, b) => b.versi - a.versi);
         return `<div class="slot"><div class="th"><div><b>${t ? "✅ " : "⬜ "}${j.koreksi ? "Makalah" : "Slide presentasi"}</b>${t ? `<span class="small muted">v${t.versi} · ${jam(t.waktu)}${!sameNim(t.nim, S.nim) ? " · oleh " + esc(t.nama) : ""}</span>` : ""}</div>${statusBadge(t, j.id)}</div>
-        ${t && t.koreksi ? `<div class="kor"><b>Koreksi dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang.</p>` : ""}</div>` : ""}
+        ${t && t.koreksi ? `<div class="kor"><b>${t.status === "ACC" ? "Catatan" : "Koreksi"} dari pembimbing:</b>${fmtKoreksi(t.koreksi)}${t.status === "Revisi" ? `<p class="small">Perbaiki lalu upload ulang.</p>` : ""}</div>` : ""}
         <label class="btn ${t ? "ghost" : ""}">${t ? "Upload ulang / revisi" : "Upload PDF " + (j.koreksi ? "makalah" : "slide")}<input type="file" accept="application/pdf" hidden onchange="upload('${j.id}', this)"></label>
         ${hist.length ? `<details class="hist"><summary>Riwayat (${hist.length})</summary>${hist.map(h => `<div class="hrow"><span>v${h.versi} · ${jam(h.waktu)}${!sameNim(h.nim, S.nim) ? " · " + esc(h.nama) : ""}</span><button class="lnk" onclick="bukaFile('${h.id}')">Buka</button></div>`).join("")}</details>` : ""}</div>`;
       }).join("");
@@ -3522,9 +3523,10 @@ function detailTugas(id) {
   const t = CACHE.dash.tugas.find(x => x.id === id), j = JENIS.find(x => x.id === t.jenis);
   modal(`<h3>${esc(t.nama)}</h3><p class="small muted">${j.nama} · v${t.versi} · ${jam(t.waktu)}</p>
   <div class="two"><button class="btn ghost" onclick="bukaFile('${id}')">👁 Buka</button><button class="btn ghost" onclick="bukaFile('${id}',true)">⬇ Unduh</button></div>
-  ${!isDpk() ? `<p>Status: ${statusBadge(t, t.jenis)}</p>${t.koreksi ? `<div class="kor"><b>Koreksi:</b>${fmtKoreksi(t.koreksi)}</div>` : ""}<p class="small muted">Koreksi & ACC diisi oleh dokter pembimbing.</p><button class="btn ghost" onclick="closeModal()">Tutup</button>` : `
-  <label>Status</label><select id="ts">${(j.koreksi ? ["Terupload", "Revisi", "ACC"] : ["Terupload", "ACC"]).map(s => `<option ${t.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
-  ${j.koreksi ? `<label>Koreksi (satu poin per baris)</label><textarea id="tk" rows="7" placeholder="1. Abstrak belum memuat hasil utama&#10;2. Daftar pustaka belum Vancouver">${esc(t.koreksi)}</textarea>` : `<p class="small muted">Slide tidak perlu koreksi tertulis.</p>`}
+  ${!isDpk() ? `<p>Status: ${statusBadge(t, t.jenis)}</p>${t.koreksi ? `<div class="kor"><b>${t.status === "ACC" ? "Catatan" : "Koreksi"}:</b>${fmtKoreksi(t.koreksi)}</div>` : ""}<p class="small muted">Koreksi & ACC diisi oleh dokter pembimbing.</p><button class="btn ghost" onclick="closeModal()">Tutup</button>` : `
+  <label>Status</label><select id="ts">${["Terupload", "Revisi", "ACC"].map(s => `<option ${t.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+  ${j.koreksi ? `<label>Koreksi / komentar (satu poin per baris)</label><textarea id="tk" rows="7" placeholder="1. Abstrak belum memuat hasil utama&#10;2. Daftar pustaka belum Vancouver">${esc(t.koreksi)}</textarea>` : `<label>Komentar slide (koreksi atau catatan ACC, satu poin per baris)</label><textarea id="tk" rows="6" placeholder="1. Slide 5 terlalu padat, pecah jadi 2&#10;2. Tambahkan algoritma tata laksana&#10;atau: Slide sudah bagus, siap presentasi">${esc(t.koreksi)}</textarea>`}
+  <p class="small muted">Komentar dengan status Terupload otomatis jadi Revisi. Untuk komentar ACC, pilih status ACC.</p>
   <p class="small muted">Nilai dicatat di logbook.</p>
   <button class="btn" onclick="simpanTugas('${id}')">Simpan & kirim ke koas</button><button class="btn ghost" onclick="closeModal()">Tutup</button>`}`);
 }
