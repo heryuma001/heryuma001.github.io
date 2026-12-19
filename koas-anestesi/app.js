@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.51.1";
+const APP_VERSION = "1.52.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -57,6 +57,34 @@ let CACHE = {};
 // XP minimal dari data server: supaya teman yang belum membuka aplikasi lagi tidak tampil 0 XP
 function xpLantai(x) { if (x.hari === undefined) return 0; const bt = (+x.w || 0) + (+x.l || 0) + (+x.seri || 0);
   return (+x.skor || 0) + (+x.streak || 0) * 15 + (+x.tepuk || 0) * 5 + bt * 5 + (+x.w || 0) * 25 + (+x.bintang || 0) * 30 + ((x.skills || []).length) * 50 + (+x.bossM || 0) * 150 + (+x.bossK || 0) * 25; }
+// ================= v1.52: PENCATAT ERROR (dikirim ke tab LogError, Code.gs v29) =================
+const ERRQ = "errlog";
+function infoHP() {
+  let ua = navigator.userAgent || "";
+  const m = ua.match(/Android [\d.]+;[^)]*/) || ua.match(/iPhone OS [\d_]+/) || ua.match(/Windows NT [\d.]+/);
+  const cr = (ua.match(/Chrome\/(\d+)/) || [])[1];
+  return [(m ? m[0] : ua.slice(0, 80)).replace(/; wv/, ""), cr ? "Chrome " + cr : "", navigator.deviceMemory ? "RAM " + navigator.deviceMemory + " GB" : "", screen.width + "x" + screen.height, typeof NATIVE !== "undefined" && NATIVE ? "APK" : "web"].filter(Boolean).join(" · ");
+}
+function catatErr(jenis, pesan, detail) {
+  try {
+    const q = store.get(ERRQ, []); if (q.length >= 30) return;
+    if (q.some(x => x.jenis === jenis && x.pesan === String(pesan || "").slice(0, 300) && Date.now() - new Date(x.waktu) < 60000)) return;   // jangan dobel
+    q.push({ waktu: new Date().toISOString(), jenis, pesan: String(pesan || "").slice(0, 300), detail: (String(detail || "") + " · hal " + (location.hash || "#").slice(0, 40)).slice(0, 600), versi: APP_VERSION, hp: infoHP() });
+    store.set(ERRQ, q);
+  } catch (e) {}
+}
+window.addEventListener("error", e => catatErr("js", e.message || "error", `${String(e.filename || "").split("/").pop()}:${e.lineno}:${e.colno} ${String(e.error && e.error.stack || "").slice(0, 300)}`));
+window.addEventListener("unhandledrejection", e => { const r = e.reason, m = String(r && r.message || r || ""); if (!/fetch|network|Load failed|timeout/i.test(m)) catatErr("promise", m, String(r && r.stack || "").slice(0, 300)); });
+let ERR_KIRIM = 0;
+function kirimErr() {
+  try {
+    const q = store.get(ERRQ, []); if (!q.length || !S || !API_URL || Date.now() - ERR_KIRIM < 60000) return; ERR_KIRIM = Date.now();
+    api("logError", { items: q }).then(() => store.set(ERRQ, store.get(ERRQ, []).slice(q.length))).catch(() => {});
+  } catch (e) {}
+}
+setTimeout(kirimErr, 8000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(kirimErr, 4000); });
+
 async function api(action, payload = {}) {
   const body = Object.assign({ action, v: APP_VERSION }, payload);
   if (S) { if (S.token) body.token = S.token; if (S.role === "koas") { body.nim ??= S.nim; body.gelombangId ??= S.gelombangId; } }
@@ -1807,15 +1835,15 @@ ROUTES.boss = async (demoId) => {
   }
   BS = { now, b: now.b, jumat: now.jumat, row, demo: pratinjau, soal: bossSoal(normNim(S.nim || S.nama || "x") + "|" + now.jumat, now.jumat), i: 0, hit: 0, nyawa: now.b[5], jawab: [], timer: null, kunci: false };
   const lokal = !pratinjau && store.get(bsKey(), null);
-  if (lokal) { Object.assign(BS, lokal); BS.jawab.push({ i: BS.i, j: -1 }); BS.nyawa--; BS.i++; toast("Kamu sempat keluar — boss menyerang saat kamu pergi!", true); }
-  else if (putus) { BS.jawab.push({ i: 0, j: -1 }); BS.nyawa--; BS.i = 1; toast("Pertarungan sempat terputus — boss menyerang (-1 ❤️). Lanjutkan!", true); }
+  if (lokal) { catatErr("boss_terputus", "Lanjut dari progres tersimpan", `boss ${now.b[0] || ""} · soal ${lokal.i + 1} · nyawa ${lokal.nyawa} · jeda ${lokal.disimpan ? Math.round((Date.now() - lokal.disimpan) / 1000) + " dtk" : "?"}`); Object.assign(BS, lokal); BS.jawab.push({ i: BS.i, j: -1 }); BS.nyawa--; BS.i++; toast("Kamu sempat keluar — boss menyerang saat kamu pergi!", true); }
+  else if (putus) { catatErr("boss_terputus", "Tanpa progres tersimpan (mati di detik awal)", `boss ${now.b[0] || ""} · mulai ${row && row.waktu ? jam(row.waktu) : "?"}`); BS.jawab.push({ i: 0, j: -1 }); BS.nyawa--; BS.i = 1; toast("Pertarungan sempat terputus — boss menyerang (-1 ❤️). Lanjutkan!", true); }
   bossSimpan();   // v1.51.1: progres langsung tersimpan sejak detik pertama
   bossArena();
   if (BS.nyawa <= 0) return setTimeout(() => bossAkhir(false), 600);
   if (BS.i >= BS.soal.length) return setTimeout(() => bossAkhir(BS.hit >= BS.b[4]), 600);
   setTimeout(bossSoalTampil, lokal ? 900 : 1600);
 };
-function bossSimpan() { if (BS && !BS.demo) { const { soal, timer, now, b, row, ...rest } = BS; store.set(bsKey(), rest); } }
+function bossSimpan() { if (BS && !BS.demo) { BS.disimpan = Date.now(); const { soal, timer, now, b, row, ...rest } = BS; store.set(bsKey(), rest); } }
 function bossArena() {
   const [id, nama, tema, warna, hit] = BS.b;
   const bara = Array.from({ length: 22 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 6).toFixed(2)}s;animation-duration:${(4 + Math.random() * 5).toFixed(2)}s"></i>`).join("");
@@ -1895,7 +1923,7 @@ function bossKeluar() {
 function confirmBoss() {}
 function bossTutupArena() { if (BS) clearInterval(BS.timer); document.body.classList.remove("bossmode"); const o = $(".bossov"); if (o) o.remove(); }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && BS && !BS.kunci && $("#baq .ba-opt") && BS.i < BS.soal.length && BS.nyawa > 0) bossJawab(-1);
+  if (document.hidden && BS && !BS.kunci && $("#baq .ba-opt") && BS.i < BS.soal.length && BS.nyawa > 0) { catatErr("boss_keluar", "Aplikasi ke latar belakang saat soal boss", `soal ${BS.i + 1} · nyawa ${BS.nyawa}`); bossJawab(-1); }
 });
 async function bossAkhir(menang) {
   if (!BS) return; clearInterval(BS.timer);
@@ -2720,6 +2748,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.52.0", "19 Des 2026", [["semua", "🩺", "Pencatat error otomatis", "Bila aplikasi error atau tertutup mendadak (misalnya saat melawan boss), catatan teknisnya dikirim otomatis ke pengelola agar bisa diperbaiki. Tidak ada data pribadi selain nama dan tipe HP."]]],
   ["1.51.1", "19 Des 2026", [["koas", "🛠️", "Boss tidak lagi kalah total saat HP error", "Bila HP error atau aplikasi tertutup tepat saat boss dimulai, kamu tidak lagi langsung kalah. Boss cukup menyerang sekali (-1 ❤️) lalu pertarungan dilanjutkan."]]],
   ["1.51.0", "19 Des 2026", [["koas", "⚔️", "Kabar Party baru", "Saat kamu dimasukkan ke Party Review Article, Case Review, atau Penyuluhan (atau topiknya diubah), muncul kabar di beranda dan notifikasi HP, lengkap dengan fokus bahasanmu."]]],
   ["1.50.2", "19 Des 2026", [["koas", "⚔️", "Namamu tampil di Party", "Di menu Tugas, daftar anggota Party kini juga memuat namamu sendiri (ditandai \"kamu\") supaya jelas kamu di kelompok mana."]]],
