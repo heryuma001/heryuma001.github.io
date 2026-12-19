@@ -320,3 +320,4 @@ button.achc{font:inherit;color:inherit;cursor:pointer;position:relative}
 .aside.w{background:linear-gradient(135deg,#e7f8ef,#c9f0da);box-shadow:inset 0 0 0 2px #2bb673}
 @media (max-width:360px){.arstat{grid-template-columns:1fr}}
 .aside .kchip{align-self:flex-start;margin:2px 0}.aside:last-child .kchip{align-self:flex-end}
+.btn.danger{background:#e5484d;color:#fff}

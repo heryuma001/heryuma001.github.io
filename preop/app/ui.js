@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.16.1';
 const CHANGELOG = {
+  '1.16.1': ['🛠 Tombol Terima tantangan diperbaiki|Di aplikasi Android, tombol Terima tantangan (dari koas maupun penata) sebelumnya tidak merespons. Sekarang muncul kotak konfirmasi.'],
   '1.16.0': ['⚔ Arena untuk dokter|Ubin baru di Beranda dokter. Isinya papan skor Penata vs Koas bulan ini, daftar semua pertandingan (penata vs koas dan antar penata) lengkap dengan skor, waktu, dan pemenangnya, plus penata paling sering menang dan koas paling tangguh.'],
   '1.15.2': ['🤫 Ikon lencana rahasia|Enam lencana rahasia sekarang punya gambar sendiri. Gambarnya baru terlihat setelah lencana didapat.'],
   '1.15.1': ['🇬🇧 Nama lencana berbahasa Inggris|Contoh: Unstoppable → Rampage → Godlike, Monthly Champion → Dynasty → Emperor, Centurion → Elite Five Hundred → Thousand Strong, First Blood → Duelist → Warlord. Penjelasan syaratnya tetap berbahasa Indonesia.'],
@@ -820,7 +821,7 @@ async function pageAkun() {
       ${a.role === 'penata' ? `<button class="btn sm o" data-del="${a.uid}">Hapus</button>` : ''}</div></div>`;
     main.innerHTML = `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata<b>${pen.length}</b></div><div class="tile">Pakai PIN<b>${pen.filter(a => a.pw).length}</b></div><div class="tile">Aktif hari ini<b>${pen.filter(a => (seen[a.uid] || '').startsWith(todayIso())).length}</b></div></div>
       <div class="sec">Penata</div>${pen.map(row).join('') || '<p class="mu">Belum ada penata yang daftar.</p>'}<div class="sec">Dokter</div>${doc.map(row).join('')}`;
-    main.querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => { const a = pen.find(x => x.uid === b.dataset.del); if (!confirm('Hapus akun ' + a.name + '? Riwayat kuisnya ikut terhapus.')) return; try { await Acc.remove(a.uid); toast('Akun dihapus'); pageAkun(); } catch (e) { toast('⚠ ' + e.message); } }));
+    main.querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => { const a = pen.find(x => x.uid === b.dataset.del); if (!await askOk('Hapus akun ' + a.name + '? Riwayat kuisnya ikut terhapus.', 'Hapus', 1)) return; try { await Acc.remove(a.uid); toast('Akun dihapus'); pageAkun(); } catch (e) { toast('⚠ ' + e.message); } }));
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
 async function pageDarurat() {
@@ -846,7 +847,7 @@ function pageSet() {
   main.querySelectorAll('[data-bz]').forEach(b => (b.onclick = () => { LS.set('buzz', b.dataset.bz === '1'); buzz(40); pageSet(); }));
   main.querySelectorAll('[data-fs]').forEach(b => (b.onclick = () => { LS.set('fs', +b.dataset.fs); applyLook(); pageSet(); }));
   $('#sw').onclick = () => { Acc.logout(); go('#/'); render(); };
-  if ($('#lv')) $('#lv').onclick = async () => { if (confirm('Keluar dari tim? Jadwal di HP ini akan dihapus.')) { await Team.leave(); go('#/'); render(); } };
+  if ($('#lv')) $('#lv').onclick = async () => { if (await askOk('Keluar dari tim? Jadwal di HP ini akan dihapus.', 'Keluar', 1)) { await Team.leave(); go('#/'); render(); } };
 }
 
 /* ---------- tampilan: sapaan waktu, naik level layar penuh ---------- */
@@ -1052,6 +1053,16 @@ async function pageArena() {   // v1.16: ringkasan semua pertandingan (akun dokt
     <p class="mu">Menampilkan pertandingan 14 hari terakhir (data yang lebih lama dihapus otomatis untuk menghemat kuota). Skor Penata vs Koas dihitung untuk bulan ini.</p>`;
   main.querySelectorAll('#arf button').forEach(b => (b.onclick = () => { main.querySelectorAll('#arf button').forEach(x => x.classList.toggle('on', x === b)); main.querySelectorAll('.arow').forEach(r => (r.style.display = !b.dataset.f || r.dataset.k === b.dataset.f ? '' : 'none')); }));
 }
+// v1.16.1: dialog konfirmasi sendiri. confirm() bawaan tidak muncul di WebView APK Android, jadi tombol seolah tidak bisa diklik.
+function askOk(msg, ok, danger) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'ovl';
+    ov.innerHTML = `<div class="card achpop"><p style="font-size:1rem;margin:4px 0 14px">${esc(msg)}</p><button class="btn ${danger ? 'danger' : ''}" data-y>${esc(ok || 'Ya')}</button><button class="btn o" data-n>Batal</button></div>`;
+    const done = v => { ov.remove(); res(v); };
+    ov.querySelector('[data-y]').onclick = () => done(true); ov.querySelector('[data-n]').onclick = () => done(false); ov.onclick = e => { if (e.target === ov) done(false); };
+    document.body.appendChild(ov);
+  });
+}
 async function pageDuel(sub) {
   if (Acc.isDoc()) return go('#/eval');
   setTitle('🤺 Duel', true); const s = Q.get();
@@ -1068,7 +1079,7 @@ async function pageDuel(sub) {
       ${fin.length ? `<div class="sec">📜 Riwayat</div>${fin.map(o => { const r = Duel.outcome(o); return vsRow(o, Duel.expired(o) ? '<span class="dchip">hangus</span>' : `<span class="dchip ${r}">${r === 'w' ? 'MENANG' : r === 'd' ? 'SERI' : 'KALAH'} ${duelRes(o)}</span>`); }).join('')}` : ''}
       ${!list.length ? '<div class="card" style="text-align:center">Belum ada duel. Tantang temanmu sekarang! 🤺</div>' : ''}`;
     $('#dg').onclick = () => duelPick(list); $('#dk').onclick = () => arenaPick(list);
-    main.querySelectorAll('[data-acc]').forEach(b => (b.onclick = () => { const o = list.find(x => x.id === b.dataset.acc); if (o && confirm(`Terima tantangan ${o.a.n}? Sekali mulai tidak bisa diulang.`)) duelPlay(o, 'b'); }));
+    main.querySelectorAll('[data-acc]').forEach(b => (b.onclick = async () => { const o = list.find(x => x.id === b.dataset.acc); if (o && await askOk(`Terima tantangan ${o.a.n}${o.ar ? ' (koas)' : ''}? 5 soal, ${o.sec || DUEL_SEC} detik per soal. Sekali mulai tidak bisa diulang.`, 'Terima ⚔')) duelPlay(o, 'b'); }));
   };
   const both = (d, a) => d.concat(a).sort((x, y) => (x.at < y.at ? 1 : -1));
   draw(both(LS.get('duels', []), LS.get('arenas', [])));
