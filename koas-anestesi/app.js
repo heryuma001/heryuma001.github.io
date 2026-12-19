@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.50.0";
+const APP_VERSION = "1.50.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -280,7 +280,7 @@ function pembimbingTugas(pembagian, nim, kat) {
 function siapPresentasi(tugas, nim, kat) { return JENIS.filter(j => j.kat === kat).every(j => latest(tugas, nim, j.id)); }
 function statusBadge(t, jenis) {
   if (!t) return `<span class="bdg gray">Belum upload</span>`;
-  const map = { Terupload: jenis && !JENIS.find(j => j.id === jenis)?.koreksi ? ["green", "Terupload"] : ["amber", "Menunggu koreksi"], Revisi: ["red", "Revisi"], ACC: ["green", "ACC"] };
+  const map = { Terupload: jenis && !JENIS.find(j => j.id === jenis)?.koreksi ? ["amber", "Menunggu dicek"] : ["amber", "Menunggu koreksi"], Revisi: ["red", "Revisi"], ACC: ["green", "ACC"] };
   const [c, l] = map[t.status] || ["gray", t.status];
   return `<span class="bdg ${c}">${l}</span>`;
 }
@@ -668,7 +668,7 @@ ROUTES.home = async () => {
       if (S.gid) live("dashboardStaff", { gelombangId: S.gid }, async d => {
         CACHE.dash = d; try { lapCard(); } catch (e) {}
         const pres = d.server ? d.presentasi : undefined;
-        const perlu = d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis)?.koreksi && latest(d.tugas, t.nim, t.jenis) === t).length;
+        const perlu = d.tugas.filter(t => t.status === "Terupload" && JENIS.find(j => j.id === t.jenis) && latest(d.tugas, t.nim, t.jenis) === t).length;
         const siap = d.koas.filter(k => syaratUjian(d.tugas, d.pembagian, k.nim, pres).siap).length;
         const el = $("#sstat"); if (el) el.innerHTML = `<div onclick="go('monitor')"><b>${d.koas.length}</b>koas</div><div onclick="go('monitor')"><b class="${perlu ? "warn" : ""}">${perlu}</b>perlu koreksi</div><div onclick="go('nilai')"><b>${siap}</b>siap ujian</div>`;
         const ak = $("#aksi"); if (ak) ak.innerHTML = isDpk() ? perluTindakan(d) : ceklisAdmin(d, gl.find(g => g.id === S.gid));
@@ -716,8 +716,8 @@ function perluTindakan(d) {
   const koreksi = [], ajuan = [];
   d.koas.forEach(k => KATEGORI.forEach(kat => {
     if (!bimb(k.nim, kat.id)) return;
-    const mk = JENIS.find(j => j.kat === kat.id && j.koreksi), t = latest(d.tugas, k.nim, mk.id);
-    if (t && t.status === "Terupload" && !koreksi.some(x => x.t.id === t.id)) koreksi.push({ k, kat, t });
+    JENIS.filter(j => j.kat === kat.id).forEach(j => { const t = latest(d.tugas, k.nim, j.id);   // v1.50.1: slide juga dicek
+      if (t && t.status === "Terupload" && !koreksi.some(x => x.t.id === t.id)) koreksi.push({ k, kat, t, j }); });
     const p = presOf(pres, k.nim, kat.id);
     if (p && p.status === "Diajukan" && !ajuan.some(x => x.p.id === p.id)) ajuan.push({ k, kat, p });
   }));
@@ -730,7 +730,7 @@ function perluTindakan(d) {
   const L = [
     ...(pjMat ? [item("🎓", "Catat kuliah materi", "Anda pengisi Materi / Kuliah gelombang ini · belum ada kuliah tercatat", `go('kuliah')`)] : []),
     ...pjSaya.map(x => item(x.k.ic, `Bagi koas & judul ${x.k.quest}`, `${x.k.asli} · ${x.belum} koas belum punya Party`, `go('pembagian')`)),
-    ...koreksi.map(x => item("✏️", `Koreksi makalah ${x.kat.nama}`, esc(x.k.nama) + " · v" + x.t.versi, `go('monitor')`)),
+    ...koreksi.map(x => item(x.j.koreksi ? "✏️" : "🖥️", `${x.j.koreksi ? "Koreksi makalah" : "Cek slide"} ${x.kat.nama}`, esc(x.k.nama) + " · v" + x.t.versi, `go('monitor')`)),
     ...ajuan.map(x => item("🎤", `Pengajuan presentasi ${x.kat.nama}`, esc(x.p.nama || x.k.nama) + " · " + jam(x.p.waktu), `go('monitor')`)),
     ...siap.map(k => item("🎓", "Siap ujian lisan", esc(k.nama), `go('monitor/saya')`))
   ];
@@ -2716,6 +2716,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.50.1", "19 Des 2026", [["dpk", "🖥️", "Slide masuk Perlu tindakan", "Slide yang baru diunggah koas kini muncul di kotak Perlu tindakan dan hitungan perlu koreksi, berstatus Menunggu dicek sampai dokter memberi Revisi atau ACC."]]],
   ["1.50.0", "19 Des 2026", [["semua", "💬", "Komentar untuk slide", "Dokter pembimbing kini bisa menulis komentar pada slide Review Article, Case Review, dan Penyuluhan: koreksi (status Revisi, upload ulang) atau catatan ACC. Komentar tampil di menu Tugas koas."]]],
   ["1.49.1", "18 Des 2026", [["koas", "🖼️", "Papan skor Arena bergambar", "Kartu papan skor Koas vs Penata di menu Battle kini memakai gambar arena: koas di kiri, penata di kanan, skor di tengah bawah."]]],
   ["1.49.0", "18 Des 2026", [["koas", "🤺", "Arena Penata vs Koas", "Di menu Battle kini ada Arena Penata: tantang penata anestesi dari aplikasi PREOP, atau terima tantangan mereka. 5 soal sama, 30 detik per soal, benar terbanyak menang (seri → tercepat). Ada papan skor bulanan Penata vs Koas. Main +5 XP, menang +25 XP."]]],
@@ -3465,7 +3466,7 @@ function drawMonitor(d, f) {
   BAGI = (d.pembagian || []).map(bagiRow); BAGI_BASE = BAGI.map(x => x.id).filter(Boolean);   // untuk unggah artikel Review Article
   const units = unitMonitor(d, list), tugasOf = u => JENIS.filter(j => j.kat === u.kat.id).map(j => ({ j, t: latest(d.tugas, u.nim0, j.id) }));
   const total = units.reduce((a, u) => a + tugasOf(u).length, 0), up = units.reduce((a, u) => a + tugasOf(u).filter(x => x.t).length, 0);
-  const perluU = u => tugasOf(u).some(x => x.j.koreksi && x.t && x.t.status === "Terupload"), perlu = units.filter(perluU).length;
+  const perluU = u => tugasOf(u).some(x => x.t && x.t.status === "Terupload"), perlu = units.filter(perluU).length;
   const ajuan = pres ? units.filter(u => presOf(pres, u.nim0, u.kat.id)?.status === "Diajukan").length : 0;
   const kartu = (u, no) => {
     const kat = u.kat, tg = tugasOf(u), pb = pembimbingTugas(d.pembagian, u.nim0, kat.id), mk = tg.find(x => x.j.koreksi), sl = tg.find(x => !x.j.koreksi);
@@ -3473,7 +3474,7 @@ function drawMonitor(d, f) {
     const bolehTandai = isDpk() && siapMaju && (pb.includes(saya) || !pb.length || f === "semua");
     const selesai = mk && mk.t && mk.t.status === "ACC" && (!sl || sl.t) && (!pres || (pr && pr.status === "Selesai"));
     const st = selesai ? ["green", "Selesai ✓"] : perluU(u) ? ["amber", "Perlu koreksi"] : mk && mk.t && mk.t.status === "Revisi" ? ["red", "Revisi"] : tg.some(x => x.t) ? ["blue", "Berjalan"] : ["gray", "Belum upload"];
-    const chip = (ic, l, t, j) => `<span class="pchip">${ic} ${l}${t ? " v" + t.versi : ""}: ${t ? (t.status === "ACC" ? "ACC" : t.status === "Revisi" ? "Revisi" : j && j.koreksi ? "menunggu koreksi" : "ada") : "belum"}</span>`;
+    const chip = (ic, l, t, j) => `<span class="pchip">${ic} ${l}${t ? " v" + t.versi : ""}: ${t ? (t.status === "ACC" ? "ACC" : t.status === "Revisi" ? "Revisi" : j && j.koreksi ? "menunggu koreksi" : "menunggu dicek") : "belum"}</span>`;
     const presTxt = !pres ? "" : `<span class="pchip">🎤 ${pr && pr.status === "Selesai" ? "sudah" : pr ? "diajukan" : "belum"}</span>`;
     const presRow = !pres ? "" : `<div class="mrow pr"><span>🎤 Presentasi</span>${pr && pr.status === "Selesai" ? `<span class="bdg green" ${bolehTandai ? `onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Batal')"` : ""}>Sudah ✓ ${new Date(pr.waktu).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>`
       : `${pr ? `<span class="bdg amber">Diajukan</span>` : `<span class="bdg gray">${siapMaju ? "Belum" : "Menunggu file"}</span>`}${bolehTandai ? `<button class="btn sm" onclick="tandaiPres('${esc(u.nim0)}','${kat.id}','Selesai')">Tandai sudah ✓</button>` : ""}`}</div>`;
