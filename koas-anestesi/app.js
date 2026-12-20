@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.52.0";
+const APP_VERSION = "1.53.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2748,6 +2748,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.53.0", "20 Des 2026", [["koas", "🗓️", "Jadwal OK besok", "Bila dr. Herry sudah membagikan jadwal operasi besok, kartu 📅 Jadwal OK muncul sejak malam sebelumnya (berlabel \"besok\") supaya kamu bisa mempelajari kasusnya lebih dulu."]]],
   ["1.52.0", "19 Des 2026", [["semua", "🩺", "Pencatat error otomatis", "Bila aplikasi error atau tertutup mendadak (misalnya saat melawan boss), catatan teknisnya dikirim otomatis ke pengelola agar bisa diperbaiki. Tidak ada data pribadi selain nama dan tipe HP."]]],
   ["1.51.1", "19 Des 2026", [["koas", "🛠️", "Boss tidak lagi kalah total saat HP error", "Bila HP error atau aplikasi tertutup tepat saat boss dimulai, kamu tidak lagi langsung kalah. Boss cukup menyerang sekali (-1 ❤️) lalu pertarungan dilanjutkan."]]],
   ["1.51.0", "19 Des 2026", [["koas", "⚔️", "Kabar Party baru", "Saat kamu dimasukkan ke Party Review Article, Case Review, atau Penyuluhan (atau topiknya diubah), muncul kabar di beranda dan notifikasi HP, lengkap dengan fokus bahasanmu."]]],
@@ -4010,21 +4011,30 @@ async function okBuka(k, b64) {
   const key = await crypto.subtle.importKey("raw", okB64d(k.k), "AES-GCM", false, ["decrypt"]), a = okB64d(b64);
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.subarray(0, 12) }, key, a.subarray(12)));
 }
+// v1.53: jadwal hari ini, atau bila belum ada → jadwal BESOK (dibagikan PREOP sejak malam sebelumnya)
+function besokIso() { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 async function okMuat(paksa) {
   if (S.role !== "koas") return null;
-  if (!paksa && OK.data && OK.iso === hariIni() && Date.now() - OK.at < 5 * 60000) return OK.data;
-  const k = await okKunci(); if (!k || !k.ada) { OK.data = null; return null; }
-  const d = await okGet(k, encodeURIComponent(hariIni())); if (!d) { OK.data = null; OK.iso = hariIni(); OK.at = Date.now(); return null; }
-  try { OK.data = JSON.parse(new TextDecoder().decode(await okBuka(k, d))); } catch (e) { store.del("okKey"); OK.data = null; return null; }
-  OK.iso = hariIni(); OK.at = Date.now(); return OK.data;
+  if (!paksa && OK.hari === hariIni() && Date.now() - OK.at < 5 * 60000) return OK.data;
+  const k = await okKunci(); OK.hari = hariIni(); OK.at = Date.now(); OK.data = null;
+  if (!k || !k.ada) return null;
+  for (const iso of [hariIni(), besokIso()]) {
+    if (iso.slice(0, 7) !== hariIni().slice(0, 7)) continue;   // kunci bulanan: besok di bulan berikutnya belum bisa dibuka
+    const d = await okGet(k, encodeURIComponent(iso)); if (!d) continue;
+    try { OK.data = JSON.parse(new TextDecoder().decode(await okBuka(k, d))); } catch (e) { store.del("okKey"); OK.data = null; return null; }
+    OK.iso = iso; OK.besok = iso !== hariIni(); return OK.data;
+  }
+  return null;
 }
+function okKapan() { return OK.besok ? "besok" : "hari ini"; }
+function okTgl() { return new Date(OK.iso + "T12:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" }); }
 async function okCard() {
   const el = $("#okcard"); if (!el) return;
   try {
     const d = await okMuat(); if (!d || !$("#okcard")) { el.innerHTML = ""; return; }
     const n = d.patients.length, cito = d.patients.filter(p => /\bc[iy]to\b/i.test((p.rencana || "") + " " + (p.rawConsult || ""))).length;
     const drn = String(d.dr || "dr. Herry").replace(/,.*$/, "").split(" ").slice(0, 2).join(" ");
-    el.innerHTML = `<button class="next" onclick="go('jadwalok')"><span class="ic">📅</span><div><small>Jadwal OK · ${esc(drn)} jaga</small><b>${n} pasien operasi hari ini${cito ? " · " + cito + " cito" : ""}</b><span class="small" style="color:rgba(255,255,255,.92)">Pelajari kasusnya: rencana anestesi, lab, foto</span></div><span class="go">›</span></button>`;
+    el.innerHTML = `<button class="next" onclick="go('jadwalok')"><span class="ic">📅</span><div><small>Jadwal OK ${okKapan()} · ${esc(drn)} jaga</small><b>${n} pasien operasi ${okKapan()}${cito ? " · " + cito + " cito" : ""}</b><span class="small" style="color:rgba(255,255,255,.92)">Pelajari kasusnya: rencana anestesi, lab, foto</span></div><span class="go">›</span></button>`;
   } catch (e) { el.innerHTML = ""; }
 }
 function okAsa(p) { const m = String(p.asa || "").match(/[1-6]/); return m ? +m[0] : 0; }
@@ -4034,12 +4044,12 @@ function okStatus(d, p) { const key = p.name; let last = null; (d.evs || []).for
 ROUTES.jadwalok = async (id) => {
   if (S.role !== "koas") return go("home");
   OK.urls.forEach(u => URL.revokeObjectURL(u)); OK.urls = [];
-  shell("📅 Jadwal OK Hari Ini", `<div id="okw">${SK(4)}</div>`);
+  shell("📅 Jadwal OK", `<div id="okw">${SK(4)}</div>`);
   let d = null; try { d = await okMuat(); } catch (e) {}
   const el = $("#okw"); if (!el) return;
-  if (!d) { el.innerHTML = kosong("Belum ada jadwal OK", "Jadwal tampil di sini hanya pada hari dr. Herry jaga dan saat dibagikan.", "kosong"); return; }
+  if (!d) { el.innerHTML = kosong("Belum ada jadwal OK", "Jadwal tampil di sini bila dr. Herry jaga hari ini atau besok dan sudah membagikannya.", "kosong"); return; }
   if (!id) {
-    el.innerHTML = `<div class="card small">🔒 Data pasien hanya untuk belajar selama stase. Jangan difoto, disebarkan, atau dibahas di luar lingkungan RS.</div>` +
+    el.innerHTML = `<div class="card"><b>🗓️ Jadwal ${okKapan()} · ${esc(okTgl())}</b>${OK.besok ? `<div class="small muted">Pelajari kasusnya malam ini: rencana anestesi, lab, dan foto.</div>` : ""}</div><div class="card small">🔒 Data pasien hanya untuk belajar selama stase. Jangan difoto, disebarkan, atau dibahas di luar lingkungan RS.</div>` +
       d.patients.map(p => { const st = okStatus(d, p), a = okAsa(p), fl = (p._flags || []).slice(0, 4);
         return `<button class="card pc okp" style="--kc:${a >= 4 ? "#c62828" : a === 3 ? "#ef6c00" : a === 2 ? "#f9a825" : "#2e7d32"};text-align:left;width:100%" onclick="go('jadwalok/${encodeURIComponent(p.id)}')">
           <div class="lbh"><b>${esc(p.name)}</b>${p.asa ? `<span class="bdg ${a >= 3 ? "red" : a === 2 ? "amber" : "green"}">ASA ${esc(p.asa)}</span>` : `<span class="bdg gray">ASA ?</span>`}</div>
@@ -4068,7 +4078,7 @@ ROUTES.jadwalok = async (id) => {
     <p class="small muted center">🔒 Hanya untuk belajar. Jangan difoto atau disebarkan.</p>`;
   const k = await okKunci();
   for (const img of el.querySelectorAll(".okth img")) {
-    try { const b = await okGet(k, encodeURIComponent(hariIni()) + "/img/" + encodeURIComponent(img.dataset.n)); if (!b || !img.isConnected) continue; const u = URL.createObjectURL(new Blob([await okBuka(k, b)], { type: "image/jpeg" })); OK.urls.push(u); img.src = u; } catch (e) {}
+    try { const b = await okGet(k, encodeURIComponent(OK.iso || hariIni()) + "/img/" + encodeURIComponent(img.dataset.n)); if (!b || !img.isConnected) continue; const u = URL.createObjectURL(new Blob([await okBuka(k, b)], { type: "image/jpeg" })); OK.urls.push(u); img.src = u; } catch (e) {}
   }
 };
 function okZoom(img) { if (!img.src) return; modal(`<img src="${img.src}" style="width:100%;border-radius:10px;touch-action:pinch-zoom"><button class="btn ghost" onclick="closeModal()">Tutup</button>`); }
@@ -4082,7 +4092,7 @@ ROUTES.preopkode = async () => {
   if (!c.boleh) { el.innerHTML = kosong("Khusus pengelola", c.err || "Fitur ini hanya untuk pengelola aplikasi.", "kosong"); return; }
   el.innerHTML = `<div class="card"><b>Status: ${c.ada ? "✅ Terhubung ke PREOP" : "⏳ Belum terhubung"}</b><p class="small muted" style="margin:6px 0">Tempel <b>kode tim PREOP</b> sekali saja. Server memakainya untuk membuat kunci baca bulanan yang hanya diberikan ke koas gelombang aktif. Kode tim tidak pernah dikirim ke HP koas.</p>
     <textarea id="pkk" rows="3" placeholder="PREOP-XXXX-XXXX-…"></textarea><button class="btn" onclick="simpanKodePreop()">💾 Simpan kode tim</button>${c.ada ? `<button class="btn ghost" onclick="simpanKodePreop(true)">Putuskan</button>` : ""}</div>
-    <div class="card small">Cara pakai: di aplikasi PREOP (akun dokter) → Akun & pengaturan → <b>📤 Jadwal ke koas: Nyala</b> pada hari jaga. Koas langsung melihat kartu "📅 Jadwal OK" di beranda.</div>`;
+    <div class="card small">Cara pakai: di aplikasi PREOP (akun dokter) → Akun & pengaturan → <b>📤 Jadwal ke koas: Nyala</b> pada hari jaga. Koas langsung melihat kartu "📅 Jadwal OK" di beranda. Jadwal <b>besok</b> yang sudah dibagikan malam sebelumnya juga tampil (berlabel "besok").</div>`;
 };
 function okNormKode(s) {
   if (!s) return ""; const m = s.toUpperCase().replace(/\s+/g, "").match(/PREOP(?:-[A-Z0-9]{4}){6}/); if (m) return m[0];
