@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.2';
+const APP_VERSION = '1.16.3';
 const CHANGELOG = {
+  '1.16.3': ['🧹 Rencana tindakan makin bersih|Keterangan seperti "(rencana Kamis, 5 Februari)", "sekitar jam 10", dan "pro ..." di awal kalimat ikut dirapikan. Tanggal dan jam tetap tampil terpisah.'],
   '1.16.2': ['🩺 Kartu jadwal lebih rapi|Diagnosis kembali tampil di kartu pasien. Rencana tindakan tidak lagi bercampur tanggal dan jam, karena tanggal dan jam operasi sudah tampil terpisah. Jam seperti "pk 13.00 wita" sekarang juga terbaca.'],
   '1.16.1': ['🛠 Tombol Terima tantangan diperbaiki|Di aplikasi Android, tombol Terima tantangan (dari koas maupun penata) sebelumnya tidak merespons. Sekarang muncul kotak konfirmasi.'],
   '1.16.0': ['⚔ Arena untuk dokter|Ubin baru di Beranda dokter. Isinya papan skor Penata vs Koas bulan ini, daftar semua pertandingan (penata vs koas dan antar penata) lengkap dengan skor, waktu, dan pemenangnya, plus penata paling sering menang dan koas paling tangguh.'],
@@ -51,11 +52,15 @@ function points(t, commas) { return (t || '').split(commas ? /\n|;|, (?!\d)/ : /
 function rClean(r) {
   if (!r) return '';
   let t = ' ' + r + ' ';
-  t = t.replace(/\b(?:jam|pukul|pkl|pk)\.?\s*\d{1,2}(?:[.:]\d{2})?\s*(?:wita|wib|wit)?(?:\s*(?:pagi|siang|sore|malam))?/gi, ' ')
+  t = t.replace(/\b(?:sekitar\s+)?(?:jam|pukul+|pkl|pk)\.?\s*\d{1,2}(?:[.:,]\d{2})?\s*(?:wita|wib|wit)?(?:\s*(?:pagi|siang|sore|malam))?/gi, ' ')
     .replace(/\b\d{1,2}[.:]\d{2}\s*(?:wita|wib|wit)\b/gi, ' ')
     .replace(/\b(?:s\s*\/\s*d|sd|tgl|tanggal|pada)\b\.?/gi, ' ')
     .replace(/(^|[^\d])\d{1,2}\s*[\/-]\s*\d{1,2}(?:\s*[\/-]\s*\d{2,4})?(?!\d)/g, '$1 ')
+    .replace(/\b\d{1,2}\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|ags|aug|sep|okt|oct|nov|des|dec)[a-z]*\.?(?:\s+\d{2,4})?\b/gi, ' ')
     .replace(/\b(?:besok|bsk|esok|hari\s+ini|nanti|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b/gi, ' ')
+    .replace(/\b(?:sekitar|rencana)\s*(?=[)\/]|\s*$)/gi, ' ')
+    .replace(/\(\s*(?:rencana|sekitar)?[\s\/,]*\)/gi, ' ')
+    .replace(/^\s*pro\s+/i, ' ')
     .replace(/\b(?:wita|wib|pagi|siang|sore|malam)\s*$/i, ' ')
     .replace(/[,\s]+(?:px|pasien|pasiennya)\s*$/i, ' ')
     .replace(/\s+,/g, ',').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
