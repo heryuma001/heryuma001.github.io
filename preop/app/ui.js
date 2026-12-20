@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.5';
+const APP_VERSION = '1.16.6';
 const CHANGELOG = {
+  '1.16.6': ['📤 Jadwal ke koas: hari ini & besok|Saklar Jadwal ke koas sekarang mengirim jadwal hari ini dan besok. Kalau dinyalakan malam sebelum jaga, saklar tetap menyala sampai hari jaga selesai, lalu jadwal otomatis ditarik dari aplikasi koas.'],
   '1.16.5': ['🕘 Jam operasi tanpa menit terbaca|Jam yang ditulis seperti "jam 9", "jam8", "jam 12,00", "jam 4 sore", atau "jam 8-10" sekarang muncul sebagai jam operasi (09.00, 08.00, 12.00, 16.00, 08.00).'],
   '1.16.4': ['✅ Rencana tindakan dirapikan untuk semua jenis konsul|Konsul VK, nifas, IGD, dan poli juga ikut dirapikan, misalnya "SC pagi ini jam 08.00 wita" jadi "SC". Usia kehamilan seperti "gr 5-6 minggu" tidak ikut terhapus.'],
   '1.16.3': ['🧹 Rencana tindakan makin bersih|Keterangan seperti "(rencana Kamis, 5 Februari)", "sekitar jam 10", dan "pro ..." di awal kalimat ikut dirapikan. Tanggal dan jam tetap tampil terpisah.'],
@@ -879,10 +880,10 @@ function pageSet() {
   <div class="card"><div class="row">${avatar(Extra.avatarOf((Acc.me() || {}).uid, (Acc.me() || {}).name), (Acc.me() || {}).name, 52)}<div class="grow"><div class="b">${esc((Acc.me() || {}).name || '-')}</div><span class="mu">${Acc.isDoc() ? 'dokter' : 'penata'}</span></div><button class="btn sm" onclick="go('#/profil')">🖼 Ganti avatar</button></div><button class="btn sm o" onclick="tour('${Acc.isDoc() ? 'dokter' : 'penata'}')">❓ Cara pakai</button><button class="btn sm o" id="sw">Keluar akun</button></div>
   <div class="card"><div class="b">☁ Tim</div><div class="mu">${Team.code ? 'Tersambung · ID tim ' + Team.fingerprint() : 'Belum tersambung'}<br>Cek terakhir: ${esc((LS.get('lastSync', '') || '-').replace('T', ' '))}</div>
   <button class="btn sm" onclick="refresh(true)">↻ Cek sekarang</button><button class="btn sm o" onclick="checkIn(true)">Ubah absen</button>${Team.code ? '<button class="btn sm red" id="lv">Keluar dari tim</button>' : ''}</div>
-  ${Acc.isDoc() && Team.code ? `<div class="card"><div class="b">📤 Jadwal ke koas</div><div class="mu">Jadwal OK <b>hari ini</b> (data lengkap + foto) tampil di aplikasi Koas Anestesi untuk koas gelombang aktif, sebagai bahan belajar. Otomatis mati besok — nyalakan lagi di hari jaga berikutnya.</div><div class="row"><button class="chip ${KoasShare.on() ? 'on' : ''}" data-ks="1">📤 Nyala</button><button class="chip ${!KoasShare.on() ? 'on' : ''}" data-ks="0">Mati</button></div></div>` : ''}
+  ${Acc.isDoc() && Team.code ? `<div class="card"><div class="b">📤 Jadwal ke koas</div><div class="mu">Jadwal OK <b>hari ini &amp; besok</b> (data lengkap + foto) tampil di aplikasi Koas Anestesi untuk koas gelombang aktif, sebagai bahan belajar. Dinyalakan malam sebelum jaga (setelah 12.00) → tetap menyala sampai hari jaga selesai; dinyalakan pagi → mati besok. ${KoasShare.on() ? `<br>Menyala sampai <b>${esc(KoasShare.until())}</b>.` : ''}</div><div class="row"><button class="chip ${KoasShare.on() ? 'on' : ''}" data-ks="1">📤 Nyala</button><button class="chip ${!KoasShare.on() ? 'on' : ''}" data-ks="0">Mati</button></div></div>` : ''}
   <p class="mu">Heryuma PREOP web v${APP_VERSION}${SHELL ? ' (aplikasi Android)' : ''} · update otomatis.</p>`;
   main.querySelectorAll('[data-dk]').forEach(b => (b.onclick = () => { LS.set('dark', b.dataset.dk === '1'); applyLook(); pageSet(); }));
-  main.querySelectorAll('[data-ks]').forEach(b => (b.onclick = async () => { b.disabled = true; try { await KoasShare.set(b.dataset.ks === '1'); toast(b.dataset.ks === '1' ? '📤 Jadwal hari ini dibagikan ke koas' : 'Jadwal ke koas dimatikan'); } catch (e) { toast('⚠ ' + e.message); } pageSet(); }));
+  main.querySelectorAll('[data-ks]').forEach(b => (b.onclick = async () => { b.disabled = true; try { await KoasShare.set(b.dataset.ks === '1'); toast(b.dataset.ks === '1' ? '📤 Jadwal hari ini & besok dibagikan ke koas' : 'Jadwal ke koas dimatikan'); } catch (e) { toast('⚠ ' + e.message); } pageSet(); }));
   main.querySelectorAll('[data-bz]').forEach(b => (b.onclick = () => { LS.set('buzz', b.dataset.bz === '1'); buzz(40); pageSet(); }));
   main.querySelectorAll('[data-fs]').forEach(b => (b.onclick = () => { LS.set('fs', +b.dataset.fs); applyLook(); pageSet(); }));
   $('#sw').onclick = () => { Acc.logout(); go('#/'); render(); };
