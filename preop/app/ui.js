@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.4';
+const APP_VERSION = '1.16.5';
 const CHANGELOG = {
+  '1.16.5': ['🕘 Jam operasi tanpa menit terbaca|Jam yang ditulis seperti "jam 9", "jam8", "jam 12,00", "jam 4 sore", atau "jam 8-10" sekarang muncul sebagai jam operasi (09.00, 08.00, 12.00, 16.00, 08.00).'],
   '1.16.4': ['✅ Rencana tindakan dirapikan untuk semua jenis konsul|Konsul VK, nifas, IGD, dan poli juga ikut dirapikan, misalnya "SC pagi ini jam 08.00 wita" jadi "SC". Usia kehamilan seperti "gr 5-6 minggu" tidak ikut terhapus.'],
   '1.16.3': ['🧹 Rencana tindakan makin bersih|Keterangan seperti "(rencana Kamis, 5 Februari)", "sekitar jam 10", dan "pro ..." di awal kalimat ikut dirapikan. Tanggal dan jam tetap tampil terpisah.'],
   '1.16.2': ['🩺 Kartu jadwal lebih rapi|Diagnosis kembali tampil di kartu pasien. Rencana tindakan tidak lagi bercampur tanggal dan jam, karena tanggal dan jam operasi sudah tampil terpisah. Jam seperti "pk 13.00 wita" sekarang juga terbaca.'],
@@ -54,14 +55,14 @@ function rClean(r) { return rClean1(rClean1(r)); }
 function rClean1(r) {
   if (!r) return '';
   let t = ' ' + r + ' ';
-  t = t.replace(/\b(?:sekitar\s+)?(?:jam|pukul+|pkl|pk)\.?\s*\d{1,2}(?:[.:,]\d{2})?\s*(?:wita|wib|wit)?(?:\s*(?:pagi|siang|sore|malam))?/gi, ' ')
+  t = t.replace(/\b(?:rencana\s+)?(?:sekitar\s+)?(?:jam|pukul+|pkl|pk)\.?\s*\d{1,2}(?:\s*[.:,]\s*\d{2})?(?:\s*[-\/]\s*\d{1,2}(?:[.:,]\d{2})?)?\s*(?:wita|wib|wit)?(?:\s*(?:pagi|siang|sore|malam))?(?:\s+ini)?/gi, ' ')
     .replace(/\b\d{1,2}[.:]\d{2}\s*(?:wita|wib|wit)\b/gi, ' ')
     .replace(/\b(?:tgl|tanggal)\.?\s*\d{1,2}\b(?![\/\-.]\d)/gi, ' ')
     .replace(/\b(?:s\s*\/\s*d|sd|tgl|tanggal|pada)\b\.?/gi, ' ')
     .replace(/(^|[^\d])\d{1,2}\s*[\/-]\s*\d{1,2}(?:\s*[\/-]\s*\d{2,4})?(?!\d)(?!\s*(?:minggu|mgg|mg)\b)/gi, '$1 ')
     .replace(/\b\d{1,2}\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|ags|aug|sep|okt|oct|nov|des|dec)[a-z]*\.?(?:\s+\d{2,4})?\b/gi, ' ')
     .replace(/\b(?:pagi|siang|sore|malam)\s+ini\b/gi, ' ')
-    .replace(/\b(?:besok|bsk|bsok|esok|hari\s+ini|nanti)\b/gi, ' ')
+    .replace(/\b(?:besok|bsk|bsok|esok|(?:hari|hr)\s+ini|nanti)\b/gi, ' ').replace(/\s+ini\s*$/i, ' ')
     .replace(/(?<!\d)(?<!\d\s)\b(?:hari\s+)?(?:senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b/gi, ' ')
     .replace(/\b(?:sekitar|rencana)\s*(?=[)\/]|\s*$)/gi, ' ')
     .replace(/\(\s*(?:rencana|sekitar)?[\s\/,]*\)/gi, ' ')
@@ -75,8 +76,14 @@ function rClean1(r) {
 }
 function jamOf(p) {
   if (p.jamOp) return p.jamOp;
-  const m = /\b(?:pkl|pukul|jam|pk)\.?\s*(\d{1,2})[.:](\d{2})\b/i.exec(p.rencana || '');
-  return m && +m[1] >= 5 && +m[1] <= 23 ? String(m[1]).padStart(2, '0') + '.' + m[2] : '';
+  const r = p.rencana || '';
+  let m = /\b(?:pkl|pukul+|jam|pk)\.?\s*(\d{1,2})\s*[.:,]\s*(\d{2})\b/i.exec(r);
+  if (m && +m[1] >= 5 && +m[1] <= 23) return String(m[1]).padStart(2, '0') + '.' + m[2];
+  m = /\b(?:jam|pukul+|pkl|pk)\.?\s*(\d{1,2})(?![\d.:,]\d)(?:\s*[-\/]\s*\d{1,2})?\s*(pagi|siang|sore|malam)?/i.exec(r);
+  if (!m) return '';
+  let h = +m[1]; const w = (m[2] || '').toLowerCase();
+  if ((w === 'sore' || w === 'malam') && h < 12) h += 12; else if ((w === 'siang' || !w) && h >= 1 && h <= 5) h += 12;
+  return h >= 5 && h <= 23 ? String(h).padStart(2, '0') + '.00' : '';
 }
 function ul(items) { return items.length ? '<ul class="pts">' + items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : ''; }
 function flagHtml(p) { return flags(p).map(([t, r]) => `<span class="fl ${r ? 'r' : 'y'}">${r ? '⚠ ' : ''}${esc(t)}</span>`).join(''); }
