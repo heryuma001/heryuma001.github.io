@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.1';
+const APP_VERSION = '1.16.2';
 const CHANGELOG = {
+  '1.16.2': ['🩺 Kartu jadwal lebih rapi|Diagnosis kembali tampil di kartu pasien. Rencana tindakan tidak lagi bercampur tanggal dan jam, karena tanggal dan jam operasi sudah tampil terpisah. Jam seperti "pk 13.00 wita" sekarang juga terbaca.'],
   '1.16.1': ['🛠 Tombol Terima tantangan diperbaiki|Di aplikasi Android, tombol Terima tantangan (dari koas maupun penata) sebelumnya tidak merespons. Sekarang muncul kotak konfirmasi.'],
   '1.16.0': ['⚔ Arena untuk dokter|Ubin baru di Beranda dokter. Isinya papan skor Penata vs Koas bulan ini, daftar semua pertandingan (penata vs koas dan antar penata) lengkap dengan skor, waktu, dan pemenangnya, plus penata paling sering menang dan koas paling tangguh.'],
   '1.15.2': ['🤫 Ikon lencana rahasia|Enam lencana rahasia sekarang punya gambar sendiri. Gambarnya baru terlihat setelah lencana didapat.'],
@@ -46,6 +47,25 @@ $('#back').onclick = () => history.length > 1 ? history.back() : go('#/');
 function applyLook() { document.documentElement.classList.toggle('dark', LS.get('dark', false)); document.documentElement.style.setProperty('--fs', (16 * LS.get('fs', 1)) + 'px'); }
 applyLook();
 function points(t, commas) { return (t || '').split(commas ? /\n|;|, (?!\d)/ : /\n|;/).map(s => s.replace(/^[\s\-•*]+/, '').trim()).filter(Boolean); }
+// 1.16.2: rencana tanpa keterangan jadwal (tanggal & jam sudah tampil terpisah); jam dibaca juga dari "pk 13.00"
+function rClean(r) {
+  if (!r) return '';
+  let t = ' ' + r + ' ';
+  t = t.replace(/\b(?:jam|pukul|pkl|pk)\.?\s*\d{1,2}(?:[.:]\d{2})?\s*(?:wita|wib|wit)?(?:\s*(?:pagi|siang|sore|malam))?/gi, ' ')
+    .replace(/\b\d{1,2}[.:]\d{2}\s*(?:wita|wib|wit)\b/gi, ' ')
+    .replace(/\b(?:s\s*\/\s*d|sd|tgl|tanggal|pada)\b\.?/gi, ' ')
+    .replace(/(^|[^\d])\d{1,2}\s*[\/-]\s*\d{1,2}(?:\s*[\/-]\s*\d{2,4})?(?!\d)/g, '$1 ')
+    .replace(/\b(?:besok|bsk|esok|hari\s+ini|nanti|senin|selasa|rabu|kamis|jum'?at|sabtu|minggu)\b/gi, ' ')
+    .replace(/\b(?:wita|wib|pagi|siang|sore|malam)\s*$/i, ' ')
+    .replace(/[,\s]+(?:px|pasien|pasiennya)\s*$/i, ' ')
+    .replace(/\s+,/g, ',').replace(/\s+/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+  return t.length >= 3 ? t : r.trim();
+}
+function jamOf(p) {
+  if (p.jamOp) return p.jamOp;
+  const m = /\b(?:pkl|pukul|jam|pk)\.?\s*(\d{1,2})[.:](\d{2})\b/i.exec(p.rencana || '');
+  return m && +m[1] >= 5 && +m[1] <= 23 ? String(m[1]).padStart(2, '0') + '.' + m[2] : '';
+}
 function ul(items) { return items.length ? '<ul class="pts">' + items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : ''; }
 function flagHtml(p) { return flags(p).map(([t, r]) => `<span class="fl ${r ? 'r' : 'y'}">${r ? '⚠ ' : ''}${esc(t)}</span>`).join(''); }
 function dayLabel(iso) { if (iso === todayIso()) return 'Hari ini'; if (iso === todayIso(1)) return 'Besok'; const d = new Date(iso + 'T00:00'); return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'numeric' }); }
@@ -320,8 +340,8 @@ async function pageJadwal() {
       const sub = [p.age, p.rm ? 'RM ' + p.rm : '', p.ruangan].filter(Boolean).join(' • ');
       let rad = 0, ekg = 0; (p.images || []).forEach(i => (i.startsWith('ekg|') ? ekg++ : rad++));
       const nw = newness(ST.day, p);
-      out += `<div class="card pc pa${p.asa ? Math.min(4, asaLevel(p)) : 0} ${stt ? 'strike' : ''} ${nw}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row">${p.jamOp ? `<span class="jam">${esc(p.jamOp)}</span>` : ''}<b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${nw ? `<span class="tag ${nw}">${nw === 'new' ? 'BARU' : 'BERUBAH'}</span>` : ''}${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
-        ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${ul([p.rencana, p.dpjp].filter(Boolean))}
+      out += `<div class="card pc pa${p.asa ? Math.min(4, asaLevel(p)) : 0} ${stt ? 'strike' : ''} ${nw}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row">${jamOf(p) ? `<span class="jam">${esc(jamOf(p))}</span>` : ''}<b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${nw ? `<span class="tag ${nw}">${nw === 'new' ? 'BARU' : 'BERUBAH'}</span>` : ''}${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
+        ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${ul([p.diagnosis ? 'Dx: ' + p.diagnosis : 'Dx: belum terbaca', p.rencana ? 'Pro: ' + rClean(p.rencana) : '', p.dpjp ? 'DPJP: ' + p.dpjp : ''].filter(Boolean))}
         ${p.rencanaAnestesi ? `<div class="plan">📋 ${esc(points(p.rencanaAnestesi, true).join(' · '))}</div>` : ''}
         ${isPed(p) ? pedHtml(p) : ''}${stt ? `<div class="ev x">${esc(evMessage(stt))}</div>` : ''}${notes.length ? `<div class="ev n">📝 ${esc(notes[notes.length - 1].text)}${notes.length > 1 ? ' (+' + (notes.length - 1) + ')' : ''}</div>` : ''}
         ${rad + ekg ? `<div class="mu b">${rad ? '🩻 ' + rad + ' gambar  ' : ''}${ekg ? '📈 EKG ' + ekg : ''}</div>` : ''}</div>`;
@@ -356,7 +376,7 @@ async function pagePatient(iso, id) {
   const kinds = [['radio', 'Radiologi'], ['ekg', 'EKG'], ['echo', 'Echo'], ['lain', 'Foto lain']];
   for (const [k, l] of kinds) { const f = (p.images || []).filter(r => r.startsWith(k + '|')).map(r => r.slice(r.indexOf('|') + 1)); if (f.length) h += `<div class="sec">${l} (${f.length}) – ketuk untuk memperbesar</div><div class="thumbs" data-k="${k}">${f.map((n, i) => `<img data-n="${esc(n)}" data-i="${i}" alt="">`).join('')}</div>`; }
   const sec = (t, v, c) => (v ? `<div class="sec">${t}</div>${ul(points(v, c))}` : '');
-  h += sec('Diagnosis', p.diagnosis) + sec('Rencana operasi', p.rencana) + sec('DPJP / operator', p.dpjp);
+  h += sec('Diagnosis', p.diagnosis) + sec('Rencana operasi', rClean(p.rencana)) + sec('DPJP / operator', p.dpjp);
   const vit = [p.td ? 'TD ' + p.td : '', p.nadi ? 'N ' + p.nadi : '', p.rr ? 'RR ' + p.rr : '', p.suhu ? 'S ' + p.suhu : '', p.spo2 ? 'SpO₂ ' + p.spo2 : ''].filter(Boolean);
   if (vit.length) h += `<div class="sec">Tanda vital</div><div>${esc(vit.join(' · '))}</div>`;
   h += sec('Riwayat penyakit dahulu', p.rpd, true) + sec('Advice TS', p.advice) + sec('Radiologi', p.radiologi) + sec('Echo', p.echo);
@@ -766,7 +786,7 @@ async function jadwalCard(days) {
   const ps = s.patients.filter(p => p.include !== false), cito = ps.filter(p => /c[iy]to/i.test([p.rencana, p.diagnosis, p.jamOp].join(' '))).length, berat = ps.filter(p => p.asa && asaLevel(p) >= 3).length;
   return `<div class="card jcard" onclick="go('#/jadwal')"><div class="row"><b class="grow">📅 ${d === todayIso() ? 'Operasi hari ini' : 'Operasi ' + esc(dayLabel(d))}</b><span class="mu">lihat semua ›</span></div>
     <div class="jstat"><span><b>${ps.length}</b>pasien</span><span class="c"><b>${cito}</b>cito</span><span class="r"><b>${berat}</b>ASA ≥3</span></div>
-    ${ps.slice(0, 4).map(p => `<div class="jrow pa${p.asa ? Math.min(4, asaLevel(p)) : 0}">${p.jamOp ? `<span class="jam">${esc(p.jamOp)}</span>` : '<span class="jam o">--.--</span>'}<span class="grow"><b>${esc(p.name || '-')}</b> <span class="mu">${esc((p.rencana || '').slice(0, 40))}</span></span></div>`).join('')}${ps.length > 4 ? `<div class="mu" style="text-align:center;margin-top:4px">+${ps.length - 4} pasien lainnya</div>` : ''}</div>`;
+    ${ps.slice(0, 4).map(p => `<div class="jrow pa${p.asa ? Math.min(4, asaLevel(p)) : 0}">${jamOf(p) ? `<span class="jam">${esc(jamOf(p))}</span>` : '<span class="jam o">--.--</span>'}<span class="grow"><b>${esc(p.name || '-')}</b> <span class="mu">${esc(rClean(p.rencana || '').slice(0, 40))}</span></span></div>`).join('')}${ps.length > 4 ? `<div class="mu" style="text-align:center;margin-top:4px">+${ps.length - 4} pasien lainnya</div>` : ''}</div>`;
 }
 const DR_TITLE_IMG = true;   // true setelah gambar drtitle.webp dipasang
 function drBadge(px) { return DR_TITLE_IMG ? `<img src="drtitle.webp" style="width:${px}px;height:${px}px" alt="">` : `<span style="font-size:${Math.round(px * .8)}px;line-height:1">👑</span>`; }
