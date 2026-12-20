@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.53.0";
+const APP_VERSION = "1.53.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2748,6 +2748,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.53.1", "21 Des 2026", [["koas", "🛠️", "Kartu Jadwal OK lebih cepat muncul", "Bila jadwal OK baru dibagikan setelah kamu membuka aplikasi, kartunya kini muncul dalam beberapa menit (dulu baru keesokan harinya)."]]],
   ["1.53.0", "20 Des 2026", [["koas", "🗓️", "Jadwal OK besok", "Bila dr. Herry sudah membagikan jadwal operasi besok, kartu 📅 Jadwal OK muncul sejak malam sebelumnya (berlabel \"besok\") supaya kamu bisa mempelajari kasusnya lebih dulu."]]],
   ["1.52.0", "19 Des 2026", [["semua", "🩺", "Pencatat error otomatis", "Bila aplikasi error atau tertutup mendadak (misalnya saat melawan boss), catatan teknisnya dikirim otomatis ke pengelola agar bisa diperbaiki. Tidak ada data pribadi selain nama dan tipe HP."]]],
   ["1.51.1", "19 Des 2026", [["koas", "🛠️", "Boss tidak lagi kalah total saat HP error", "Bila HP error atau aplikasi tertutup tepat saat boss dimulai, kamu tidak lagi langsung kalah. Boss cukup menyerang sekali (-1 ❤️) lalu pertarungan dilanjutkan."]]],
@@ -3999,7 +4000,8 @@ async function okToken() {
 }
 async function okKunci() {
   let k = store.get("okKey", null);
-  if (!k || k.hari !== hariIni()) { k = await api("kunciJadwalOK", {}); k.hari = k.hari || hariIni(); store.set("okKey", k); }
+  // v1.53.1: jawaban "belum ada kunci" dulu tersimpan seharian → kini dicek ulang tiap 3 menit
+  if (!k || k.hari !== hariIni() || (!k.ada && Date.now() - (k.dicek || 0) > 3 * 60000)) { k = await api("kunciJadwalOK", {}); k.hari = k.hari || hariIni(); k.dicek = Date.now(); store.set("okKey", k); }
   return k;
 }
 async function okGet(k, path) {
