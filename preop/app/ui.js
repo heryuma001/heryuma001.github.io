@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.6';
+const APP_VERSION = '1.16.7';
 const CHANGELOG = {
+  '1.16.7': ['🩺 Absen OK wajib|Selama jadwal hari ini sudah ada dan belum absen, halaman apa pun yang dibuka diarahkan dulu ke absen OK. Halaman Darurat tetap bisa dibuka langsung. Yang memilih Libur sekarang tampil di kartu Petugas hari ini. Absen yang gagal terkirim karena sinyal dikirim ulang otomatis.'],
   '1.16.6': ['📤 Jadwal ke koas: hari ini & besok|Saklar Jadwal ke koas sekarang mengirim jadwal hari ini dan besok. Kalau dinyalakan malam sebelum jaga, saklar tetap menyala sampai hari jaga selesai, lalu jadwal otomatis ditarik dari aplikasi koas.'],
   '1.16.5': ['🕘 Jam operasi tanpa menit terbaca|Jam yang ditulis seperti "jam 9", "jam8", "jam 12,00", "jam 4 sore", atau "jam 8-10" sekarang muncul sebagai jam operasi (09.00, 08.00, 12.00, 16.00, 08.00).'],
   '1.16.4': ['✅ Rencana tindakan dirapikan untuk semua jenis konsul|Konsul VK, nifas, IGD, dan poli juga ikut dirapikan, misalnya "SC pagi ini jam 08.00 wita" jadi "SC". Usia kehamilan seperti "gr 5-6 minggu" tidak ikut terhapus.'],
@@ -301,10 +302,12 @@ async function afterLogin() {
 /* ---------- absen petugas ---------- */
 function dutyCard() {
   const duty = LS.get('duty.' + todayIso(), {}), by = {};
-  for (const k in duty) { const e = duty[k]; if (!e.place || e.place === '-' || e.place === 'Libur') continue; (by[e.place] = by[e.place] || []).push(e.name); }
+  const libur = [];
+  for (const k in duty) { const e = duty[k]; if (e.place === 'Libur') { libur.push(e.name); continue; } if (!e.place || e.place === '-') continue; (by[e.place] = by[e.place] || []).push(e.name); }
   const lvn = LS.get('lvByName', {});
   const who = n => `<span class="who" ${userLink(n)}>${avatar(Extra.avatarOf(null, n), n, 28)}<span>${esc(n)}</span>${isDrName(n) ? `<span class="lvmini drm">${drBadge(20)}</span>` : lvn[norm(n)] != null ? `<img src="${lvIcon(lvn[norm(n)])}" class="lvmini" alt="">` : ''}</span>`;
-  const rows = PLACES.filter(p => by[p]).map(p => `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">${esc(p)}</b><span class="grow">${by[p].map(who).join('')}</span></div>`).join('');
+  const rows = PLACES.filter(p => by[p]).map(p => `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">${esc(p)}</b><span class="grow">${by[p].map(who).join('')}</span></div>`).join('')
+    + (libur.length ? `<div class="row" style="align-items:flex-start;margin:4px 0"><b style="min-width:104px;padding-top:4px">🏖 Libur</b><span class="grow">${libur.map(who).join('')}</span></div>` : '');
   return `<div class="card"><div class="row"><b class="grow">👥 Petugas hari ini</b><button class="btn sm o" onclick="checkIn(true)">Ubah</button></div>${rows || '<div class="mu">Belum ada yang absen.</div>'}</div>`;
 }
 function checkIn(force) {
@@ -319,7 +322,8 @@ function checkIn(force) {
     const nm = LS.get('name', ''); if (!pick) { toast('Pilih tugas hari ini'); return; }
     $('#ok').textContent = 'Menyimpan…';
     if (pick !== 'Libur') { const dk = 'dutyLog.' + ((Acc.me() || {}).uid || 'x'), dl = LS.get(dk, {}); dl[todayIso()] = 1; LS.set(dk, dl); }
-    try { await Sync.duty(nm, pick); } catch (e) { toast('⚠ Gagal kirim: ' + e.message); LS.set('dutyDone', todayIso()); }
+    try { await Sync.duty(nm, pick); LS.del('dutyPending'); }
+    catch (e) { LS.set('dutyPending', { d: todayIso(), name: nm, place: pick }); LS.set('dutyDone', todayIso()); toast('📶 Absen tersimpan di HP, dikirim otomatis begitu sinyal ada'); }
     try { window.Android && Android.setDuty && Android.setDuty(todayIso()); } catch (e) {}
     go('#/'); render();
   };
@@ -1204,6 +1208,8 @@ async function render() {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#nav').style.display = Team.key && Acc.me() ? 'flex' : 'none';
   try {
+    // 1.16.7: absen OK wajib sebelum halaman apa pun (kecuali Darurat & Pengaturan) bila jadwal hari ini sudah ada
+    if (Team.key && Acc.me() && !h.startsWith('#/darurat') && !h.startsWith('#/set') && LS.get('dutyDone', '') !== todayIso() && await IDB.get('day:' + todayIso())) return checkIn(false);
     if (h.startsWith('#/set')) return pageSet();
     if (h.startsWith('#/kuis')) return pageKuis();
     if (h.startsWith('#/rank')) return pageRank(h.slice(7));
@@ -1232,6 +1238,8 @@ async function refresh(force) {
     }
     if (force && !msgs.length) toast('Jadwal sudah terbaru');
     sendRecap(); KoasShare.push().catch(() => {});
+    const dp = LS.get('dutyPending', null);   // 1.16.7: absen yang gagal terkirim dicoba ulang
+    if (dp) { if (dp.d !== todayIso()) LS.del('dutyPending'); else try { await Sync.duty(dp.name, dp.place); LS.del('dutyPending'); toast('✅ Absen terkirim'); } catch (e) {} }
     const h = location.hash || '#/'; if (msgs.length || force || h === '#/' ) if (h === '#/' || h.startsWith('#/p/')) render();
   } catch (e) { if (force) toast('⚠ ' + e.message); }
 }
