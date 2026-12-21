@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.7';
+const APP_VERSION = '1.16.8';
 const CHANGELOG = {
+  '1.16.8': ['🩺 Assessment ASA tampil|Isi assessment PS ASA dari dokter, misalnya "Hipertensi, Riwayat Alergi (manifestasi Anafilaktik)", sekarang tampil di kartu jadwal dan halaman detail pasien.'],
   '1.16.7': ['🩺 Absen OK wajib|Selama jadwal hari ini sudah ada dan belum absen, halaman apa pun yang dibuka diarahkan dulu ke absen OK. Halaman Darurat tetap bisa dibuka langsung. Yang memilih Libur sekarang tampil di kartu Petugas hari ini. Absen yang gagal terkirim karena sinyal dikirim ulang otomatis.'],
   '1.16.6': ['📤 Jadwal ke koas: hari ini & besok|Saklar Jadwal ke koas sekarang mengirim jadwal hari ini dan besok. Kalau dinyalakan malam sebelum jaga, saklar tetap menyala sampai hari jaga selesai, lalu jadwal otomatis ditarik dari aplikasi koas.'],
   '1.16.5': ['🕘 Jam operasi tanpa menit terbaca|Jam yang ditulis seperti "jam 9", "jam8", "jam 12,00", "jam 4 sore", atau "jam 8-10" sekarang muncul sebagai jam operasi (09.00, 08.00, 12.00, 16.00, 08.00).'],
@@ -365,7 +366,7 @@ async function pageJadwal() {
       let rad = 0, ekg = 0; (p.images || []).forEach(i => (i.startsWith('ekg|') ? ekg++ : rad++));
       const nw = newness(ST.day, p);
       out += `<div class="card pc pa${p.asa ? Math.min(4, asaLevel(p)) : 0} ${stt ? 'strike' : ''} ${nw}" onclick="go('#/p/${ST.day}/${encodeURIComponent(p.id)}')"><div class="row">${jamOf(p) ? `<span class="jam">${esc(jamOf(p))}</span>` : ''}<b class="grow pname">${n}. ${esc(p.name || '(tanpa nama)')}</b>${nw ? `<span class="tag ${nw}">${nw === 'new' ? 'BARU' : 'BERUBAH'}</span>` : ''}${p.asa ? `<span class="asa asa${Math.min(4, asaLevel(p))}">ASA ${esc(p.asa)}</span>` : ''}</div>
-        ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${ul([p.diagnosis ? 'Dx: ' + p.diagnosis : 'Dx: belum terbaca', p.rencana ? 'Pro: ' + rClean(p.rencana) : '', p.dpjp ? 'DPJP: ' + p.dpjp : ''].filter(Boolean))}
+        ${sub ? `<div class="mu">${esc(sub)}</div>` : ''}<div>${flagHtml(p)}</div>${p.komorbid ? `<div style="font-weight:600;color:#b45309">PS ASA ${esc(p.asa || '?')}: ${esc(p.komorbid)}</div>` : ''}${ul([p.diagnosis ? 'Dx: ' + p.diagnosis : 'Dx: belum terbaca', p.rencana ? 'Pro: ' + rClean(p.rencana) : '', p.dpjp ? 'DPJP: ' + p.dpjp : ''].filter(Boolean))}
         ${p.rencanaAnestesi ? `<div class="plan">📋 ${esc(points(p.rencanaAnestesi, true).join(' · '))}</div>` : ''}
         ${isPed(p) ? pedHtml(p) : ''}${stt ? `<div class="ev x">${esc(evMessage(stt))}</div>` : ''}${notes.length ? `<div class="ev n">📝 ${esc(notes[notes.length - 1].text)}${notes.length > 1 ? ' (+' + (notes.length - 1) + ')' : ''}</div>` : ''}
         ${rad + ekg ? `<div class="mu b">${rad ? '🩻 ' + rad + ' gambar  ' : ''}${ekg ? '📈 EKG ' + ekg : ''}</div>` : ''}</div>`;
@@ -400,7 +401,7 @@ async function pagePatient(iso, id) {
   const kinds = [['radio', 'Radiologi'], ['ekg', 'EKG'], ['echo', 'Echo'], ['lain', 'Foto lain']];
   for (const [k, l] of kinds) { const f = (p.images || []).filter(r => r.startsWith(k + '|')).map(r => r.slice(r.indexOf('|') + 1)); if (f.length) h += `<div class="sec">${l} (${f.length}) – ketuk untuk memperbesar</div><div class="thumbs" data-k="${k}">${f.map((n, i) => `<img data-n="${esc(n)}" data-i="${i}" alt="">`).join('')}</div>`; }
   const sec = (t, v, c) => (v ? `<div class="sec">${t}</div>${ul(points(v, c))}` : '');
-  h += sec('Diagnosis', p.diagnosis) + sec('Rencana operasi', rClean(p.rencana)) + sec('DPJP / operator', p.dpjp);
+  h += sec('Diagnosis', p.diagnosis) + (p.komorbid ? sec('Assessment PS ASA ' + (p.asa || ''), p.komorbid) : '') + sec('Rencana operasi', rClean(p.rencana)) + sec('DPJP / operator', p.dpjp);
   const vit = [p.td ? 'TD ' + p.td : '', p.nadi ? 'N ' + p.nadi : '', p.rr ? 'RR ' + p.rr : '', p.suhu ? 'S ' + p.suhu : '', p.spo2 ? 'SpO₂ ' + p.spo2 : ''].filter(Boolean);
   if (vit.length) h += `<div class="sec">Tanda vital</div><div>${esc(vit.join(' · '))}</div>`;
   h += sec('Riwayat penyakit dahulu', p.rpd, true) + sec('Advice TS', p.advice) + sec('Radiologi', p.radiologi) + sec('Echo', p.echo);
