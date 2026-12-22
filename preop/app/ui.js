@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.8';
+const APP_VERSION = '1.16.9';
 const CHANGELOG = {
+  '1.16.9': ['🔑 Reset PIN penata|Kalau penata lupa PIN, dokter bisa mereset lewat Akun tim. Saat masuk berikutnya, penata diminta membuat PIN baru. XP dan riwayat kuis tetap aman.'],
   '1.16.8': ['🩺 Assessment ASA tampil|Isi assessment PS ASA dari dokter, misalnya "Hipertensi, Riwayat Alergi (manifestasi Anafilaktik)", sekarang tampil di kartu jadwal dan halaman detail pasien.'],
   '1.16.7': ['🩺 Absen OK wajib|Selama jadwal hari ini sudah ada dan belum absen, halaman apa pun yang dibuka diarahkan dulu ke absen OK. Halaman Darurat tetap bisa dibuka langsung. Yang memilih Libur sekarang tampil di kartu Petugas hari ini. Absen yang gagal terkirim karena sinyal dikirim ulang otomatis.'],
   '1.16.6': ['📤 Jadwal ke koas: hari ini & besok|Saklar Jadwal ke koas sekarang mengirim jadwal hari ini dan besok. Kalau dinyalakan malam sebelum jaga, saklar tetap menyala sampai hari jaga selesai, lalu jadwal otomatis ditarik dari aplikasi koas.'],
@@ -274,6 +275,15 @@ function loginPenata(list) {
     <button class="btn" id="nw">＋ Nama baru</button>`;
   main.querySelectorAll('[data-i]').forEach(b => (b.onclick = () => {
     const a = list[+b.dataset.i];
+    if (!a.pw && a.pinReset) {
+      main.innerHTML = `<div class="card"><div class="h2">${esc(a.name)}</div><p class="mu">PIN Anda sudah direset dokter. Buat PIN baru.</p><label>PIN baru (4–6 angka)</label><input id="p1" type="password" inputmode="numeric" maxlength="6"><label>Ulangi PIN</label><input id="p2" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="ok">Simpan & masuk</button><div id="er" class="mu"></div></div>`;
+      $('#ok').onclick = async () => {
+        const p1 = $('#p1').value.trim(); if (!/^\d{4,6}$/.test(p1)) return ($('#er').textContent = '⚠ PIN 4–6 angka'); if (p1 !== $('#p2').value.trim()) return ($('#er').textContent = '⚠ PIN tidak sama');
+        $('#ok').textContent = 'Menyimpan…';
+        try { a.pw = await Acc.pwHash(p1, a.uid); delete a.pinReset; await Acc.save(a); Acc.login(a); afterLogin(); } catch (e) { $('#er').textContent = '⚠ ' + e.message; $('#ok').textContent = 'Simpan & masuk'; }
+      };
+      return;
+    }
     if (!a.pw) { Acc.login(a); afterLogin(); return; }
     main.innerHTML = `<div class="card"><div class="h2">${esc(a.name)}</div><label>PIN</label><input id="p" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="ok">Masuk</button><div id="er" class="mu"></div></div>`;
     $('#ok').onclick = async () => { if (await Acc.check(a, $('#p').value)) { Acc.login(a); afterLogin(); } else $('#er').textContent = '⚠ PIN salah'; };
@@ -863,9 +873,11 @@ async function pageAkun() {
     const d = t => (t ? t.slice(8, 10) + '/' + t.slice(5, 7) + ' ' + t.slice(11, 16) : '-');
     const row = a => `<div class="card"><div class="row">${avatar(Extra.avatarOf(a.uid, a.name), a.name, 42)}<span class="grow"><b>${a.role === 'dokter' ? '🩺' : '💉'} ${esc(a.name)}</b> ${a.pw ? '<span class="mu">🔒 ' + (a.role === 'dokter' ? 'password' : 'PIN') + '</span>' : '<span class="mu">tanpa PIN</span>'}<br>
       <span class="mu">Daftar ${d(a.created)} · aktif terakhir ${d(seen[a.uid])}${st[a.uid] ? ' · kuis ' + st[a.uid].xp + ' XP' : ''}</span></span>
-      ${a.role === 'penata' ? `<button class="btn sm o" data-del="${a.uid}">Hapus</button>` : ''}</div></div>`;
+      ${a.role === 'penata' && a.pw ? `<button class="btn sm o" data-rp="${a.uid}">Reset PIN</button>` : ''}${a.role === 'penata' ? `<button class="btn sm o" data-del="${a.uid}">Hapus</button>` : ''}</div></div>`;
     main.innerHTML = `<div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><div class="tile">Penata<b>${pen.length}</b></div><div class="tile">Pakai PIN<b>${pen.filter(a => a.pw).length}</b></div><div class="tile">Aktif hari ini<b>${pen.filter(a => (seen[a.uid] || '').startsWith(todayIso())).length}</b></div></div>
       <div class="sec">Penata</div>${pen.map(row).join('') || '<p class="mu">Belum ada penata yang daftar.</p>'}<div class="sec">Dokter</div>${doc.map(row).join('')}`;
+    // 1.16.9: penata lupa PIN → dokter reset; saat masuk berikutnya penata membuat PIN baru (XP & riwayat tetap)
+    main.querySelectorAll('[data-rp]').forEach(b => (b.onclick = async () => { const a = pen.find(x => x.uid === b.dataset.rp); if (!await askOk('Reset PIN ' + a.name + '? Saat masuk berikutnya ' + a.name + ' diminta membuat PIN baru. XP & riwayat kuis tetap.', 'Reset PIN')) return; try { delete a.pw; a.pinReset = 1; await Acc.save(a); toast('PIN ' + a.name + ' direset'); pageAkun(); } catch (e) { toast('⚠ ' + e.message); } }));
     main.querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => { const a = pen.find(x => x.uid === b.dataset.del); if (!await askOk('Hapus akun ' + a.name + '? Riwayat kuisnya ikut terhapus.', 'Hapus', 1)) return; try { await Acc.remove(a.uid); toast('Akun dihapus'); pageAkun(); } catch (e) { toast('⚠ ' + e.message); } }));
   } catch (e) { main.innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; }
 }
