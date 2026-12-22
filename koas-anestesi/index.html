@@ -341,6 +341,30 @@ body.hofpg main .muted,body.hofpg main .kosong{color:#d9c79d}
 .bk-aurora{background:conic-gradient(from 0deg,#22d3ee,#a3e635,#f472b6,#a855f7,#22d3ee);box-shadow:0 0 14px rgba(34,211,238,.7),0 0 26px rgba(244,114,182,.45);animation:bkspin 4s linear infinite}
 .bk-galaxy{background:radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 75% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 60% 80%,#fff 0 1.5px,transparent 2.5px),conic-gradient(from 0deg,#1e1b4b,#7c3aed,#0ea5e9,#312e81,#db2777,#1e1b4b);box-shadow:0 0 14px rgba(124,58,237,.8),0 0 28px rgba(14,165,233,.4);animation:bkspin 6s linear infinite}
 .bk-inferno>*,.bk-aurora>*,.bk-galaxy>*{animation:bkspin 3s linear infinite reverse}.bk-aurora>*{animation-duration:4s}.bk-galaxy>*{animation-duration:6s}
+/* v1.54: bingkai unik tiap boss — lapisan warna berputar di ::before, ikon tetap diam */
+.bk-boss-inferno,.bk-boss-hydra,.bk-boss-last,.bk-boss-leviathan,.bk-boss-cico{background:none}
+.bk-boss-inferno>*,.bk-boss-hydra>*,.bk-boss-last>*,.bk-boss-leviathan>*,.bk-boss-cico>*{position:relative;z-index:1}
+.bk-boss-inferno::before,.bk-boss-hydra::before,.bk-boss-last::before,.bk-boss-leviathan::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.bk-boss-inferno{box-shadow:0 0 12px rgba(249,115,22,.9);animation:bklava 1.6s ease-in-out infinite}
+.bk-boss-inferno::before{background:conic-gradient(from 0deg,#7f1d1d,#f97316,#fde047,#ef4444,#7f1d1d,#f97316,#7f1d1d);animation:bkspin 5s linear infinite}
+.bk-boss-inferno::after{content:"🌋";position:absolute;bottom:-18%;right:-14%;z-index:2;font-size:calc(var(--bs) * 6);line-height:1;filter:drop-shadow(0 0 5px rgba(249,115,22,1));pointer-events:none;animation:bkfloat 2s ease-in-out infinite}
+.bk-boss-cico{background:linear-gradient(160deg,#ecfeff,#22d3ee 45%,#0e7490);box-shadow:0 0 14px rgba(34,211,238,.85),0 0 28px rgba(34,211,238,.35);animation:bkghost 2.8s ease-in-out infinite}
+.bk-boss-cico::before{content:"";position:absolute;inset:calc(var(--bs) * -1.8);border-radius:50%;border:calc(var(--bs) * .7) dashed rgba(165,243,252,.85);animation:bkspin 7s linear infinite reverse;pointer-events:none}
+.bk-boss-cico::after{content:"👻";position:absolute;top:-24%;right:-16%;z-index:2;font-size:calc(var(--bs) * 6);line-height:1;opacity:.92;filter:drop-shadow(0 0 6px rgba(34,211,238,1));pointer-events:none;animation:bkfloat 2.4s ease-in-out infinite}
+.bk-boss-hydra{box-shadow:0 0 12px rgba(236,72,153,.85),0 0 24px rgba(190,24,93,.45)}
+.bk-boss-hydra::before{background:conic-gradient(#ec4899 0 30%,#fdf2f8 30% 33.3%,#be185d 33.3% 63.3%,#fdf2f8 63.3% 66.6%,#f472b6 66.6% 96.6%,#fdf2f8 96.6%);animation:bkspin 3.6s linear infinite}
+.bk-boss-hydra::after{content:"🐉";position:absolute;top:-26%;left:-16%;z-index:2;font-size:calc(var(--bs) * 6.5);line-height:1;filter:drop-shadow(0 0 5px rgba(236,72,153,1));pointer-events:none;animation:bkfloat 2.2s ease-in-out infinite}
+.bk-boss-last{box-shadow:0 0 12px rgba(139,92,246,.9),0 0 22px rgba(163,230,53,.35)}
+.bk-boss-last::before{background:repeating-conic-gradient(from 0deg,#4c1d95 0 8deg,#8b5cf6 8deg 16deg,#a3e635 16deg 18deg);animation:bkspin 8s linear infinite}
+.bk-boss-last::after{content:"🐍";position:absolute;bottom:-18%;left:-14%;z-index:2;font-size:calc(var(--bs) * 6.2);line-height:1;filter:drop-shadow(0 0 5px rgba(163,230,53,.95));pointer-events:none;animation:bkfloat 2.6s ease-in-out infinite}
+.bk-boss-leviathan{box-shadow:0 0 14px rgba(132,204,22,.9),0 0 26px rgba(14,165,233,.5)}
+.bk-boss-leviathan::before{background:conic-gradient(from 0deg,#064e3b,#84cc16,#0ea5e9,#065f46,#a3e635,#0284c7,#064e3b);animation:bkspin 4.5s linear infinite}
+.bk-boss-leviathan .bkr{position:absolute;inset:calc(var(--bs) * -1.2);border-radius:50%;border:calc(var(--bs) * .6) solid rgba(163,230,53,.7);animation:bkripple 2.2s ease-out infinite;pointer-events:none}
+.bk-boss-leviathan::after{content:"🌊";position:absolute;top:-30%;left:50%;transform:translateX(-50%);z-index:2;font-size:calc(var(--bs) * 6.5);line-height:1;filter:drop-shadow(0 0 5px rgba(14,165,233,1));pointer-events:none}
+@keyframes bklava{50%{box-shadow:0 0 20px rgba(239,68,68,1),0 0 34px rgba(249,115,22,.7),inset 0 0 6px rgba(127,29,29,.8)}}
+@keyframes bkghost{50%{box-shadow:0 0 22px rgba(165,243,252,1),0 0 40px rgba(34,211,238,.55);opacity:.82}}
+@keyframes bkripple{0%{transform:scale(.92);opacity:1}100%{transform:scale(1.35);opacity:0}}
+.bp-bk{display:inline-flex;padding:6px}
 @keyframes bkspin{to{transform:rotate(360deg)}}/* Bingkai Mythic tinggi: Lv8 Guardian of Sleep, Lv9 Lord of the Airway, Lv10 Immortal (paling istimewa) */
 .bk-guardian{background:conic-gradient(from 210deg,#0b1026,#1e3a8a,#93c5fd,#f0f9ff,#93c5fd,#1e3a8a,#0b1026);box-shadow:0 0 12px rgba(147,197,253,.8),0 0 24px rgba(30,58,138,.6);animation:bkmoon 3.2s ease-in-out infinite}
 .bk-guardian::before{content:"";position:absolute;inset:calc(var(--bs) * -2.2);border-radius:50%;pointer-events:none;background:radial-gradient(circle at 12% 30%,#fff 0 1px,transparent 1.8px),radial-gradient(circle at 88% 26%,#fff 0 1.3px,transparent 2.2px),radial-gradient(circle at 72% 90%,#dbeafe 0 1px,transparent 1.8px),radial-gradient(circle at 24% 88%,#fff 0 .9px,transparent 1.6px),radial-gradient(circle at 50% 2%,#e0f2fe 0 .9px,transparent 1.6px);animation:bkspin 14s linear infinite}
@@ -747,7 +771,7 @@ body.mdl #modal-body{max-height:none;overflow:visible}
 <div id="upd"></div>
 <div id="toast"></div>
 <div id="loader"><div></div></div>
-<script src="content.js?v=1.53.1"></script>
-<script src="app.js?v=1.53.1"></script>
+<script src="content.js?v=1.54.0"></script>
+<script src="app.js?v=1.54.0"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.53.1";
+const APP_VERSION = "1.54.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -1344,12 +1344,16 @@ function pfSet(patch) {
 const BINGKAI = [
   ["", "Tanpa bingkai", "Polos"],
   ["perak", "Perak", "Capai Level 3"], ["amethyst", "Amethyst", "Capai Level 5"], ["inferno", "Inferno", "Capai Level 7 · Mythic"], ["guardian", "Moonlight Guardian", "Capai Level 8 · Guardian of Sleep"], ["lord", "Royal Airway", "Capai Level 9 · Lord of the Airway"], ["immortal", "Immortal Phoenix", "Capai Level 10 · Immortal Anesthesiologist"],
-  ["mahkota", "Mahkota", "Jadi juara mingguan"], ["aurora", "Aurora", "Super langka — hanya dari kotak misteri"], ["galaxy", "Galaxy", "Super langka — hanya dari kotak misteri"], ["annihilator", "Boss Annihilator", "Eksklusif — tumbangkan semua boss"]
+  ["mahkota", "Mahkota", "Jadi juara mingguan"], ["aurora", "Aurora", "Super langka — hanya dari kotak misteri"], ["galaxy", "Galaxy", "Super langka — hanya dari kotak misteri"], ["annihilator", "Boss Annihilator", "Eksklusif — tumbangkan semua boss"],
+  // v1.54: bingkai unik tiap boss (terbuka saat boss itu ditumbangkan)
+  ["boss-inferno", "Inferno King", "Boss · tumbangkan Inferno King"], ["boss-cico", "CICO Phantom", "Boss · tumbangkan CICO Phantom"], ["boss-hydra", "Anaphylaxis Hydra", "Boss · tumbangkan Anaphylaxis Hydra"],
+  ["boss-last", "LAST Serpent", "Boss · tumbangkan LAST Serpent"], ["boss-leviathan", "Shock Leviathan", "Boss · tumbangkan Shock Leviathan"]
 ];
 function bkMilikSaya(dk) {
   const lv = hitungXP(dk || PF_DK || {}).lv, pf = pfGet(dk), own = new Set([""]);
   if (lv >= 3) own.add("perak"); if (lv >= 5) own.add("amethyst"); if (lv >= 7) own.add("inferno"); if (lv >= 8) own.add("guardian"); if (lv >= 9) own.add("lord"); if (lv >= 10) own.add("immortal");
   if (achMilik(dk || PF_DK)["king"]) own.add("mahkota"); if (achMilik(dk || PF_DK)["annihilator"]) own.add("annihilator"); (pf.bkMilik || []).forEach(x => own.add(x));
+  try { bossMenangSaya(dk || PF_DK).forEach(x => { if (x.boss) own.add("boss-" + x.boss); }); } catch (e) {}
   return own;
 }
 function bkOf(nim) {
@@ -1357,7 +1361,7 @@ function bkOf(nim) {
   return BKMAP[normNim(nim)] || "";
 }
 function bingkai(html, nim, sz) { const b = nim !== undefined ? bkOf(nim) : ""; return b ? bkHtml(b, html, sz) : html; }
-function bkHtml(b, html, sz) { if (b === "immortal") return `<span class="bkw bk-immortal" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}<i class="bkx"></i><i class="bkx bkx2"></i></span>`; return b === "annihilator" ? `<span class="bkw bk-annihilator" style="--sz:${sz}px">${html}<img class="bkimg" src="bk-annihilator.webp" alt=""></span>` : `<span class="bkw bk-${b}" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}</span>`; }
+function bkHtml(b, html, sz) { if (b === "immortal") return `<span class="bkw bk-immortal" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}<i class="bkx"></i><i class="bkx bkx2"></i></span>`; if (b === "boss-leviathan") return `<span class="bkw bk-boss-leviathan" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}<i class="bkr"></i></span>`; return b === "annihilator" ? `<span class="bkw bk-annihilator" style="--sz:${sz}px">${html}<img class="bkimg" src="bk-annihilator.webp" alt=""></span>` : `<span class="bkw bk-${b}" style="--bs:${Math.max(2, Math.round(sz / 16))}px">${html}</span>`; }
 // ---------------- KARTU LEGENDA & CLINICAL PEARL ----------------
 const LEGENDA = [
   ["William T.G. Morton", "1846", "Mendemonstrasikan anestesi eter di depan publik di Massachusetts General Hospital, 16 Oktober 1846 — kini dikenang sebagai Ether Day."],
@@ -1965,11 +1969,13 @@ function bossPeti() {
     p.querySelector(".bp-isi").innerHTML = `<small>RAMPASAN PERANG</small>
     <div class="bp-it" style="--d:.1s"><span>⚡</span><div><b>+${BOSS_XP_MENANG} XP</b><small>Hadiah menumbangkan ${esc(nama)}</small></div></div>
     <div class="bp-it gold" style="--d:.5s"><span>🏷️</span><div><b>Title langka: “${esc(title)}”</b><small>Hanya bisa didapat dari ${esc(nama)}</small></div></div>
+    <div class="bp-it gold" style="--d:.7s"><span class="bp-bk">${bkHtml("boss-" + BS.b[0], avatarInti(S.nama, 46, S.nim), 46)}</span><div><b>Bingkai unik: ${esc(nama)}</b><small>Bingkai avatar khusus boss ini · bisa dipasang di etalase</small></div></div>
     <div class="bp-it" style="--d:.9s"><span>🎁</span><div><b>Kotak Emas</b><small>Siap dibuka sekarang</small></div></div>
     ${semua ? `<div class="bp-it leg" style="--d:1.3s"><img src="bk-annihilator.webp" alt=""><div><b>BOSS ANNIHILATOR!</b><small>Semua boss tumbang · bingkai eksklusif terbuka</small></div></div>` : ""}
-    <div class="bp-btn">${BS.demo ? `<button class="btn" onclick="bossTutupArena();goReplace('bossinfo')">Selesai pratinjau</button>` : `<button class="btn" onclick="bossTutupArena();goReplace('home');setTimeout(()=>bukaKotak('h','boss|${BS.row.id}'),700)">🎁 Buka Kotak Emas</button><div class="two"><button class="btn ghost" onclick="bossPasangTitle()">🏷️ Pasang title</button><button class="btn ghost" onclick="bossBahas()">📖 Pembahasan</button></div>`}</div>`;
+    <div class="bp-btn">${BS.demo ? `<button class="btn" onclick="bossTutupArena();goReplace('bossinfo')">Selesai pratinjau</button>` : `<button class="btn" onclick="bossTutupArena();goReplace('home');setTimeout(()=>bukaKotak('h','boss|${BS.row.id}'),700)">🎁 Buka Kotak Emas</button><div class="two"><button class="btn ghost" onclick="bossPasangTitle()">🏷️ Pasang title</button><button class="btn ghost" onclick="bossPasangBingkai()">🖼️ Pasang bingkai</button><button class="btn ghost" onclick="bossBahas()">📖 Pembahasan</button></div>`}</div>`;
   }, 1600);
 }
+function bossPasangBingkai() { pfSet({ bingkai: "boss-" + BS.b[0] }); bkOf.dk = null; toast(`Bingkai “${BS.b[1]}” terpasang ✨`); }
 function bossPasangTitle() { pfSet({ gelar: "boss:" + BS.b[0] }); toast(`Title “${BS.b[6]}” terpasang ✨`); }
 function bossLolos() {
   const ov = $(".bossov"), bw = $("#babw"), [id, nama, , , , , , ejek] = BS.b;
@@ -2748,6 +2754,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.54.0", "23 Des 2026", [["koas", "🖼️", "Bingkai unik tiap boss", "Setiap boss yang kamu tumbangkan kini memberi bingkai avatar khusus: Inferno King 🌋, CICO Phantom 👻, Anaphylaxis Hydra 🐉, LAST Serpent 🐍, dan Shock Leviathan 🌊. Boss yang sudah kamu kalahkan sebelumnya langsung terbuka di etalase."]]],
   ["1.53.1", "21 Des 2026", [["koas", "🛠️", "Kartu Jadwal OK lebih cepat muncul", "Bila jadwal OK baru dibagikan setelah kamu membuka aplikasi, kartunya kini muncul dalam beberapa menit (dulu baru keesokan harinya)."]]],
   ["1.53.0", "20 Des 2026", [["koas", "🗓️", "Jadwal OK besok", "Bila dr. Herry sudah membagikan jadwal operasi besok, kartu 📅 Jadwal OK muncul sejak malam sebelumnya (berlabel \"besok\") supaya kamu bisa mempelajari kasusnya lebih dulu."]]],
   ["1.52.0", "19 Des 2026", [["semua", "🩺", "Pencatat error otomatis", "Bila aplikasi error atau tertutup mendadak (misalnya saat melawan boss), catatan teknisnya dikirim otomatis ke pengelola agar bisa diperbaiki. Tidak ada data pribadi selain nama dan tipe HP."]]],
