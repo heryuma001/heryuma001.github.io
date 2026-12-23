@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.16.9';
+const APP_VERSION = '1.17.0';
 const CHANGELOG = {
+  '1.17.0': ['🏆 Skor Penata vs Koas tersimpan|Skor tiap bulan sekarang disimpan permanen, tidak berkurang lagi saat pertandingan lama dibersihkan. Akun dokter bisa melihat skor bulan-bulan sebelumnya di menu Arena.'],
   '1.16.9': ['🔑 Reset PIN penata|Kalau penata lupa PIN, dokter bisa mereset lewat Akun tim. Saat masuk berikutnya, penata diminta membuat PIN baru. XP dan riwayat kuis tetap aman.'],
   '1.16.8': ['🩺 Assessment ASA tampil|Isi assessment PS ASA dari dokter, misalnya "Hipertensi, Riwayat Alergi (manifestasi Anafilaktik)", sekarang tampil di kartu jadwal dan halaman detail pasien.'],
   '1.16.7': ['🩺 Absen OK wajib|Selama jadwal hari ini sudah ada dan belum absen, halaman apa pun yang dibuka diarahkan dulu ke absen OK. Halaman Darurat tetap bisa dibuka langsung. Yang memilih Libur sekarang tampil di kartu Petugas hari ini. Absen yang gagal terkirim karena sinyal dikirim ulang otomatis.'],
@@ -1034,15 +1035,35 @@ const Arena = {
     try { await FS.put('/kuis/arena', { x: '1' }); await FS.put('/kuis/arena/u/' + encodeURIComponent(u.uid), await this.pack({ id: u.uid, n: u.name, r: 'penata', lv: lvIdx(Q.get().xp) + 1, at: nowIso() })); LS.set('arenaHi', todayIso()); } catch (e) {}
   },
   async koas() { const old = Date.now() - 21 * 864e5; return (await this.rows('/kuis/arena/u')).map(r => r[1]).filter(o => o.r === 'koas' && o.n && new Date(o.at).getTime() > old).sort((a, b) => a.n.localeCompare(b.n)); },
+  /* v1.17: skor bulanan permanen. /kuis/arena/h/<YYYY-MM> { m, d: AES-GCM({ mo, r: { idBattle: 'p'|'k'|'s' } }) }
+     Disimpan per id battle supaya tidak terhitung dua kali; tulisan yang tertimpa HP lain terisi lagi selama battle-nya masih ada. */
+  async record(battles) {
+    const book = {}, bad = new Set(), dirty = new Set();
+    for (const [mo, d] of await FS.list('/kuis/arena/h', 'd')) { if (!d) continue; try { book[mo] = (await this.open(mo, d)).r || {}; } catch (e) { bad.add(mo); } }
+    for (const o of battles) {
+      const w = o.a && o.b && Duel.winner(o); if (!w) continue;
+      const mo = o.at.slice(0, 7), v = w === 'seri' ? 's' : o[w].r === 'koas' ? 'k' : 'p'; if (bad.has(mo)) continue;
+      const r = (book[mo] = book[mo] || {}); if (r[o.id] !== v) { r[o.id] = v; dirty.add(mo); }
+    }
+    for (const mo of dirty) await FS.put('/kuis/arena/h/' + mo, { m: mo, d: await KoasShare.seal(await this.key(mo), enc.encode(JSON.stringify({ mo, r: book[mo] }))) });
+    const months = {};
+    for (const mo in book) { const t = (months[mo] = { p: 0, k: 0, s: 0 }); for (const id in book[mo]) t[book[mo][id]]++; }
+    return { months, bad };
+  },
   async list() {
-    const me = Duel.me(), mine = [], all = [], old = Date.now() - 14 * 864e5, mon = todayIso().slice(0, 7);
+    const me = Duel.me(), mine = [], all = [], stale = [], old = Date.now() - 14 * 864e5, mon = todayIso().slice(0, 7);
     for (const [id, o] of await this.rows('/kuis/arena/d')) {
       if (!o.a || !o.b) continue;
-      if (new Date(o.at).getTime() < old) { FS.del('/kuis/arena/d/' + encodeURIComponent(id)).catch(() => {}); continue; }
-      o.ar = 1; if (o.at.slice(0, 7) === mon) all.push(o); if (o.a.uid === me.uid || o.b.uid === me.uid) mine.push(o);
+      o.ar = 1; all.push(o);
+      if (new Date(o.at).getTime() < old) { stale.push([id, o]); continue; }
+      if (o.a.uid === me.uid || o.b.uid === me.uid) mine.push(o);
     }
     mine.sort((a, b) => (a.at < b.at ? 1 : -1)); LS.set('arenas', mine);
-    const sc = { p: 0, k: 0 }; for (const o of all) { const w = Duel.winner(o); if (w === 'a' || w === 'b') { const r = o[w].r; if (r === 'koas') sc.k++; else sc.p++; } } LS.set('arenaScore', sc);
+    // battle lama baru dihapus SETELAH hasilnya tercatat
+    try {
+      const { months, bad } = await this.record(all); LS.set('arenaScore', months[mon] || { p: 0, k: 0, s: 0 });
+      for (const [id, o] of stale) if (!bad.has(o.at.slice(0, 7))) FS.del('/kuis/arena/d/' + encodeURIComponent(id)).catch(() => {});
+    } catch (e) {}
     return mine;
   },
   async save(o) { await FS.put('/kuis/arena', { x: '1' }); await FS.put('/kuis/arena/d/' + encodeURIComponent(o.id), await this.pack(o)); await this.bump(); },
@@ -1075,17 +1096,19 @@ async function arenaPoll(force) {   // dipanggil tiap ±1 menit: 1 baca penanda,
   return msgs;
 }
 function duelRes(o) { const sd = Duel.side(o), mine = o['r' + sd], th = o['r' + (sd === 'a' ? 'b' : 'a')]; return `${mine ? mine.s : '-'} : ${th ? th.s : '?'}`; }
+function monthName(mo) { const [y, m] = mo.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); }
 async function pageArena() {   // v1.16: ringkasan semua pertandingan (akun dokter)
   setTitle('⚔ Arena', true); main.innerHTML = '<p class="mu">Memuat pertandingan…</p>';
   let all = [];
   try { const [d, a] = await Promise.all([Duel.all(), Arena.rows('/kuis/arena/d').then(r => r.map(x => Object.assign(x[1], { ar: 1 })))]); all = d.concat(a.filter(o => o.a && o.b)); }
   catch (e) { main.innerHTML = '<div class="card">⚠ Gagal memuat pertandingan (cek internet).</div>'; return; }
+  let months = {}; try { months = (await Arena.record(all.filter(o => o.ar))).months; } catch (e) {}
   all.sort((x, y) => (x.at < y.at ? 1 : -1));
   const mon = todayIso().slice(0, 7), done = all.filter(o => { const w = Duel.winner(o); return w === 'a' || w === 'b' || w === 'seri'; });
-  const sc = { p: 0, k: 0, s: 0 }, wins = {}, koasW = {}, tally = (n, k) => { if (n) wins[n] = wins[n] || { w: 0, l: 0, k }; return wins[n]; };
+  const sc = months[mon] || { p: 0, k: 0, s: 0 }, saved = !!months[mon], wins = {}, koasW = {}, tally = (n, k) => { if (n) wins[n] = wins[n] || { w: 0, l: 0, k }; return wins[n]; };
   for (const o of done) {
     const w = Duel.winner(o);
-    if (o.ar && o.at.slice(0, 7) === mon) { if (w === 'seri') sc.s++; else if (o[w].r === 'koas') sc.k++; else sc.p++; }
+    if (!saved && o.ar && o.at.slice(0, 7) === mon) { if (w === 'seri') sc.s++; else if (o[w].r === 'koas') sc.k++; else sc.p++; }
     if (w === 'seri') continue; const L = w === 'a' ? 'b' : 'a', isK = x => o.ar && o[x].r === 'koas';
     if (isK(w)) { koasW[o[w].n] = (koasW[o[w].n] || 0) + 1; } else tally(o[w].n, false).w++;
     if (!isK(L)) tally(o[L].n, false).l++;
@@ -1105,9 +1128,10 @@ async function pageArena() {   // v1.16: ringkasan semua pertandingan (akun dokt
   main.innerHTML = `<div class="card pvk"><div class="pvkimg"><div class="pvkh">🎓 PENATA vs KOAS · ${esc(monthLabelShort())}</div><div class="pvks"><span><b>${sc.p}</b>Penata</span><i>VS</i><span><b>${sc.k}</b>Koas</span></div></div>${sc.s ? `<p class="mu" style="margin:6px 0 8px;text-align:center">+ ${sc.s} seri</p>` : ''}</div>
     <div class="arstat"><div class="card"><div class="sec">🏅 Penata paling sering menang</div>${topP.map(([n, v], i) => `<div class="arl">${['🥇', '🥈', '🥉'][i]} <b>${esc(n)}</b><span>${v.w} menang · ${v.l} kalah</span></div>`).join('') || '<p class="mu">Belum ada</p>'}</div>
     <div class="card"><div class="sec">🎓 Koas paling tangguh</div>${topK.map(([n, v], i) => `<div class="arl">${['🥇', '🥈', '🥉'][i]} <b>${esc(n)}</b><span>${v} kali mengalahkan penata</span></div>`).join('') || '<p class="mu">Belum ada koas yang menang</p>'}</div></div>
+    ${Object.keys(months).some(m => m < mon) ? `<div class="card"><div class="sec">🗓 Skor bulan sebelumnya</div>${Object.keys(months).filter(m => m < mon).sort().reverse().map(m => `<div class="arl"><b>${esc(monthName(m))}</b><span>Penata ${months[m].p} · Koas ${months[m].k}${months[m].s ? ' · seri ' + months[m].s : ''}</span></div>`).join('')}</div>` : ''}
     <div class="rtabs" id="arf"><button class="on" data-f="">Semua (${all.length})</button><button data-f="k">Penata vs Koas (${nK})</button><button data-f="p">Antar penata (${nP})</button></div>
     <div id="arl">${all.map(row).join('') || '<div class="card">Belum ada pertandingan.</div>'}</div>
-    <p class="mu">Menampilkan pertandingan 14 hari terakhir (data yang lebih lama dihapus otomatis untuk menghemat kuota). Skor Penata vs Koas dihitung untuk bulan ini.</p>`;
+    <p class="mu">Menampilkan pertandingan 14 hari terakhir (data yang lebih lama dihapus otomatis untuk menghemat kuota). Skor Penata vs Koas tersimpan permanen per bulan.</p>`;
   main.querySelectorAll('#arf button').forEach(b => (b.onclick = () => { main.querySelectorAll('#arf button').forEach(x => x.classList.toggle('on', x === b)); main.querySelectorAll('.arow').forEach(r => (r.style.display = !b.dataset.f || r.dataset.k === b.dataset.f ? '' : 'none')); }));
 }
 // v1.16.1: dialog konfirmasi sendiri. confirm() bawaan tidak muncul di WebView APK Android, jadi tombol seolah tidak bisa diklik.
