@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.54.0";
+const APP_VERSION = "1.55.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -1815,11 +1815,24 @@ const bsKey = () => "boss_" + normNim(S.nim) + "_" + (BS ? BS.jumat : "");
 // v1.42: mulai boss 18 Des 2026, soal boss diambil dari 80 soal PALING SULIT menurut data jawaban kuis semua koas
 // (persentase benar terendah, disesuaikan dengan rata-rata topiknya). Diperbarui berkala dari Sheet Kuis.
 const BOSS_SULIT_MULAI = "2026-12-18", BOSS_SULIT = [11,113,14,83,162,90,117,80,6,119,364,73,10,15,37,173,65,24,97,29,60,67,71,122,131,16,158,115,118,197,430,51,204,145,47,449,9,375,376,305,313,316,66,136,36,163,52,48,3,144,125,91,110,179,180,50,141,78,84,92,265,105,109,161,165,18,401,403,420,283,291,178,181,440,443,21,100,393,62,72];
-function bossSoal(seed, tg) {
-  const n = bankN(tg), sulit = String(tg) >= BOSS_SULIT_MULAI ? BOSS_SULIT.filter(i => i < n) : [];
-  const rnd = seeded("boss|" + seed), urut = sulit.length >= 30 ? sulit.slice() : SOAL.slice(0, n).map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(n * .5))).map(x => x[0]);
+// v1.55: mulai boss 25 Des, pool = 110 soal dengan % benar terendah di kuis harian gelombang ini (rata-rata ±49% benar),
+// dan soal yang sudah pernah keluar di boss-boss sebelumnya untuk koas yang sama tidak diulang.
+const BOSS_SULIT2_MULAI = "2026-12-25", BOSS_SULIT2 = [83,113,430,364,11,90,162,24,80,9,10,119,131,291,485,517,14,3,15,37,71,136,158,173,375,73,125,204,29,197,47,65,97,145,6,60,87,150,163,179,180,409,18,118,122,144,178,313,382,36,146,203,236,275,280,283,304,305,333,341,365,368,393,401,440,478,503,531,533,564,631,48,91,165,78,84,92,105,134,77,99,110,181,277,311,459,117,16,66,67,102,109,141,156,161,190,89,128,213,226,238,260,262,265,266,278,301,316,334,346];
+function bossIdx(seed, tg, rnd) {
+  const n = bankN(tg), baru = String(tg) >= BOSS_SULIT2_MULAI;
+  let sulit = baru ? BOSS_SULIT2.filter(i => i < n) : String(tg) >= BOSS_SULIT_MULAI ? BOSS_SULIT.filter(i => i < n) : [];
+  if (baru) {
+    const nim = String(seed).split("|")[0], pernah = new Set();
+    try { bossJadwalAktif().filter(e => e.jumat < String(tg).slice(0, 10)).forEach(e => bossIdx(nim + "|" + e.jumat, e.jumat, seeded("boss|" + nim + "|" + e.jumat)).forEach(i => pernah.add(i))); } catch (e) {}
+    const segar = sulit.filter(i => !pernah.has(i)); if (segar.length >= 30) sulit = segar;
+  }
+  const urut = sulit.length >= 30 ? sulit.slice() : SOAL.slice(0, n).map((s, i) => [i, s.q.length]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, Math.floor(n * .5))).map(x => x[0]);
   for (let i = urut.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [urut[i], urut[j]] = [urut[j], urut[i]]; }
-  return urut.slice(0, 12).map(i => { const s = SOAL[i], ord = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; } return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
+  return urut.slice(0, 12);
+}
+function bossSoal(seed, tg) {
+  const rnd = seeded("boss|" + seed);   // satu aliran acak: pilih soal lalu urutan opsi (sama persis dengan versi lama untuk boss lama)
+  return bossIdx(seed, tg, rnd).map(i => { const s = SOAL[i], ord = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; } return { ...s, o: ord.map(j => s.o[j]), a: ord.indexOf(s.a) }; });
 }
 ROUTES.boss = async (demoId) => {
   const pratinjau = S.role !== "koas" || !!demoId;
@@ -2754,6 +2767,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.55.0", "24 Des 2026", [["koas", "💀", "Boss makin sulit", "Mulai boss 25 Desember, soal diambil dari 110 soal yang paling sering salah dijawab di kuis harian gelombang ini, dan soal yang sudah pernah keluar di boss sebelumnya tidak diulang."]]],
   ["1.54.0", "23 Des 2026", [["koas", "🖼️", "Bingkai unik tiap boss", "Setiap boss yang kamu tumbangkan kini memberi bingkai avatar khusus: Inferno King 🌋, CICO Phantom 👻, Anaphylaxis Hydra 🐉, LAST Serpent 🐍, dan Shock Leviathan 🌊. Boss yang sudah kamu kalahkan sebelumnya langsung terbuka di etalase."]]],
   ["1.53.1", "21 Des 2026", [["koas", "🛠️", "Kartu Jadwal OK lebih cepat muncul", "Bila jadwal OK baru dibagikan setelah kamu membuka aplikasi, kartunya kini muncul dalam beberapa menit (dulu baru keesokan harinya)."]]],
   ["1.53.0", "20 Des 2026", [["koas", "🗓️", "Jadwal OK besok", "Bila dr. Herry sudah membagikan jadwal operasi besok, kartu 📅 Jadwal OK muncul sejak malam sebelumnya (berlabel \"besok\") supaya kamu bisa mempelajari kasusnya lebih dulu."]]],
