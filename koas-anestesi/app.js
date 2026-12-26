@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.56.0";
+const APP_VERSION = "1.56.1";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -74,7 +74,7 @@ function catatErr(jenis, pesan, detail) {
   } catch (e) {}
 }
 window.addEventListener("error", e => catatErr("js", e.message || "error", `${String(e.filename || "").split("/").pop()}:${e.lineno}:${e.colno} ${String(e.error && e.error.stack || "").slice(0, 300)}`));
-window.addEventListener("unhandledrejection", e => { const r = e.reason, m = String(r && r.message || r || ""); if (!/fetch|network|Load failed|timeout/i.test(m)) catatErr("promise", m, String(r && r.stack || "").slice(0, 300)); });
+window.addEventListener("unhandledrejection", e => { const r = e.reason, m = String(r && r.message || r || ""); if (!/fetch|network|Load failed|timeout|Jatah minggu ini/i.test(m)) catatErr("promise", m, String(r && r.stack || "").slice(0, 300)); });
 let ERR_KIRIM = 0;
 function kirimErr() {
   try {
@@ -117,6 +117,7 @@ async function live(action, params, draw) {
   if (c) { if (Array.isArray(c.pembagian)) setGrup(c.pembagian); try { draw(c, true); } catch (e) { console.error(e); } }
   try {
     const d = c ? await api(action, params) : await run(() => api(action, params));
+    if (d === undefined) return c;
     if (rid !== RID) return d;
     if (!c || JSON.stringify(c) !== JSON.stringify(d)) draw(d, false);
     return d;
@@ -510,7 +511,7 @@ async function isiNamaKoas() {
     ${list.length ? `<p class="small muted center">Nama atau NIM salah? Masuk dulu, lalu perbaiki di menu <b>Profil Saya</b>.</p>` : ""}`;
   modeKoas();
 }
-function modeKoas() { const s = $("#kpil"); $("#kbaru").style.display = s && s.value ? "none" : "block"; }
+function modeKoas() { const s = $("#kpil"), k = $("#kbaru"); if (k) k.style.display = s && s.value ? "none" : "block"; }
 async function loginKoas() {
   const s = $("#kpil"), opt = s && s.value ? s.selectedOptions[0] : null;
   const nama = opt ? opt.dataset.nama : $("#nama").value.trim(), nim = opt ? s.value : $("#nim").value.trim();
@@ -1079,6 +1080,7 @@ ROUTES.kuis = async () => {
   if (S.role !== "koas") return go("leaderboard");
   shell("Kuis Harian", `<div id="kz">Memuat…</div>`);
   const lb = await run(() => api("leaderboard"));
+  if (!$("#kz")) return;
   if (lb.sudah) { store.set(kzKey(), null); const r = lb.harian.findIndex(x => sameNim(x.nim, S.nim)); $("#kz").innerHTML = `<div class="card center"><img class="kzimg" src="kuis.webp" alt="" style="width:140px"><h3>Kuis hari ini sudah dikerjakan ✅</h3><p>Skor: <b>${lb.harian[r].skor}</b> · Peringkat <b>${medal(r)}</b></p><button class="btn" onclick="go('leaderboard')">Lihat leaderboard</button><p class="small muted">Kuis baru terbuka besok pukul 00.00.</p></div>`; return; }
   const simpan = store.get(kzKey(), null);
   KZ = { soal: soalAcak(), i: 0, benar: 0, mulai: Date.now(), jawab: [], keluar: [], timer: null };
@@ -1579,8 +1581,8 @@ function beriKotak(nim, nama) {
 async function colek(nim, el) { await kirimAp("colek", nim); if (el) { el.disabled = true; el.textContent = "✓ dicolek"; } }
 async function batalAp(id, nim) { if (!(await ask("Batalkan lencana ini?"))) return; await run(() => api("batalApresiasi", { id })); const p = ((CACHE.lbData || {}).level || []).find(x => sameNim(x.nim, nim)); if (p) p.skills = (p.skills || []).filter(s => s.id !== id); dcClear(); toast("Dibatalkan"); profilTeman(nim); }
 function colekCard(d) {
-  const el = $("#colek"); if (!el || !d.lb || !d.lb.level) return; CACHE.colekD = d;
-  const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
+  const el = $("#colek"); if (!el || !d || !d.lb || !d.lb.level) return; CACHE.colekD = d;
+  const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a && a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
   const belum = d.lb.level.filter(x => (x.terakhir || "") !== t && !(d.lb.harian || []).some(h => sameNim(h.nim, x.nim)));
   if (!belum.length) { el.innerHTML = `<div class="card small center">✅ Semua koas sudah kuis hari ini</div>`; return; }
   const sisa = belum.filter(x => !sudah.has(normNim(x.nim))), buka = colekCard.buka;
@@ -1589,7 +1591,7 @@ function colekCard(d) {
   ${buka ? `<p class="small muted" style="margin:8px 0 4px">Koas yang dicolek menerima notifikasi dari Anda.</p>${belum.map(x => `<div class="row lbrow">${avatar(x.nama, 34, x.nim)}<div><b>${esc(x.nama)}</b><span class="small muted">${x.terakhir ? "terakhir kuis " + tgl(new Date(x.terakhir + "T12:00:00")) : "belum pernah kuis"}</span></div>${sudah.has(normNim(x.nim)) ? `<button class="tpk" disabled>✓</button>` : `<button class="tpk" onclick="event.stopPropagation();colek('${esc(x.nim)}',this)">👋</button>`}</div>`).join("")}` : ""}</div>`;
 }
 async function colekSemua(btn) {
-  const d = CACHE.colekD; if (!d) return; const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
+  const d = CACHE.colekD; if (!d) return; const t = hariIni(), sudah = new Set((d.apresiasi || []).filter(a => a && a.jenis === "colek" && a.dari === S.nama && a.tanggal === t).map(a => normNim(a.nim)));
   const sisa = d.lb.level.filter(x => (x.terakhir || "") !== t && !(d.lb.harian || []).some(h => sameNim(h.nim, x.nim)) && !sudah.has(normNim(x.nim)));
   if (!sisa.length) return; if (!(await ask(`Colek ${sisa.length} koas yang belum kuis hari ini?`))) return;
   btn.disabled = true; let ok = 0;
@@ -1632,7 +1634,7 @@ function saranBintang(d) {
   const el = $("#saran"); if (!el || !isDpk() || !d.kuis || !d.koas) return;
   const f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
   const sn = new Date(); sn.setDate(sn.getDate() - (sn.getDay() + 6) % 7); const snl = new Date(sn); snl.setDate(snl.getDate() - 7);
-  const s0 = f(sn), s1 = f(snl), sudah = new Set((d.apresiasi || []).filter(a => a.jenis === "bintang" && a.dari === S.nama && a.tanggal >= s0).map(a => normNim(a.nim)));
+  const s0 = f(sn), s1 = f(snl), sudah = new Set((d.apresiasi || []).filter(a => a && a.jenis === "bintang" && a.dari === S.nama && a.tanggal >= s0).map(a => normNim(a.nim)));
   const kand = d.koas.filter(k => !sudah.has(normNim(k.nim))).map(k => {
     const kz = d.kuis.filter(x => sameNim(x.nim, k.nim)), ini = kz.filter(x => x.tanggal >= s0), lalu = kz.filter(x => x.tanggal >= s1 && x.tanggal < s0);
     const rata = a => a.length ? a.reduce((p, x) => p + Number(x.skor), 0) / a.length : 0, naik = ini.length && lalu.length ? Math.round(rata(ini) - rata(lalu)) : 0;
@@ -2621,6 +2623,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && BZ 
 async function selesaiBZ() {
   const detik = Math.round((Date.now() - BZ.mulai) / 1000);
   let b; try { b = await run(() => api("battleSkor", { id: BZ.b.id, skor: BZ.benar, detik })); } catch (e) { return; } syncXP();
+  if (!b) { toast("Skor terkirim, hasil belum bisa dimuat", true); return go("battle"); }
   const bahas = BZ.soal.map((s, i) => `<div class="card rv ${BZ.jawab[i] === s.a ? "ok" : "no"}"><div class="kq">${esc(s.q)}</div><div class="small"><b>Jawaban: ${esc(s.o[s.a])}</b></div><div class="kexp ok" style="margin-top:6px">${esc(s.p)}</div></div>`).join("");
   let head;
   if (b.status === "Selesai") {
@@ -2754,7 +2757,8 @@ function profilTeman(nim) {
 ROUTES.hof = async () => {
   const spk = Array.from({ length: 16 }, () => `<i class="spk" style="left:${Math.random() * 96 + 2}%;top:${Math.random() * 88 + 4}%;animation-delay:${(Math.random() * 2.4).toFixed(2)}s"></i>`).join("");
   shell("Hall of Fame", `<div class="hofhero"><div class="rays"></div>${spk}<img class="hoflogo" src="hof.webp" alt="Hall of Fame — Legends of Anesthesia"><h2>Para Juara Tiap Gelombang</h2><p>Tercatat abadi — bisakah gelombangmu memecahkan rekornya?</p></div><div id="hf">${SK(2)}</div>`);
-  let d; try { d = await run(() => api("hallOfFame", {})); } catch (e) { $("#hf").innerHTML = `<p class="muted center">Hall of Fame aktif setelah server diperbarui.</p>`; return; }
+  let d; try { d = await run(() => api("hallOfFame", {})); } catch (e) { if ($("#hf")) $("#hf").innerHTML = `<p class="muted center">Hall of Fame aktif setelah server diperbarui.</p>`; return; }
+  if (!d || !$("#hf")) return;
   $("#hf").innerHTML = d.filter(g => g.peserta || g.level).map((g, i) => `<div class="card hof ${g.aktif ? "aktif" : ""}" style="animation-delay:${0.35 + i * 0.15}s"><div class="lbh"><b>${esc(g.nama.replace("Gelombang ", "🗓️ "))}</b>${g.aktif ? `<span class="bdg hlive">● berlangsung</span>` : `<span class="bdg habadi">🏛️ tercatat abadi</span>`}</div>
   ${g.juara ? `<div class="hrow2"><span class="hic">🏆</span><div><small>Juara kuis</small><b>${esc(g.juara.nama)}</b></div><span class="hval">${g.juara.skor} poin · ${g.juara.hari} hari</span></div>` : ""}
   ${g.level ? `<div class="hrow2">${emblem(g.level.xp, 40)}<div><small>Level tertinggi</small><b>${esc(g.level.nama)}</b></div><span class="hval">${LEVEL[levelDari(g.level.xp)][2]}${bintangTeks(g.level.xp)} · ${g.level.xp} XP</span></div>` : ""}
@@ -2767,6 +2771,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.56.1", "26 Des 2026", [["koas", "🛠️", "Perbaikan error", "Arena Penata di halaman Battle tidak lagi gagal dimuat saat aplikasi dibuka ulang, dan beberapa error kecil saat berpindah halaman sudah dibereskan."]]],
   ["1.56.0", "26 Des 2026", [["koas", "⚖️", "Pilihan jawaban diseimbangkan", "Jawaban benar di kuis harian, latihan, dan boss tidak lagi selalu pilihan yang paling panjang. Panjang semua pilihan sudah diseimbangkan, isi soal dan kuncinya tetap sama."]]],
   ["1.55.0", "24 Des 2026", [["koas", "💀", "Boss makin sulit", "Mulai boss 25 Desember, soal diambil dari 110 soal yang paling sering salah dijawab di kuis harian gelombang ini, dan soal yang sudah pernah keluar di boss sebelumnya tidak diulang."]]],
   ["1.54.0", "23 Des 2026", [["koas", "🖼️", "Bingkai unik tiap boss", "Setiap boss yang kamu tumbangkan kini memberi bingkai avatar khusus: Inferno King 🌋, CICO Phantom 👻, Anaphylaxis Hydra 🐉, LAST Serpent 🐍, dan Shock Leviathan 🌊. Boss yang sudah kamu kalahkan sebelumnya langsung terbuka di etalase."]]],
@@ -2966,6 +2971,7 @@ function kabarCard(dk) {
   if (pgBaru.length) items.push({ ic: "📢", t: pgBaru.length > 1 ? `${pgBaru.length} pengumuman baru` : "Pengumuman baru", s: String(pgBaru[0].isi).slice(0, 80), go: "pengumuman", c: "amber" });
   if (!items.length) return;
   if (items.some(i => i.hore)) setTimeout(konfeti, 500);
+  if (!$("#kbcard")) return;
   $("#kbcard").innerHTML = `<div class="kb"><div class="lbh"><b>🔔 Kabar terbaru</b><button class="lnk" onclick="tandaiKabar()">Tandai sudah dibaca</button></div>
   ${items.map(i => `<button class="row kbi ${i.c}" onclick="tandaiKabar();go('${i.go}')"><span class="ic">${i.ic}</span><div><b>${esc(i.t)}</b><span class="small muted">${esc(i.s)}</span></div><span class="go">›</span></button>`).join("")}</div>`;
   CACHE.kabarBaru = baru; CACHE.kabarBt = items.filter(i => i.bt).map(i => i.bt);
@@ -3767,7 +3773,7 @@ setTimeout(cekApk, 3000);
 cekIphone();
 document.addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") { navigator.serviceWorker.register("sw.js").catch(() => {}); }
-render();
+queueMicrotask(render); // tampilan pertama setelah seluruh berkas dimuat (ARENA, PREOP_FB, dll. sudah siap)
 
 // ================= v1.47: EDIT PARTY · BUKU SALAH · EVALUASI STASE · LAPORAN BERKALA =================
 
