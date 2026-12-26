@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.55.0";
+const APP_VERSION = "1.56.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -2767,6 +2767,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.56.0", "26 Des 2026", [["koas", "⚖️", "Pilihan jawaban diseimbangkan", "Jawaban benar di kuis harian, latihan, dan boss tidak lagi selalu pilihan yang paling panjang. Panjang semua pilihan sudah diseimbangkan, isi soal dan kuncinya tetap sama."]]],
   ["1.55.0", "24 Des 2026", [["koas", "💀", "Boss makin sulit", "Mulai boss 25 Desember, soal diambil dari 110 soal yang paling sering salah dijawab di kuis harian gelombang ini, dan soal yang sudah pernah keluar di boss sebelumnya tidak diulang."]]],
   ["1.54.0", "23 Des 2026", [["koas", "🖼️", "Bingkai unik tiap boss", "Setiap boss yang kamu tumbangkan kini memberi bingkai avatar khusus: Inferno King 🌋, CICO Phantom 👻, Anaphylaxis Hydra 🐉, LAST Serpent 🐍, dan Shock Leviathan 🌊. Boss yang sudah kamu kalahkan sebelumnya langsung terbuka di etalase."]]],
   ["1.53.1", "21 Des 2026", [["koas", "🛠️", "Kartu Jadwal OK lebih cepat muncul", "Bila jadwal OK baru dibagikan setelah kamu membuka aplikasi, kartunya kini muncul dalam beberapa menit (dulu baru keesokan harinya)."]]],
