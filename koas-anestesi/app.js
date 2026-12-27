@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.56.3";
+const APP_VERSION = "1.57.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -633,6 +633,7 @@ ROUTES.home = async () => {
     <div id="pgcard"></div>
     <div id="pjcard"></div>
     <div id="kulcard"></div>
+    <div id="raidcard"></div>
     <div id="bosscard"></div>
     <div id="kotak"></div>
     <div id="lbcard" class="lbcard">${SK(2)}</div>
@@ -648,7 +649,7 @@ ROUTES.home = async () => {
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
       if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
       if (Array.isArray(dk.kisiSemua)) store.set("kisi_" + S.gelombangId, dk.kisiSemua);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} okCard(); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { bossCard(dk); } catch (e) {}
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} okCard(); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { if (typeof raidCard === "function") raidCard(); } catch (e) {} try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
@@ -1197,6 +1198,7 @@ const ACH = [
   ["historian", "Historian", "e", "Kumpulkan semua 20 Kartu Legenda Anestesi dari kotak misteri", "Sejarah anestesi kini ada di genggamanmu."],
   ["slayer", "Boss Slayer", "e", "Tumbangkan satu boss mingguan", "Monster pertama tumbang. Para boss mulai waspada."],
   ["annihilator", "Boss Annihilator", "l", "Tumbangkan semua boss di stasemu, termasuk Shock Leviathan", "Tak satu monster pun tersisa. Kegelapan tunduk padamu."],
+  ["reaper", "Reaper Slayer", "l", "Tumbangkan FLATLINE bersama kelompokmu di Raid minggu terakhir", "Garis itu berdetak lagi karena kalian."],
   ["immortal", "Immortal", "l", "Jadi juara gelombang yang tercatat di Hall of Fame", "Namamu kini terukir abadi di Hall of Fame.", "Namamu, abadi selamanya…"],
   ["gfounded", "Guild Founded", "g", "Bergabung dengan Guild — pilih DPK sebagai Guardian", "Panji telah dikibarkan. Guild-mu resmi berdiri."],
   ["gmaster", "Guild Master", "g", "Terpilih sebagai Guild Master lewat voting anggota", "Mahkota ini bukan hadiah — ini kepercayaan."],
@@ -1806,7 +1808,7 @@ ROUTES.bossinfo = async () => {
     const rek = (() => { if (!staf) return ""; const per = {}; rows.filter(x => x.status === "menang").forEach(x => { const k = normNim(x.nim); (per[k] = per[k] || { nama: x.nama, b: [] }).b.push(x.boss); });
       const urut = Object.values(per).sort((p, q) => q.b.length - p.b.length || p.nama.localeCompare(q.nama));
       return `<div class="card"><b>🏆 Para Penakluk Boss</b>${urut.length ? `<div class="bpen" style="margin-top:6px">${urut.map(x => `<span>${esc(x.nama)} <small>${x.b.length} boss</small><i class="bmini">${x.b.map(id => bossImg(id)).join("")}</i></span>`).join("")}</div>` : `<p class="small muted" style="margin:6px 0 0">Belum ada koas yang menumbangkan boss.</p>`}</div>`; })();
-    $("#bif").innerHTML = rek + `<div class="card small">Setiap <b>Jumat sampai Minggu</b> muncul satu boss. Kalahkan dengan menjawab benar: setiap jawaban benar = 1 serangan, setiap salah = boss menyerang balik dan kamu kehilangan 1 ❤️. Boss terakhir selalu <b>Shock Leviathan</b>. Kalahkan semuanya untuk achievement legendaris <b>Boss Annihilator</b> dan bingkai eksklusifnya.</div>${daftar || kosong("Belum ada jadwal boss", "Boss muncul di gelombang yang sedang berjalan.")}`;
+    $("#bif").innerHTML = rek + (staf ? `<div class="card"><b>☠️ Raid FLATLINE (minggu terakhir)</b><button class="btn sm ghost" onclick="go('raid/coba')">👁️ Coba fase I</button> <button class="btn sm ghost" onclick="go('raid/3')">🔥 Coba fase ARREST</button></div>` : "") + `<div class="card small">Setiap <b>Jumat sampai Minggu</b> muncul satu boss. Kalahkan dengan menjawab benar: setiap jawaban benar = 1 serangan, setiap salah = boss menyerang balik dan kamu kehilangan 1 ❤️. Boss terakhir selalu <b>Shock Leviathan</b>. Kalahkan semuanya untuk achievement legendaris <b>Boss Annihilator</b> dan bingkai eksklusifnya.</div>${daftar || kosong("Belum ada jadwal boss", "Boss muncul di gelombang yang sedang berjalan.")}`;
   };
   if (staf) { await gelPastikan(); await live("dashboardStaff", { gelombangId: S.gid }, draw); } else await live("dashboardKoas", {}, draw);
 };
@@ -2757,6 +2759,7 @@ function profilTeman(nim) {
 ROUTES.hof = async () => {
   const spk = Array.from({ length: 16 }, () => `<i class="spk" style="left:${Math.random() * 96 + 2}%;top:${Math.random() * 88 + 4}%;animation-delay:${(Math.random() * 2.4).toFixed(2)}s"></i>`).join("");
   shell("Hall of Fame", `<div class="hofhero"><div class="rays"></div>${spk}<img class="hoflogo" src="hof.webp" alt="Hall of Fame — Legends of Anesthesia"><h2>Para Juara Tiap Gelombang</h2><p>Tercatat abadi — bisakah gelombangmu memecahkan rekornya?</p></div><div id="hf">${SK(2)}</div>`);
+  $("#hf").insertAdjacentHTML("beforebegin", `<div id="raidhof"></div>`); if (typeof raidHof === "function") raidHof();
   let d; try { d = await run(() => api("hallOfFame", {})); } catch (e) { if ($("#hf")) $("#hf").innerHTML = `<p class="muted center">Hall of Fame aktif setelah server diperbarui.</p>`; return; }
   if (!d || !$("#hf")) return;
   $("#hf").innerHTML = d.filter(g => g.peserta || g.level).map((g, i) => `<div class="card hof ${g.aktif ? "aktif" : ""}" style="animation-delay:${0.35 + i * 0.15}s"><div class="lbh"><b>${esc(g.nama.replace("Gelombang ", "🗓️ "))}</b>${g.aktif ? `<span class="bdg hlive">● berlangsung</span>` : `<span class="bdg habadi">🏛️ tercatat abadi</span>`}</div>
@@ -2771,6 +2774,7 @@ ROUTES.hof = async () => {
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.57.0", "27 Des 2026", [["semua", "☠️", "Sesuatu akan datang…", "Di minggu terakhir stase, satu makhluk yang tidak bisa dilawan sendirian akan muncul. Siapkan dirimu."]]],
   ["1.56.2", "26 Des 2026", [["koas", "📝", "Penyempurnaan soal", "Redaksi pilihan jawaban di sejumlah soal dirapikan. Isi soal dan kuncinya tetap sama."]]],
   ["1.56.1", "26 Des 2026", [["koas", "🛠️", "Perbaikan error", "Arena Penata di halaman Battle tidak lagi gagal dimuat saat aplikasi dibuka ulang, dan beberapa error kecil saat berpindah halaman sudah dibereskan."]]],
   ["1.56.0", "26 Des 2026", [["koas", "⚖️", "Pilihan jawaban diseimbangkan", "Jawaban benar di kuis harian, latihan, dan boss tidak lagi selalu pilihan yang paling panjang. Panjang semua pilihan sudah diseimbangkan, isi soal dan kuncinya tetap sama."]]],
