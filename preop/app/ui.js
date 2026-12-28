@@ -1,6 +1,7 @@
 'use strict';
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.17.1';
 const CHANGELOG = {
+  '1.17.1': ['🚨 Hitungan cito diperbaiki|Semua pasien dengan PS ASA “E” (mis. 3E) sekarang ikut dihitung sebagai cito.'],
   '1.17.0': ['🏆 Skor Penata vs Koas tersimpan|Skor tiap bulan sekarang disimpan permanen, tidak berkurang lagi saat pertandingan lama dibersihkan. Akun dokter bisa melihat skor bulan-bulan sebelumnya di menu Arena.'],
   '1.16.9': ['🔑 Reset PIN penata|Kalau penata lupa PIN, dokter bisa mereset lewat Akun tim. Saat masuk berikutnya, penata diminta membuat PIN baru. XP dan riwayat kuis tetap aman.'],
   '1.16.8': ['🩺 Assessment ASA tampil|Isi assessment PS ASA dari dokter, misalnya "Hipertensi, Riwayat Alergi (manifestasi Anafilaktik)", sekarang tampil di kartu jadwal dan halaman detail pasien.'],
@@ -819,7 +820,7 @@ function statCard() {
 async function jadwalCard(days) {
   const d = days.filter(x => x >= todayIso()).sort()[0]; if (!d) return `<div class="card jcard" onclick="go('#/jadwal')"><b>📅 Jadwal operasi</b><div class="mu">Belum ada jadwal terbaru. Jadwal muncul otomatis begitu dokter membagikannya.</div></div>`;
   const s = await IDB.get('day:' + d); if (!s) return '';
-  const ps = s.patients.filter(p => p.include !== false), cito = ps.filter(p => /c[iy]to/i.test([p.rencana, p.diagnosis, p.jamOp].join(' '))).length, berat = ps.filter(p => p.asa && asaLevel(p) >= 3).length;
+  const ps = s.patients.filter(p => p.include !== false), cito = ps.filter(isCito).length, berat = ps.filter(p => p.asa && asaLevel(p) >= 3).length;
   return `<div class="card jcard" onclick="go('#/jadwal')"><div class="row"><b class="grow">📅 ${d === todayIso() ? 'Operasi hari ini' : 'Operasi ' + esc(dayLabel(d))}</b><span class="mu">lihat semua ›</span></div>
     <div class="jstat"><span><b>${ps.length}</b>pasien</span><span class="c"><b>${cito}</b>cito</span><span class="r"><b>${berat}</b>ASA ≥3</span></div>
     ${ps.slice(0, 4).map(p => `<div class="jrow pa${p.asa ? Math.min(4, asaLevel(p)) : 0}">${jamOf(p) ? `<span class="jam">${esc(jamOf(p))}</span>` : '<span class="jam o">--.--</span>'}<span class="grow"><b>${esc(p.name || '-')}</b> <span class="mu">${esc(rClean(p.rencana || '').slice(0, 40))}</span></span></div>`).join('')}${ps.length > 4 ? `<div class="mu" style="text-align:center;margin-top:4px">+${ps.length - 4} pasien lainnya</div>` : ''}</div>`;
@@ -1286,7 +1287,7 @@ async function sendRecap() {
     const s = await IDB.get('day:' + iso); if (!s) continue;
     const ps = s.patients.filter(p => p.include !== false), parts = [];
     for (let k = 1; k <= 4; k++) { const n = ps.filter(p => sumMatch(p, 'asa' + k)).length; if (n) parts.push('ASA ' + k + ': ' + n); }
-    const cito = ps.filter(p => /\bc[iy]to\b/i.test((p.rencana || '') + ' ' + (p.rawConsult || ''))).length;
+    const cito = ps.filter(isCito).length;
     const ex = [['darah', 'Siapkan darah'], ['icu', 'ICU/HCU'], ['anak', 'Pediatri']].map(([k, l]) => { const n = ps.filter(p => sumMatch(p, k)).length; return n ? l + ': ' + n : ''; }).filter(Boolean);
     try { Android.setRecap(iso, `Hari ini ${ps.length} operasi${cito ? ' · ' + cito + ' cito' : ''}`, [parts.join(' · '), ex.join(' · ')].filter(Boolean).join('\n')); } catch (e) {}
   }

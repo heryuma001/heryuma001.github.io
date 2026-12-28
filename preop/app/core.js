@@ -113,6 +113,8 @@ const FS = {
 const TITLES = ['tn', 'ny', 'nn', 'an', 'by', 'bayi', 'sdr', 'sdri', 'nona', 'nyonya', 'tuan', 'anak', 'mr', 'mrs', 'baiq', 'lalu', 'i', 'ni', 'made', 'putu', 'kadek', 'komang', 'ketut', 'gede', 'gusti', 'ayu', 'luh', 'wayan', 'nyoman', 'h', 'hj', 'dr'];
 function norm(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function pkey(p) { const t = norm(p.name).split(' ').filter(x => x.length >= 2 && !TITLES.includes(x) && !/^\d+$/.test(x)); return t.length ? t.join(' ') : p.id; }
+/* cito = ASA ber-"E" (emergency) atau tertulis cito di rencana/diagnosis/jam */
+function isCito(p) { return /[1-6]\s*-?\s*\(?E\)?\s*$/i.test(p.asa || '') || /\bc[iy]to(kan)?\b/i.test([p.rencana, p.diagnosis, p.jamOp].join(' ')); }
 function asaLevel(p) { const m = (p.asa || '').match(/[1-6]/); return m ? +m[0] : 0; }
 function alergiPos(p) { return !!p.alergi && p.alergi.toLowerCase() !== 'tidak ada'; }
 function ageMonths(a) {
@@ -276,7 +278,7 @@ const Extra = {
   recordDay(iso, s) {
     const ps = s.patients.filter(p => p.include !== false), a = [0, 0, 0, 0, 0];
     ps.forEach(p => { const l = Math.min(4, asaLevel(p)); a[l]++; });
-    const st = LS.get('stats', {}); st[iso] = { n: ps.length, cito: ps.filter(p => /\bc[iy]to\b/i.test((p.rencana || '') + ' ' + (p.rawConsult || ''))).length, asa: a };
+    const st = LS.get('stats', {}); st[iso] = { n: ps.length, cito: ps.filter(isCito).length, asa: a };
     const keys = Object.keys(st).sort(); while (keys.length > 60) delete st[keys.shift()];
     LS.set('stats', st);
   },
