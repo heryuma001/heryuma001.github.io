@@ -7,14 +7,14 @@ const hofGel = n => String(n || "").replace("Gelombang ", "");
 
 // [kunci, ikon, nama takhta, satuan, ambil juara satu gelombang]
 const TAKHTA = [
-  ["kuis", "👑", "Raja Kuis", "poin", g => g.juara && { nim: g.juara.nim, nama: g.juara.nama, n: g.juara.skor }],
-  ["boss", "⚔️", "Pembantai Boss", "boss", g => {
+  ["kuis", "👑", "The Grand Sovereign", "poin", g => g.juara && { nim: g.juara.nim, nama: g.juara.nama, n: g.juara.skor }],
+  ["boss", "⚔️", "Boss Executioner", "boss", g => {
     const m = {}; (g.boss || []).forEach(x => { const k = hofKunci(x); (m[k] = m[k] || { nim: x.nim, nama: x.nama, n: 0 }).n++; });
     return Object.values(m).sort((a, b) => b.n - a.n)[0];
   }],
-  ["level", "🌟", "Level Tertinggi", "XP", g => g.level && { nim: g.level.nim, nama: g.level.nama, n: g.level.xp }],
-  ["battle", "🗡️", "Raja Battle", "menang", g => g.raja && { nim: g.raja.nim, nama: g.raja.nama, n: g.raja.n }],
-  ["guild", "🏰", "Guild Terkuat", "poin", g => g.guild && { nama: guildNama(g.guild.dpk), dpk: g.guild.dpk, anggota: (g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "), n: g.guild.skor }]
+  ["level", "🌟", "Ascended Legend", "XP", g => g.level && { nim: g.level.nim, nama: g.level.nama, n: g.level.xp }],
+  ["battle", "🗡️", "Duel Overlord", "menang", g => g.raja && { nim: g.raja.nim, nama: g.raja.nama, n: g.raja.n }],
+  ["guild", "🏰", "Supreme Guild", "poin", g => g.guild && { nama: guildNama(g.guild.dpk), dpk: g.guild.dpk, anggota: (g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "), n: g.guild.skor }]
 ];
 
 // silsilah tiap takhta, urut dari gelombang paling lama; entri terakhir = penguasa sekarang
@@ -60,7 +60,7 @@ function hofAv(x, sz, gid) {
 
 ROUTES.hof = async () => {
   const spk = Array.from({ length: 16 }, () => `<i class="spk" style="left:${Math.random() * 96 + 2}%;top:${Math.random() * 88 + 4}%;animation-delay:${(Math.random() * 2.4).toFixed(2)}s"></i>`).join("");
-  shell("Hall of Fame", `<div class="hofhero"><div class="rays"></div>${spk}<img class="hoflogo" src="hof.webp" alt="Hall of Fame — Legends of Anesthesia"><h2>Singgasana Abadi</h2><p>Takhta hanya berpindah bila rekornya dilewati</p></div><div id="tkh">${SK(3)}</div>`);
+  shell("Hall of Fame", `<div class="hofhero"><div class="rays"></div>${spk}<img class="hoflogo" src="hof.webp" alt="Hall of Fame — Legends of Anesthesia"><h2>The Eternal Throne</h2><p>Takhta hanya berpindah bila rekornya dilewati</p></div><div id="tkh">${SK(3)}</div>`);
   let h; try { h = await run(hofData); } catch (e) { if ($("#tkh")) $("#tkh").innerHTML = `<p class="muted center">Hall of Fame aktif setelah server diperbarui.</p>`; return; }
   if (!$("#tkh")) return;
   HOF = h; hofGambar(); hofKudeta(h.sil); hofKejar();
@@ -77,13 +77,13 @@ function hofGambar() {
   const bisaTitah = HOF.titah && S.role === "koas" && TAKHTA.some(([k]) => k !== "guild" && hofSaya(sil[k][sil[k].length - 1]));
   const gels = d.filter(g => g.peserta || g.level).sort((a, b) => String(b.id).localeCompare(String(a.id)));
   $("#tkh").innerHTML = `
-  <${raja ? `button onclick="hofSil('kuis')"` : "div"} class="singgasana"><small>👑 RAJA KUIS 👑</small>
-    ${raja ? `<div class="rav">${hofAv(raja, 112)}</div><div class="plak"><b>${esc(raja.nama)}</b><span class="rn">${raja.n} poin</span><span>${esc(hofGel(raja.gel))} · ${raja.aktif ? "sedang bertahta" : `bertahta ${raja.lama} gelombang`}</span>${hofTitahDari(raja) ? `<q>${esc(hofTitahDari(raja))}</q>` : ""}<em>Lihat silsilah ›</em></div>` : `<div class="plak"><b>Takhta masih kosong</b><span>Raja pertama akan duduk di sini</span></div>`}
+  <${raja ? `button onclick="hofSil('kuis')"` : "div"} class="singgasana"><small>👑 THE GRAND SOVEREIGN 👑</small>
+    ${raja ? `<div class="rav">${hofAv(raja, 112)}</div><div class="plak"><b>${esc(raja.nama)}</b><span class="rn">${raja.n} poin</span><span>${esc(hofGel(raja.gel))} · ${raja.aktif ? "sedang bertahta" : `bertahta ${raja.lama} gelombang`}</span>${hofTitahDari(raja) ? `<q>${esc(hofTitahDari(raja))}</q>` : ""}<em>Royal Lineage ›</em></div>` : `<div class="plak"><b>Takhta masih kosong</b><span>Raja pertama akan duduk di sini</span></div>`}
   </${raja ? "button" : "div"}>
   <div id="hofkejar"></div>
   ${bisaTitah ? `<button class="titahbtn" onclick="hofTulis()">📜 Tulis titahmu</button>` : ""}
-  <div class="tkgrid">${takhta}<div class="tk reaper ${pemenang ? "" : "kosong"}"><img src="ach-reaper.webp" alt=""><small>Reaper Slayer Pertama</small><b>${pemenang ? esc(hofGel(pemenang.nama)) : "Belum ada"}</b><span>${pemenang ? esc(pemenang.peserta.map(n => String(n).split(" ")[0]).join(" · ")) : "FLATLINE belum tumbang"}</span></div></div>
-  ${gels.length ? `<h3 class="legh">📚 Legenda Tiap Gelombang</h3><div class="gelpilih">${gels.map((g, i) => `<button data-g="${esc(g.id)}" class="${i ? "" : "on"}" onclick="hofArsip('${esc(g.id)}')">${esc(hofGel(g.nama))}</button>`).join("")}</div><div id="arsip"></div>` : ""}`;
+  <div class="tkgrid">${takhta}<div class="tk reaper ${pemenang ? "" : "kosong"}"><img src="ach-reaper.webp" alt=""><small>First Reaper Slayer</small><b>${pemenang ? esc(hofGel(pemenang.nama)) : "Belum ada"}</b><span>${pemenang ? esc(pemenang.peserta.map(n => String(n).split(" ")[0]).join(" · ")) : "FLATLINE belum tumbang"}</span></div></div>
+  ${gels.length ? `<h3 class="legh">📚 Hall of Legends</h3><div class="gelpilih">${gels.map((g, i) => `<button data-g="${esc(g.id)}" class="${i ? "" : "on"}" onclick="hofArsip('${esc(g.id)}')">${esc(hofGel(g.nama))}</button>`).join("")}</div><div id="arsip"></div>` : ""}`;
   if (gels.length) hofArsip(gels[0].id);
 }
 
@@ -92,18 +92,18 @@ function hofArsip(gid) {
   document.querySelectorAll(".gelpilih button").forEach(b => b.classList.toggle("on", b.dataset.g === String(gid)));
   const r = HOF.raid.find(x => String(x.gid) === String(gid));
   el.innerHTML = `<div class="card hof ${g.aktif ? "aktif" : ""}"><div class="lbh"><b>🗓️ ${esc(hofGel(g.nama))}</b>${g.aktif ? `<span class="bdg hlive">● berlangsung</span>` : `<span class="bdg habadi">🏛️ tercatat abadi</span>`}</div>
-  ${g.juara ? `<div class="hrow2">${hofAv(g.juara, 42, g.id)}<div><small>🏆 Juara kuis</small><b>${esc(g.juara.nama)}</b></div><span class="hval">${g.juara.skor} poin · ${g.juara.hari} hari</span></div>` : ""}
-  ${g.level ? `<div class="hrow2">${hofAv(g.level, 42, g.id)}<div><small>${emblem(g.level.xp, 18)} Level tertinggi</small><b>${esc(g.level.nama)}</b></div><span class="hval">${LEVEL[levelDari(g.level.xp)][2]}${bintangTeks(g.level.xp)} · ${g.level.xp} XP</span></div>` : ""}
-  ${g.raja ? `<div class="hrow2">${hofAv(g.raja, 42, g.id)}<div><small>⚔️ Raja battle</small><b>${esc(g.raja.nama)}</b></div><span class="hval">${g.raja.n} kemenangan</span></div>` : ""}
-  ${g.boss && g.boss.length ? `<div class="hboss"><small>⚔️ Pembantai Boss</small>${BOSS.filter(b => g.boss.some(x => x.boss === b[0])).map(b => `<div class="hbr">${bossImg(b[0])}<div><b>${b[1]}</b><span>${g.boss.filter(x => x.boss === b[0]).map(x => esc(String(x.nama).split(" ").slice(0, 2).join(" "))).join(" · ")}</span></div></div>`).join("")}</div>` : ""}
-  ${g.guild ? `<div class="hrow2">${lambang(g.guild.dpk, 34)}<div><small>${g.aktif ? "Guild teratas sementara" : "🏰 Legendary Guild"}</small><b>${esc(guildNama(g.guild.dpk))}</b><span class="small muted">${esc((g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "))}</span></div><span class="hval">${g.guild.skor} poin</span></div>` : ""}
+  ${g.juara ? `<div class="hrow2">${hofAv(g.juara, 42, g.id)}<div><small>🏆 Quiz Champion</small><b>${esc(g.juara.nama)}</b></div><span class="hval">${g.juara.skor} poin · ${g.juara.hari} hari</span></div>` : ""}
+  ${g.level ? `<div class="hrow2">${hofAv(g.level, 42, g.id)}<div><small>${emblem(g.level.xp, 18)} Ascended Legend</small><b>${esc(g.level.nama)}</b></div><span class="hval">${LEVEL[levelDari(g.level.xp)][2]}${bintangTeks(g.level.xp)} · ${g.level.xp} XP</span></div>` : ""}
+  ${g.raja ? `<div class="hrow2">${hofAv(g.raja, 42, g.id)}<div><small>⚔️ Duel Overlord</small><b>${esc(g.raja.nama)}</b></div><span class="hval">${g.raja.n} kemenangan</span></div>` : ""}
+  ${g.boss && g.boss.length ? `<div class="hboss"><small>⚔️ Boss Executioners</small>${BOSS.filter(b => g.boss.some(x => x.boss === b[0])).map(b => `<div class="hbr">${bossImg(b[0])}<div><b>${b[1]}</b><span>${g.boss.filter(x => x.boss === b[0]).map(x => esc(String(x.nama).split(" ").slice(0, 2).join(" "))).join(" · ")}</span></div></div>`).join("")}</div>` : ""}
+  ${g.guild ? `<div class="hrow2">${lambang(g.guild.dpk, 34)}<div><small>${g.aktif ? "Rising Supreme Guild" : "🏰 Supreme Guild"}</small><b>${esc(guildNama(g.guild.dpk))}</b><span class="small muted">${esc((g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "))}</span></div><span class="hval">${g.guild.skor} poin</span></div>` : ""}
   ${g.sempurna ? `<p class="hsemp">💯 ${g.sempurna}× skor sempurna di gelombang ini</p>` : ""}</div>
   ${r ? `<div class="card raidhof ${r.menang ? "menang" : "kalah"}"><img src="raid-boss${r.menang ? 1 : 2}.webp" alt=""><small>RAID FLATLINE</small><b>${r.menang ? "🏆 The Soul Reaper TUMBANG" : "💀 Gugur di tangan FLATLINE"}</b><span>${r.menang ? "Para Reaper Slayer" : "Sisa HP " + (r.hp - r.kena) + " dari " + r.hp + " · yang bertarung"}</span><p>${r.peserta.map(esc).join(" · ") || "—"}</p></div>` : ""}`;
 }
 
 function hofSil(k) {
   const t = TAKHTA.find(x => x[0] === k), s = HOF.sil[k].slice().reverse();
-  modal(`<div class="silsilah"><h3>${t[1]} Silsilah ${t[2]}</h3>${s.map((x, i) => `<div class="sil ${i ? "" : "kini"}">${hofAv(x, 40)}<div><b>${esc(x.nama)}</b><span class="small muted">${esc(hofGel(x.gel))} · ${i ? `bertahan ${x.lama} gelombang` : "penguasa sekarang"}</span></div><span class="sk">${x.n}</span></div>`).join("")}<button class="btn" onclick="closeModal()">Tutup</button></div>`);
+  modal(`<div class="silsilah"><h3>${t[1]} ${t[2]} · Royal Lineage</h3>${s.map((x, i) => `<div class="sil ${i ? "" : "kini"}">${hofAv(x, 40)}<div><b>${esc(x.nama)}</b><span class="small muted">${esc(hofGel(x.gel))} · ${i ? `bertahan ${x.lama} gelombang` : "penguasa sekarang"}</span></div><span class="sk">${x.n}</span></div>`).join("")}<button class="btn" onclick="closeModal()">Tutup</button></div>`);
 }
 
 // jarak koas ke takhta Raja Kuis
@@ -118,7 +118,7 @@ async function hofKejar() {
 }
 
 function hofTulis() {
-  modal(`<div class="silsilah"><h3>📜 Titah Sang Raja</h3><p class="small muted">Satu kalimat di bawah namamu, dibaca semua gelombang. Maksimal 80 huruf.</p><input id="titahi" maxlength="80" placeholder="Rebut kalau berani…" value="${esc(hofTitahDari({ nim: S.nim, nama: S.nama }))}"><div class="two"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="hofSimpan()">Ukir</button></div></div>`);
+  modal(`<div class="silsilah"><h3>📜 The Sovereign's Word</h3><p class="small muted">Satu kalimat di bawah namamu, dibaca semua gelombang. Maksimal 80 huruf.</p><input id="titahi" maxlength="80" placeholder="Rebut kalau berani…" value="${esc(hofTitahDari({ nim: S.nim, nama: S.nama }))}"><div class="two"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="hofSimpan()">Ukir</button></div></div>`);
 }
 async function hofSimpan() {
   const teks = $("#titahi").value.trim().slice(0, 80);
@@ -161,7 +161,7 @@ function hofKudeta(sil) {
   if (!pindah.length || document.querySelector(".kudeta")) return;
   const p = pindah[0], el = document.createElement("div");
   el.className = "kudeta";
-  el.innerHTML = `<div class="rays"></div><i class="mk">👑</i><small>TAKHTA DIREBUT</small><h2>${esc(p.takhta)}</h2><s>${esc(p.dari)}</s>${hofAv(p.x, 110)}<b>${esc(p.x.nama)}</b><span>${esc(hofGel(p.x.gel))}</span>${pindah.length > 1 ? `<span>+${pindah.length - 1} takhta lain berpindah</span>` : ""}<button onclick="this.parentNode.remove()">Salam hormat</button>`;
+  el.innerHTML = `<div class="rays"></div><i class="mk">👑</i><small>THRONE CONQUERED</small><h2>${esc(p.takhta)}</h2><s>${esc(p.dari)}</s>${hofAv(p.x, 110)}<b>${esc(p.x.nama)}</b><span>${esc(hofGel(p.x.gel))}</span>${pindah.length > 1 ? `<span>+${pindah.length - 1} takhta lain berpindah</span>` : ""}<button onclick="this.parentNode.remove()">All Hail!</button>`;
   document.body.appendChild(el); konfeti(220);
   try { navigator.vibrate && navigator.vibrate([100, 60, 100, 60, 300]); } catch (e) {}
 }
