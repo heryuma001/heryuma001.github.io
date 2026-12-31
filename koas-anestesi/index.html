@@ -281,6 +281,7 @@ main>*{animation:muncul .25s ease-out both}@keyframes muncul{from{opacity:0;tran
 body.hofpg{background:#0d0719 radial-gradient(ellipse 120% 70% at 50% 0,#5b3a0e 0,#2a1546 42%,#0d0719 100%) fixed}
 body.hofpg main>*{animation:none}
 .hofhero{position:relative;text-align:center;padding:6px 0 30px;overflow:hidden;margin:-14px -14px 0;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+.hofhero .hoflogo{width:min(56vw,230px)}
 .hofhero .rays{position:absolute;left:50%;top:44%;width:980px;height:980px;margin:-490px 0 0 -490px;background:repeating-conic-gradient(rgba(253,224,71,.17) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);animation:hputar 50s linear infinite;pointer-events:none}
 @keyframes hputar{to{transform:rotate(360deg)}}
 .hoflogo{position:relative;display:block;margin:0 auto;width:min(82vw,360px);filter:drop-shadow(0 0 28px rgba(251,191,36,.45));animation:hofin 1.1s cubic-bezier(.2,.9,.3,1.25) both}
@@ -816,6 +817,29 @@ body.raid #modal{z-index:80}body.raid #toast{z-index:90}
 .r-angka{font-size:70px;font-weight:900}.r-angka small{font-size:24px;opacity:.6}.r-gelar{color:#fde68a}.r-nama{font-size:12.5px;color:#d6d3d1}
 .raidhof{background:#0c0405;color:#fff;border:1px solid #7f1d1d;text-align:center;overflow:hidden}.raidhof.menang{border-color:#fbbf24;box-shadow:0 0 24px rgba(251,191,36,.35)}
 .raidhof img{width:100%;border-radius:12px;margin-bottom:6px}.raidhof small,.raidhof b,.raidhof span{display:block}.raidhof small{letter-spacing:2px;color:#fca5a5}.raidhof b{font-size:18px;margin:4px 0}.raidhof span{font-size:12.5px;opacity:.8}.raidhof p{font-size:13px}
+
+.singgasana{display:block;position:relative;width:100%;aspect-ratio:800/1421;margin:4px 0 14px;padding:0;border:2px solid #fbbf24;border-radius:20px;overflow:hidden;background:#1a0d2e url(singgasana.webp) center/cover;color:#f6ecd2;font:inherit;box-shadow:0 0 36px rgba(251,191,36,.45)}
+.singgasana>small{position:absolute;left:50%;top:3.5%;transform:translateX(-50%);white-space:nowrap;padding:5px 16px;border-radius:20px;background:rgba(15,8,30,.82);border:1px solid #fbbf24;letter-spacing:3px;font-weight:700;color:#fde68a}
+.singgasana .rav{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);border-radius:50%;line-height:0;box-shadow:0 0 0 3px #fbbf24,0 0 34px 6px rgba(251,191,36,.8);animation:hdenyut 2.4s ease-in-out infinite}
+.singgasana .rav>*{border-radius:50%}
+.singgasana .plak{position:absolute;left:5%;right:5%;bottom:3%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px;border-radius:16px;background:rgba(15,8,30,.86);border:1px solid rgba(251,191,36,.7);text-align:center}
+.singgasana b{font-size:19px;color:#fff6d5}.singgasana .rn{font-size:26px;font-weight:700;color:#fcd34d}.singgasana span{font-size:12px;color:#e8d6a8}.singgasana em{font-size:11px;font-style:normal;color:#d4a94f}
+.avgrid button.abadi{position:relative;opacity:.55;border-color:#fbbf24}.avgrid button.abadi::after{content:"👑";position:absolute;top:-6px;right:-4px;font-size:18px}
+.singgasana q,.tk q{font-size:12px;font-style:italic;color:#fde68a}
+.tkgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.tk{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border:1.5px solid rgba(251,191,36,.55);border-radius:16px;background:linear-gradient(165deg,rgba(90,58,14,.9),rgba(30,16,54,.95));color:#f6ecd2;font:inherit;text-align:center;box-shadow:0 0 18px rgba(251,191,36,.15)}
+.tk .tkic{font-size:22px}.tk small{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#d4a94f}.tk b{font-size:13px;color:#fff6d5;line-height:1.25}.tk span{font-size:11px;color:#e8d6a8}.tk em{font-size:10px;font-style:normal;color:#a68a54}
+.tk.kosong{border-style:dashed;opacity:.75}.tk.reaper{border-color:#7f1d1d;background:linear-gradient(165deg,#2a0608,#0c0405)}.tk.reaper img{width:52px;height:52px;object-fit:contain}
+.kejar{margin:0 0 14px;padding:10px 12px;border-radius:14px;border:1px solid rgba(251,191,36,.4);background:rgba(20,10,36,.8);color:#f6ecd2;font-size:13px}.kejar div{display:flex;justify-content:space-between;gap:8px}.kejar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}.kejar u{display:block;height:100%;background:linear-gradient(90deg,#b7791f,#fde68a)}.kejar.raja{text-align:center;color:#fde68a}
+.hof .hrow2 .hval{max-width:38%}
+.titahbtn{width:100%;margin:0 0 14px;padding:10px;border-radius:12px;border:1px solid #fbbf24;background:transparent;color:#fde68a;font:inherit;font-weight:700}
+.legh{color:#fde68a;margin:6px 0 8px;font-size:16px}.gelpilih{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}.gelpilih button{flex:0 0 auto;padding:8px 12px;border-radius:20px;border:1px solid rgba(251,191,36,.45);background:transparent;color:#e8d6a8;font:inherit;font-size:12px}.gelpilih button.on{background:linear-gradient(135deg,#b7791f,#fbbf24);color:#241403;font-weight:700}
+.silsilah h3{margin:0 0 10px}.silsilah input{width:100%;box-sizing:border-box;margin:8px 0}.sil{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bd)}.sil>div{flex:1;text-align:left}.sil>div span{display:block}.sil.kini b{color:#d97706}
+.kudeta{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#6b450d,#1a0d2e 60%,#05020a);color:#f6ecd2;animation:kdmasuk .5s ease-out}
+.kudeta .rays{position:absolute;left:50%;top:45%;width:1200px;height:1200px;margin:-600px 0 0 -600px;background:repeating-conic-gradient(rgba(253,224,71,.16) 0 5deg,transparent 5deg 15deg);animation:hputar 30s linear infinite;pointer-events:none}
+.kudeta>:not(.rays){position:relative}.kudeta .mk{font-style:normal;font-size:70px;animation:kdmahkota 1.2s cubic-bezier(.2,.9,.3,1.4) both}.kudeta small{letter-spacing:5px;color:#fcd34d}.kudeta h2{margin:0;color:#fde68a}.kudeta s{color:#a68a54}.kudeta b{font-size:24px;color:#fff6d5}.kudeta button{margin-top:18px;padding:12px 30px;border:0;border-radius:30px;background:#fbbf24;color:#241403;font:inherit;font-weight:700}
+@keyframes kdmasuk{from{opacity:0}}@keyframes kdmahkota{from{transform:translateY(-240px) rotate(-40deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.singgasana .rav,.kudeta,.kudeta .rays,.kudeta .mk{animation:none}}
 </style>
 </head>
 <body>
@@ -825,7 +849,8 @@ body.raid #modal{z-index:80}body.raid #toast{z-index:90}
 <div id="toast"></div>
 <div id="loader"><div></div></div>
 <script src="content.js?v=1.57.0"></script>
-<script src="app.js?v=1.57.0"></script>
-<script src="raid.js?v=1.57.0"></script>
+<script src="app.js?v=1.58.0"></script>
+<script src="raid.js?v=1.58.0"></script>
+<script src="hof.js?v=1.58.0"></script>
 </body>
 </html>

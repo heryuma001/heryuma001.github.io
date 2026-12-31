@@ -4,7 +4,7 @@
 // Isi dengan URL Web App Apps Script. Kosong = MODE DEMO (data di HP saja).
 const API_URL = "https://script.google.com/macros/s/AKfycbzKXKY9srVuE1F2QyHIp6M_HjMivStTepM-SwJfUpWvqtSu8lMQ1mqPvd7H1BcQkRNf/exec";
 // Naikkan APP_VERSION + isi version.json setiap ada pembaruan → pengguna dapat notifikasi "Perbarui".
-const APP_VERSION = "1.57.0";
+const APP_VERSION = "1.58.0";
 // v1.31.5: satuan tinggi layar dihitung sendiri. Di sebagian WebView Android "vh" terbaca sangat kecil (≈0,5px),
 // sehingga kotak soal boss hanya setinggi ~25px. CSS memakai var(--vh) yang diisi dari innerHeight.
 function setVh() { try { const h = (window.visualViewport && visualViewport.height) || innerHeight; if (h > 200) document.documentElement.style.setProperty("--vh", (h / 100) + "px"); } catch (e) {} }
@@ -649,7 +649,7 @@ ROUTES.home = async () => {
       PF_DK = dk; CACHE.lbHome = lb; if (!dariCache) perisaiCek(dk);
       if (Array.isArray(dk.bisikan)) store.set("bisik_" + normNim(S.nim), dk.bisikan);
       if (Array.isArray(dk.kisiSemua)) store.set("kisi_" + S.gelombangId, dk.kisiSemua);
-      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} okCard(); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { if (typeof raidCard === "function") raidCard(); } catch (e) {} try { bossCard(dk); } catch (e) {}
+      lbCard(S.gelombangId, lb); hariIniCard(lb, dk); nextCard(dk, lb); try { evCard(dk); } catch (e) {} okCard(); try { guildCard(dk); } catch (e) {} kotakCard(lb); rivalCard(lb, dk); try { if (typeof raidCard === "function") raidCard(); } catch (e) {} try { if (typeof hofCek === "function") hofCek(); } catch (e) {} try { bossCard(dk); } catch (e) {}
       lencana.dk = dk; const st = streakKuis(dk.kuis), xp = hitungXP(dk);
       const mc = $("#misi"); if (mc) mc.innerHTML = misiCard(dk);
       const el = $("#lenc"); if (el) el.innerHTML = `<div class="card"><div class="lbh"><b>🏅 Level & pencapaian</b>${st ? `<span class="streak">🔥 ${st} hari</span>` : ""}</div>${htmlLevel(xp, true)}${achStrip(dk)}<div class="lvlnk"><button class="lnk" onclick="go('ach')">Koleksi achievement ›</button><button class="lnk" onclick="bagikanLevel()">📤 Bagikan level</button></div></div>`;
@@ -2755,25 +2755,10 @@ function profilTeman(nim) {
   ${S.role !== "koas" ? `<button class="btn ghost" onclick="closeModal();go('rapor/${esc(nim)}')">📄 Lihat rapor</button>` : ""}
   ${bisa ? `<button class="btn" onclick="closeModal();buatBattle('${esc(nim)}')">⚔️ Tantang battle</button>` : ""}<button class="btn ghost" onclick="closeModal()">Tutup</button>`);
 }
-// ---------------- HALL OF FAME ----------------
-ROUTES.hof = async () => {
-  const spk = Array.from({ length: 16 }, () => `<i class="spk" style="left:${Math.random() * 96 + 2}%;top:${Math.random() * 88 + 4}%;animation-delay:${(Math.random() * 2.4).toFixed(2)}s"></i>`).join("");
-  shell("Hall of Fame", `<div class="hofhero"><div class="rays"></div>${spk}<img class="hoflogo" src="hof.webp" alt="Hall of Fame — Legends of Anesthesia"><h2>Para Juara Tiap Gelombang</h2><p>Tercatat abadi — bisakah gelombangmu memecahkan rekornya?</p></div><div id="hf">${SK(2)}</div>`);
-  $("#hf").insertAdjacentHTML("beforebegin", `<div id="raidhof"></div>`); if (typeof raidHof === "function") raidHof();
-  let d; try { d = await run(() => api("hallOfFame", {})); } catch (e) { if ($("#hf")) $("#hf").innerHTML = `<p class="muted center">Hall of Fame aktif setelah server diperbarui.</p>`; return; }
-  if (!d || !$("#hf")) return;
-  $("#hf").innerHTML = d.filter(g => g.peserta || g.level).map((g, i) => `<div class="card hof ${g.aktif ? "aktif" : ""}" style="animation-delay:${0.35 + i * 0.15}s"><div class="lbh"><b>${esc(g.nama.replace("Gelombang ", "🗓️ "))}</b>${g.aktif ? `<span class="bdg hlive">● berlangsung</span>` : `<span class="bdg habadi">🏛️ tercatat abadi</span>`}</div>
-  ${g.juara ? `<div class="hrow2"><span class="hic">🏆</span><div><small>Juara kuis</small><b>${esc(g.juara.nama)}</b></div><span class="hval">${g.juara.skor} poin · ${g.juara.hari} hari</span></div>` : ""}
-  ${g.level ? `<div class="hrow2">${emblem(g.level.xp, 40)}<div><small>Level tertinggi</small><b>${esc(g.level.nama)}</b></div><span class="hval">${LEVEL[levelDari(g.level.xp)][2]}${bintangTeks(g.level.xp)} · ${g.level.xp} XP</span></div>` : ""}
-  ${g.raja ? `<div class="hrow2"><span class="hic">⚔️</span><div><small>Raja battle</small><b>${esc(g.raja.nama)}</b></div><span class="hval">${g.raja.n} kemenangan</span></div>` : ""}
-  ${g.boss && g.boss.length ? `<div class="hboss"><small>⚔️ Pembantai Boss</small>${BOSS.filter(b => g.boss.some(x => x.boss === b[0])).map(b => `<div class="hbr">${bossImg(b[0])}<div><b>${b[1]}</b><span>${g.boss.filter(x => x.boss === b[0]).map(x => esc(String(x.nama).split(" ").slice(0, 2).join(" "))).join(" · ")}</span></div></div>`).join("")}</div>` : ""}
-  ${g.guild ? `<div class="hrow2">${lambang(g.guild.dpk, 34)}<div><small>${g.aktif ? "Guild teratas sementara" : "🏰 Legendary Guild"}</small><b>${esc(guildNama(g.guild.dpk))}</b><span class="small muted">${esc((g.guild.anggota || []).map(a => String(a.nama).split(" ")[0]).join(" · "))}</span></div><span class="hval">${g.guild.skor} poin</span></div>` : ""}
-  ${g.sempurna ? `<p class="hsemp">💯 ${g.sempurna}× skor sempurna di gelombang ini</p>` : ""}</div>`).join("") || kosong("Belum ada juara", "Juara pertama akan tercatat di sini.");
-};
-
 // ---------------- YANG BARU (muncul sekali setelah pembaruan) ----------------
 // Tambahkan entri baru di paling atas setiap rilis. untuk: "semua" | "koas" | "staf"
 const CATATAN_RILIS = [
+  ["1.58.0", "31 Des 2026", [["semua", "👑", "Singgasana Abadi", "Hall of Fame kini punya takhta untuk rekor tertinggi sepanjang masa, silsilah para penguasa, foto sang juara, dan arsip tiap gelombang. Takhta hanya berpindah bila rekornya dilewati. Avatar para juara menjadi abadi: tidak bisa dipakai koas gelombang berikutnya."]]],
   ["1.57.0", "27 Des 2026", [["semua", "☠️", "Sesuatu akan datang…", "Di minggu terakhir stase, satu makhluk yang tidak bisa dilawan sendirian akan muncul. Siapkan dirimu."]]],
   ["1.56.2", "26 Des 2026", [["koas", "📝", "Penyempurnaan soal", "Redaksi pilihan jawaban di sejumlah soal dirapikan. Isi soal dan kuncinya tetap sama."]]],
   ["1.56.1", "26 Des 2026", [["koas", "🛠️", "Perbaikan error", "Arena Penata di halaman Battle tidak lagi gagal dimuat saat aplikasi dibuka ulang, dan beberapa error kecil saat berpindah halaman sudah dibereskan."]]],
